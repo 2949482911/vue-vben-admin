@@ -24,13 +24,12 @@ import {
   Menu,
   MenuItem,
   Space,
-  Tag,
   Typography,
 } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { platformAssetApi } from '#/api/core';
-import { getLabelColor } from '#/views/marketing/account/label/constants';
+import LabelList from '#/components/label-list/LabelList.vue';
 
 const props = defineProps<{
   assetType: PlatformAssetType;
@@ -120,14 +119,6 @@ function thumbOf(row: PlatformAssetItem) {
   );
 }
 
-function visibleLabels(row: PlatformAssetItem) {
-  return (row.labelNames ?? []).slice(0, 2);
-}
-
-function hiddenLabelCount(row: PlatformAssetItem) {
-  return Math.max(0, (row.labelNames ?? []).length - 2);
-}
-
 function openBatchTag() {
   if (selectedRows.value.length === 0) {
     return;
@@ -205,22 +196,7 @@ function openBatchTag() {
     </template>
 
     <template #labels="{ row }">
-      <Space v-if="(row.labelNames ?? []).length" :size="[4, 4]" wrap>
-        <Tag
-          v-for="name in visibleLabels(row)"
-          :key="name"
-          :bordered="false"
-          :color="getLabelColor(name)"
-        >
-          {{ name }}
-        </Tag>
-        <Tag v-if="hiddenLabelCount(row) > 0" :bordered="false">
-          +{{ hiddenLabelCount(row) }}
-        </Tag>
-      </Space>
-      <Typography.Text v-else type="secondary" class="text-xs">
-        —
-      </Typography.Text>
+      <LabelList :labels="row.labelNames ?? []" />
     </template>
 
     <template #actions="{ row }">

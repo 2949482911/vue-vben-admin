@@ -1,5 +1,5 @@
 <script setup lang="ts" name="AutoTaskEditorDrawer">
-import type { AutoTaskTriggerMode } from '../types';
+import type { AutoTaskItem, AutoTaskTriggerMode } from '../types';
 import type {
   AccountAssetConfig,
   MaterialAssetConfig,
@@ -203,6 +203,7 @@ function defaultDraft(): AutoTaskDraft {
 }
 
 const formState = reactive<AutoTaskDraft>(defaultDraft());
+const editingTask = ref<AutoTaskItem>();
 const assetModes = ref<AutoProxyAssetMode[]>([]);
 const assetMode = ref<AutoProxyAssetMode>();
 const orderedAssets = computed(() =>
@@ -301,6 +302,15 @@ async function loadProjects() {
       label: item.name,
       value: String(item.id),
     }));
+    if (formState.projectId) {
+      const matched = projectOptions.value.find(
+        (item) => item.value === formState.projectId,
+      );
+      if (matched) {
+        formState.project = matched.label;
+      }
+      return;
+    }
     const matched = projectOptions.value.find(
       (item) => item.label === formState.project,
     );
@@ -394,8 +404,12 @@ async function loadAssetModes() {
     }));
     const matched =
       platformModeOptions.value.find(
+        (item) => item.value === formState.platformModeKey,
+      ) ??
+      platformModeOptions.value.find(
         (item) => item.label === formState.platform,
-      ) ?? platformModeOptions.value[0];
+      ) ??
+      platformModeOptions.value[0];
     if (matched) {
       formState.platformModeKey = matched.value;
       formState.platform = matched.label;
@@ -552,6 +566,172 @@ function buildRunSetting() {
   };
 }
 
+function hydrateRunSetting(runSetting?: Record<string, any>) {
+  if (!runSetting) {
+    return;
+  }
+  formState.triggerMode =
+    runSetting.triggerMode === 'manual' || runSetting.trigger === 'manual'
+      ? 'manual'
+      : 'scheduled';
+  formState.scheduleFrequency = String(
+    runSetting.frequency ?? runSetting.scheduleFrequency ?? 'daily',
+  );
+  formState.scheduleTime = String(
+    runSetting.time ?? runSetting.scheduleTime ?? '09:30',
+  );
+  const weekdays = runSetting.weekdays ?? runSetting.scheduleWeekdays;
+  if (Array.isArray(weekdays) && weekdays.length) {
+    formState.scheduleWeekdays = weekdays.map(String);
+  }
+  formState.scheduleMonthDay = String(
+    runSetting.monthDay ?? runSetting.scheduleMonthDay ?? '1',
+  );
+  formState.scheduleCustomStart = String(
+    runSetting.customStart ?? formState.scheduleCustomStart,
+  );
+  formState.scheduleCustomEnd = String(
+    runSetting.customEnd ?? formState.scheduleCustomEnd,
+  );
+  formState.scheduleCustomTime = String(
+    runSetting.customTime ?? formState.scheduleCustomTime,
+  );
+}
+
+function hydrateAiHosting(aiHosting?: Record<string, any>) {
+  if (!aiHosting) {
+    return;
+  }
+  if (['new', 'none', 'reuse'].includes(aiHosting.mode)) {
+    formState.hostingMode = aiHosting.mode;
+  }
+  if (aiHosting.mode === 'reuse') {
+    formState.hostingReuseTask = String(
+      aiHosting.taskName ?? formState.hostingReuseTask,
+    );
+  }
+  if (aiHosting.mode === 'new') {
+    formState.hostingName = String(aiHosting.name ?? formState.hostingName);
+    formState.hostingDimension = aiHosting.dimension === 'plan' ? 'plan' : 'ad';
+    formState.hostingAction = String(
+      aiHosting.action ?? formState.hostingAction,
+    );
+    formState.hostingExecution = String(
+      aiHosting.execution ?? formState.hostingExecution,
+    );
+    formState.hostingInterval = String(
+      aiHosting.intervalMinutes ?? formState.hostingInterval,
+    );
+  }
+}
+
+function mediaConfigFor(code: string): MediaAssetConfig | undefined {
+  switch (code) {
+    case 'aweme': {
+      return formState.media.aweme;
+    }
+    case 'product': {
+      return formState.media.product;
+    }
+    case 'product_library': {
+      return formState.media.productLibrary;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+function hydrateAssets(
+  localAsset?: Record<string, any>[],
+  mediaAsset?: Record<string, any>[],
+) {
+  for (const item of localAsset ?? []) {
+    const type = String(item.type ?? item.assetType ?? '');
+    const method = item.method;
+    const ids = stringIds(item.ids);
+    const filters = Array.isArray(item.filters) ? item.filters : [];
+    switch (type) {
+      case 'platform_advertiser': {
+        formState.account.accountMode = method === 'set' ? 'manual' : 'auto';
+        formState.account.accountSelected = ids;
+        break;
+      }
+      case 'material': {
+        formState.material.materialSelected = ids;
+        const albumFilter = filters.find(
+          (filter: any) => filter.field === 'albumIds',
+        );
+        formState.material.materialFolders = stringIds(albumFilter?.values);
+        const timeFilter = filters.find(
+          (filter: any) => filter.field === 'createTime',
+        );
+        const start = timeFilter?.values?.[0];
+        if (start) {
+          const days = dayjs().diff(dayjs(String(start)), 'day');
+          formState.material.materialCreated =
+            ['7', '30', '90'].find(
+              (value) => Math.abs(Number(value) - days) <= 1,
+            ) ?? 'all';
+        } else {
+          formState.material.materialCreated = 'all';
+        }
+        break;
+      }
+      case 'title_package': {
+        formState.titlePackage.mode = method === 'set' ? 'manual' : 'tag';
+        formState.titlePackage.selected = ids;
+        break;
+      }
+      case 'loading_page': {
+        formState.loadingPage.mode = method === 'set' ? 'manual' : 'tag';
+        formState.loadingPage.selected = ids;
+        break;
+      }
+      case 'audience_package': {
+        formState.audiencePackage.mode = method === 'set' ? 'manual' : 'tag';
+        formState.audiencePackage.selected = ids;
+        break;
+      }
+      case 'strategy_group': {
+        formState.strategy.strategyMode = method === 'set' ? 'group' : 'tag';
+        if (ids.length) {
+          formState.strategy.strategyGroup = ids[0]!;
+        }
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+  }
+
+  for (const item of mediaAsset ?? []) {
+    const config = mediaConfigFor(String(item.assetType ?? item.type ?? ''));
+    if (!config) {
+      continue;
+    }
+    config.mode = item.method === 'set' ? 'manual' : 'tag';
+    config.manual = stringIds(item.ids);
+  }
+}
+
+function hydrateDraft(task: AutoTaskItem) {
+  formState.name = task.name;
+  formState.remark = task.remark ?? '';
+  formState.platform = task.platform;
+  formState.platformModeKey = `${task.platform}#${task.platformMode || 'uni'}`;
+  formState.projectId =
+    task.projectId === undefined || task.projectId === null
+      ? ''
+      : String(task.projectId);
+  formState.project = task.projectName ?? '';
+  formState.tagIds = [...(task.tagIds ?? [])];
+  hydrateRunSetting(task.runSetting);
+  hydrateAiHosting(task.aiHosting);
+  hydrateAssets(task.localAsset, task.mediaAsset);
+}
+
 async function initializeDrawer() {
   drawerApi.setState({ loading: true });
   try {
@@ -576,8 +756,15 @@ const [Drawer, drawerApi] = useVbenDrawer({
     if (!isOpen) {
       return;
     }
+    const task = drawerApi.getData() as AutoTaskItem | undefined;
+    editingTask.value = task?.id ? task : undefined;
     Object.assign(formState, defaultDraft());
-    drawerApi.setState({ title: '新建自动任务' });
+    if (editingTask.value) {
+      hydrateDraft(editingTask.value);
+    }
+    drawerApi.setState({
+      title: editingTask.value ? '编辑自动任务' : '新建自动任务',
+    });
     void initializeDrawer();
   },
   onConfirm: async () => {
@@ -630,12 +817,23 @@ const [Drawer, drawerApi] = useVbenDrawer({
     };
     drawerApi.lock();
     try {
-      await autoProxyAdsApi.createTask(payload);
-      message.success('任务创建成功');
+      if (editingTask.value) {
+        await autoProxyAdsApi.updateTask({
+          ...payload,
+          id: editingTask.value.id,
+        });
+        message.success('任务更新成功');
+      } else {
+        await autoProxyAdsApi.createTask(payload);
+        message.success('任务创建成功');
+      }
       emit('success');
       await drawerApi.close();
     } catch (error: any) {
-      message.error(error?.message ?? '任务创建失败');
+      message.error(
+        error?.message ??
+          (editingTask.value ? '任务更新失败' : '任务创建失败'),
+      );
     } finally {
       drawerApi.unlock();
     }

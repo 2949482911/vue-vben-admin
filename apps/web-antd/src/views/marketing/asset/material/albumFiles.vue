@@ -36,8 +36,8 @@ import {
 } from 'ant-design-vue';
 
 import { uploadEditApi } from '#/api/core';
+import LabelList from '#/components/label-list/LabelList.vue';
 import { BatchOptionsType } from '#/constants/locales';
-import { getLabelColor } from '#/views/marketing/account/label/constants';
 import { useAccountLabelOptions } from '#/views/marketing/account/label/useAccountLabelOptions';
 
 const props = defineProps<{
@@ -466,14 +466,7 @@ defineExpose({
             </div>
 
             <div v-if="item.labelIds?.length" class="m-labels">
-              <Tag
-                v-for="name in labelNamesOf(item.labelIds)"
-                :key="name"
-                :bordered="false"
-                :color="getLabelColor(name)"
-              >
-                {{ name }}
-              </Tag>
+              <LabelList :labels="labelNamesOf(item.labelIds)" />
             </div>
 
             <!-- 查看详情：贴卡片右下角，点击不触发素材勾选 -->

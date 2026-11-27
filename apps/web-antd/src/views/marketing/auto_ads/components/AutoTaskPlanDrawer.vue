@@ -1,10 +1,7 @@
 <script setup lang="ts" name="AutoTaskPlanDrawer">
 import type { AutoTaskItem } from '../types';
 
-import type {
-  AutoProxyCampaignCardResponse,
-  AutoProxyExecuteResponse,
-} from '#/api/models/auto_proxy_ads';
+import type { AutoProxyCampaignCardResponse } from '#/api/models/auto_proxy_ads';
 
 import { computed, ref } from 'vue';
 
@@ -45,28 +42,22 @@ import { autoProxyAdsApi } from '#/api/core';
 import { getLabelColor } from '#/views/marketing/account/label/constants';
 
 import { formatPlatformLabel } from '../data';
+import AutoTaskExecutionRecords from './AutoTaskExecutionRecords.vue';
 
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; edit: [AutoTaskItem] }>();
 
 const planTask = ref<AutoTaskItem>();
 const planData = ref<AutoProxyCampaignCardResponse>();
 const planLoading = ref(false);
 const planError = ref('');
 const executing = ref(false);
-const executeResult = ref<AutoProxyExecuteResponse>();
+const recordsRef = ref<InstanceType<typeof AutoTaskExecutionRecords>>();
 
 const EXECUTE_STATUS_META: Record<string, { color: string; text: string }> = {
   failed: { color: 'red', text: '执行失败' },
   partial: { color: 'orange', text: '部分成功' },
   success: { color: 'green', text: '执行成功' },
 };
-
-const DETAIL_STATUS_META: Record<string, { color: string; text: string }> = {
-  blocked: { color: 'orange', text: '已阻断' },
-  failed: { color: 'red', text: '失败' },
-  success: { color: 'green', text: '成功' },
-};
-
 
 const ASSET_ICONS: Record<string, any> = {
   audience_package: FilterOutlined,
@@ -138,6 +129,12 @@ async function loadPlan() {
   }
 }
 
+function openEditor() {
+  if (planTask.value) {
+    emit('edit', planTask.value);
+  }
+}
+
 async function executeNow() {
   const task = planTask.value;
   if (!task) {
@@ -153,8 +150,8 @@ async function executeNow() {
       labelIds: task.tagIds,
       taskId: task.id,
     });
-    executeResult.value = result;
     emit('changed');
+    await recordsRef.value?.reload();
     const meta = EXECUTE_STATUS_META[result.executeStatus];
     message.success(`立即执行完成：${meta?.text ?? result.executeStatus}`);
   } catch (error: any) {
@@ -177,7 +174,6 @@ const [Drawer, drawerApi] = useVbenDrawer({
     planTask.value = task;
     planData.value = undefined;
     planError.value = '';
-    executeResult.value = undefined;
     drawerApi.setState({
       title: `计划卡 · ${task?.name ?? ''}`,
     });
@@ -189,13 +185,18 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <template>
   <Drawer>
     <div class="plan-drawer-body">
-      <Spin :spinning="planLoading">
-        <Alert v-if="planError" show-icon type="error" :message="planError" />
+      <div v-if="planLoading && !planData" class="plan-loading">
+        <Spin size="large" />
+        <Typography.Text type="secondary">加载计划卡...</Typography.Text>
+      </div>
 
-        <div v-else-if="planData" class="flex flex-col gap-6">
+      <Alert v-else-if="planError" show-icon type="error" :message="planError" />
+
+      <div v-else-if="planData" class="flex flex-col gap-6">
           <Card title="计划概览">
             <template #extra>
               <Space>
+                <Button @click="openEditor">编辑</Button>
                 <Button :loading="planLoading" @click="loadPlan">
                   刷新预检
                 </Button>
@@ -217,7 +218,6 @@ const [Drawer, drawerApi] = useVbenDrawer({
                     立即执行
                   </Button>
                 </Popconfirm>
-                <Button @click="drawerApi.close()">关闭</Button>
               </Space>
             </template>
             <Space :size="[6, 6]" wrap>
@@ -296,7 +296,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
                 description="没有匹配标签计划"
               />
 
-              <div v-else class="flex flex-col">
+              <div v-else class="plan-card-scroll flex flex-col">
                 <template
                   v-for="(row, index) in labelRows"
                   :key="String(row.labelId)"
@@ -361,116 +361,19 @@ const [Drawer, drawerApi] = useVbenDrawer({
             </Card>
           </section>
 
-          <section v-if="executeResult">
-            <Card title="最近一次执行结果">
-              <template #extra>
-                <Space :size="8">
-                  <Tag
-                    :bordered="false"
-                    :color="
-                      EXECUTE_STATUS_META[executeResult.executeStatus]?.color ??
-                      'default'
-                    "
-                  >
-                    {{
-                      EXECUTE_STATUS_META[executeResult.executeStatus]?.text ??
-                      executeResult.executeStatus
-                    }}
-                  </Tag>
-                  <Typography.Text
-                    v-if="executeResult.executeTime"
-                    type="secondary"
-                    class="text-xs"
-                  >
-                    {{ executeResult.executeTime }}
-                  </Typography.Text>
-                </Space>
-              </template>
-
-              <Empty
-                v-if="!executeResult.items.length"
-                :image="Empty.PRESENTED_IMAGE_SIMPLE"
-                description="没有产生执行明细"
-              />
-
-              <div v-else class="flex flex-col">
-                <template
-                  v-for="(item, index) in executeResult.items"
-                  :key="String(item.detailId ?? item.labelId)"
-                >
-                  <div class="exec-result-row">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <Tag
-                        :bordered="false"
-                        :color="
-                          getLabelColor(item.labelName || String(item.labelId))
-                        "
-                      >
-                        {{ item.labelName || item.labelId }}
-                      </Tag>
-                      <Tag
-                        :bordered="false"
-                        :color="
-                          DETAIL_STATUS_META[item.detailStatus]?.color ??
-                          'default'
-                        "
-                      >
-                        {{
-                          DETAIL_STATUS_META[item.detailStatus]?.text ??
-                          item.detailStatus
-                        }}
-                      </Tag>
-                      <Typography.Text type="secondary" class="text-xs">
-                        批创任务 {{ item.batchTaskId ?? '-' }} · 广告
-                        {{ item.totalAdCount ?? 0 }} 条 · 账户
-                        {{ item.advertiserIds?.length ?? 0 }} 个
-                      </Typography.Text>
-                    </div>
-
-                    <div
-                      v-if="item.configArea || item.fullParamsData"
-                      class="mt-2 flex flex-wrap gap-4"
-                    >
-                      <Typography.Link
-                        v-if="item.configArea"
-                        :href="item.configArea"
-                        target="_blank"
-                      >
-                        配置区 JSON
-                      </Typography.Link>
-                      <Typography.Link
-                        v-if="item.fullParamsData"
-                        :href="item.fullParamsData"
-                        target="_blank"
-                      >
-                        广告 FullParams
-                      </Typography.Link>
-                    </div>
-
-                    <Typography.Text
-                      v-if="item.message"
-                      type="secondary"
-                      class="mt-2 block text-xs"
-                    >
-                      {{ item.message }}
-                    </Typography.Text>
-                  </div>
-                  <Divider
-                    v-if="index < executeResult.items.length - 1"
-                    class="!my-4"
-                  />
-                </template>
-              </div>
-            </Card>
+          <section>
+            <AutoTaskExecutionRecords
+              ref="recordsRef"
+              :task-id="planTask?.id ?? ''"
+            />
           </section>
         </div>
 
         <Empty
-          v-else-if="!planLoading"
+          v-else
           :image="Empty.PRESENTED_IMAGE_SIMPLE"
           description="暂无计划卡数据"
         />
-      </Spin>
     </div>
   </Drawer>
 </template>
@@ -483,6 +386,16 @@ const [Drawer, drawerApi] = useVbenDrawer({
   scrollbar-gutter: stable;
 }
 
+.plan-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  color: hsl(var(--muted-foreground));
+}
+
 :deep(.ant-card-small > .ant-card-body) {
   padding: 16px;
 }
@@ -491,7 +404,10 @@ const [Drawer, drawerApi] = useVbenDrawer({
   padding: 2px 0;
 }
 
-.exec-result-row {
-  padding: 2px 0;
+.plan-card-scroll {
+  max-height: 340px;
+  padding-right: 6px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 </style>

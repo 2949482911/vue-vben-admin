@@ -5,15 +5,15 @@ import { onMounted, ref } from "vue";
 
 import { Page, useVbenDrawer, useVbenModal, type VbenFormProps } from "@vben/common-ui";
 
-import { Button, Dropdown, Menu, MenuItem, message, Space, Switch, Tag } from "ant-design-vue";
+import { Button, Dropdown, Menu, MenuItem, message, Switch, Tag } from "ant-design-vue";
 
 import { useVbenVxeGrid, type VxeGridProps } from "#/adapter/vxe-table";
 import { projectApi, titlePackApi } from "#/api";
+import LabelList from "#/components/label-list/LabelList.vue";
 import { ACTIVE_PLATFORM, TABLE_COMMON_COLUMNS } from "#/constants/locales";
 import { getPlatformColor, getPlatformLabel } from "#/constants/platform";
 import { $t } from "#/locales";
 import { trimObject } from "#/utils/trim";
-import { getLabelColor } from "#/views/marketing/account/label/constants";
 import { useAccountLabelOptions } from "#/views/marketing/account/label/useAccountLabelOptions";
 
 import BatchLabelModal from "../components/BatchLabelModal.vue";
@@ -228,17 +228,7 @@ function handlerState(_row: TitlePackItem) {
         </Tag>
       </template>
       <template #labelIds="{ row }">
-        <Space v-if="row.labelIds?.length" wrap :size="[4, 4]">
-          <Tag
-            v-for="name in labelNamesOf(row.labelIds)"
-            :key="name"
-            :bordered="false"
-            :color="getLabelColor(name)"
-          >
-            {{ name }}
-          </Tag>
-        </Space>
-        <span v-else>-</span>
+        <LabelList :labels="labelNamesOf(row.labelIds)" />
       </template>
       <template #status="{ row }">
         <Switch :checked="row.status === 1" @click="handlerState(row)" />

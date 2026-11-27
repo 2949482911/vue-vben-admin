@@ -89,7 +89,8 @@ export function getPreviewTableData(
         [
           { index: accountIdx, count: creationInfo.accountInfo.length },
           { index: pIdx, count: projectCount }
-        ]
+        ],
+        creationInfo.configData.material.config
       );
 
       const material = materialList[pIdx % materialList.length];

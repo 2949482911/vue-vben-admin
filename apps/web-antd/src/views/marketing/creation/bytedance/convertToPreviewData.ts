@@ -155,7 +155,8 @@ export function getPreviewTableData(
             { index: accountIdx, count: creationInfo.accountInfo.length },
             { index: campaignIdx, count: campaignCount },
             { index: pIdx, count: promotionCount }
-          ]
+          ],
+          creationInfo.configData.material.config
         );
 
         // 按全局广告序号轮询取标题

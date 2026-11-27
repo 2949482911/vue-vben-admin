@@ -32,7 +32,7 @@ import {
 /**
  * vivo 版本常量
  */
-export const VIVO_VERSION = "0.1.4";
+export const VIVO_VERSION = "0.1.5";
 
 /**
  * vivo 初始化对象
@@ -599,7 +599,8 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
               { index: i, count: campaignCount },
               { index: f, count: adGroupCount },
               { index: k, count: adCount }
-            ]
+            ],
+            creationInfo.configData.material.config
           );
           // 按全局广告序号轮询取标题
           const title = flatTitles[globalAdIdx % flatTitles.length] ?? '';

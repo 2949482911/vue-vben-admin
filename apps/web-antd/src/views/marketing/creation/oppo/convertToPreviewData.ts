@@ -201,7 +201,8 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
               { index: campaignIdx, count: campaignCount },
               { index: adGroupIdx, count: adGroupCount },
               { index: adIdx, count: adCount }
-            ]
+            ],
+            creationInfo.configData.material.config
           );
 
           // 按全局广告序号轮询取标题

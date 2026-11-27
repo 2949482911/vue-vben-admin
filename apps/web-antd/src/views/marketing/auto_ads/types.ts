@@ -3,6 +3,7 @@ export type AutoTaskStatus = 'archived' | 'draft' | 'enabled' | 'paused';
 export type AutoTaskTriggerMode = 'manual' | 'scheduled';
 
 export interface AutoTaskItem {
+  aiHosting?: Record<string, any>;
   id: string;
   lastExecuteStatus?: string;
   lastExecuteTime?: string;

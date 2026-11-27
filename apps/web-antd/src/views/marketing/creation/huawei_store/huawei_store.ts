@@ -35,7 +35,7 @@ import {
   type MonitoringLinkType
 } from "#/views/marketing/creation/creation";
 
-export const HUAWEI_STORE: string = "0.1";
+export const HUAWEI_STORE: string = "1.1";
 
 export interface HuaWeiStoreCreation extends PlatformCreation <HuaWeiStoreConfigData> {
   configurationConfig: ConfigurationConfig;
@@ -366,7 +366,8 @@ export function getPreviewTableData(creationInfo: HuaWeiStoreCreation): Array<Hu
               { index: campaignIdx, count: campaignCount },
               { index: adGroupIdx, count: adGroupCount },
               { index: adIdx, count: adCount }
-            ]
+            ],
+            creationInfo.configData.material.config
           );
 
           // 按全局广告序号轮询取标题
@@ -495,11 +496,7 @@ function getPageViewItem(
   data: Map<string, Array<PageViewItem>>,
   advertiserId: string
 ): PageViewItem | undefined {
-  let dataList: Array<PageViewItem> = [];
-  if (method === DistributionMode.all) {
-    dataList = data.get("0") || [];
-  } else {
-    dataList = data.get(advertiserId) || [];
-  }
+  const dataList: Array<PageViewItem> =
+    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
   return dataList[0];
 }

@@ -26,7 +26,7 @@ import {
 /**
  * vivo 2.0 版本常量
  */
-export const VIVO_V2_VERSION = "0.1.0";
+export const VIVO_V2_VERSION = "0.1.1";
 
 /**
  * 金额换算：vivo2.0 接口金额单位为毫分（1 元 = 100000 毫分），表单以「元」填写
@@ -438,7 +438,8 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
             { index: accountIdx, count: creationInfo.accountInfo.length },
             { index: i, count: campaignCount },
             { index: k, count: adCount }
-          ]
+          ],
+          configData.material.config
         );
         const material =
           materialList.length > 0 ? materialList[adIdx % materialList.length] : undefined;

@@ -6,21 +6,23 @@ import { onMounted, ref } from "vue";
 import { useVbenDrawer, useVbenModal, type VbenFormProps } from "@vben/common-ui";
 import { $t } from "@vben/locales";
 
-import { Button, Dropdown, Menu, MenuItem, message, Space, Tag } from "ant-design-vue";
+import { Button, Dropdown, Menu, MenuItem, message, Tag } from "ant-design-vue";
 
 import { useVbenVxeGrid, type VxeGridProps } from "#/adapter/vxe-table";
 import { projectApi, strategyGropApi } from "#/api/core";
+import LabelList from "#/components/label-list/LabelList.vue";
 import { Platform, SubType } from "#/constants/enums";
 import { BatchOptionsType, getSubTypeLabel, PLATFORM, SUB_TYPE, TABLE_COMMON_COLUMNS } from "#/constants/locales";
 import { getPlatformColor, getPlatformLabel } from "#/constants/platform";
 import { trimObject } from "#/utils/trim";
-import { getLabelColor } from "#/views/marketing/account/label/constants";
 import { useAccountLabelOptions } from "#/views/marketing/account/label/useAccountLabelOptions";
+import { BYTEDANCE } from "#/views/marketing/creation/bytedance/bytedance";
 import { BYTEDANCE_STD } from "#/views/marketing/creation/bytedance_std/bytedance";
 import { BYTEDANCE_UNIT } from "#/views/marketing/creation/bytedance_unit/bytedance";
 import { HUAWEI_STORE } from "#/views/marketing/creation/huawei_store/huawei_store";
 import { OPPO_VERSION } from "#/views/marketing/creation/oppo/Oppo.types";
 import { TENCENT } from "#/views/marketing/creation/tencent/tencent";
+import { VIVO_V2_VERSION } from "#/views/marketing/creation/vivo_v2/vivo_v2";
 
 import { VIVO_VERSION } from "../../vivo/vivo";
 import CreateObjectRequestComp from "../createStrategyGroup.vue"; // 新增|修改弹窗
@@ -40,17 +42,23 @@ onMounted(() => {
 
 function getLasterVersion(platform: string, version: string, subType?: string): boolean {
   if (platform === Platform.VIVO) {
-    return version !== VIVO_VERSION;
+    return subType === SubType.VIVO_NEW
+      ? version !== VIVO_V2_VERSION
+      : version !== VIVO_VERSION;
   } else if (platform === Platform.BYTEDANCE) {
     // 巨量竞价与全域使用同一 platform，版本号按子类型区分
-    return subType === SubType.BYTEDANCE_UNIT
-      ? version !== BYTEDANCE_UNIT
-      : version !== BYTEDANCE_STD;
+    if (subType === SubType.BYTEDANCE_UNIT) {
+      return version !== BYTEDANCE_UNIT;
+    }
+    if (subType === SubType.BYTEDANCE_STD) {
+      return version !== BYTEDANCE_STD;
+    }
+    return version !== BYTEDANCE;
   } else if (platform === Platform.OPPO) {
     return version !== OPPO_VERSION;
   } else if (platform === Platform.TENCENT) {
     return version !== TENCENT;
-  } else if (platform !== Platform.HUAWEI_STORE) {
+  } else if (platform === Platform.HUAWEI_STORE) {
     return version !== HUAWEI_STORE;
   }
   return false;
@@ -225,8 +233,24 @@ const [Drawer, drawerApi] = useVbenDrawer({
  * 复用策略组
  * @param row
  */
+/**
+ * 复用策略组
+ * 兼容两种 OSS 配置：
+ * 1. 直接保存的 creationInfo（前端保存）
+ * 2. 外层包装的 { configObj: creationInfo, ... }（自动任务/历史数据）
+ */
 function reuseStrategyGroup(row: StrategyGropType) {
-  emit("update:reuse", row.configObj);
+  const raw = row.configObj as any;
+  const creation = raw?.configData
+    ? raw
+    : raw?.configObj?.configData
+      ? raw.configObj
+      : raw;
+  if (!creation?.configData) {
+    message.warning("策略组配置格式不正确，无法复用");
+    return;
+  }
+  emit("update:reuse", creation);
   drawerApi.close();
 }
 
@@ -301,17 +325,11 @@ function openCreateModal(row: StrategyGropType) {
       </div>
       <Grid>
         <template #labelIds="{ row }">
-          <Space v-if="row.labelIds?.length" wrap :size="[4, 4]">
-            <Tag
-              v-for="name in (row.labelNames?.length ? row.labelNames : labelNamesOf(row.labelIds))"
-              :key="name"
-              :bordered="false"
-              :color="getLabelColor(name)"
-            >
-              {{ name }}
-            </Tag>
-          </Space>
-          <span v-else>-</span>
+          <LabelList
+            :labels="
+              row.labelNames?.length ? row.labelNames : labelNamesOf(row.labelIds)
+            "
+          />
         </template>
         <template #platform="{ row }">
           <Tag :bordered="false" :color="getPlatformColor(row.platform)">

@@ -1,3 +1,5 @@
+import type { Ref } from "vue";
+
 import {
   type Adgroup,
   type AudienceConfigData,
@@ -10,12 +12,11 @@ import {
   type Promotion,
   type TitlePackageConfigData
 } from "#/views/marketing/creation/creation";
-import type { Ref } from "vue";
 
 /**
  * vivo 版本常量
  */
-export const OPPO_VERSION = "0.1.0";
+export const OPPO_VERSION = "0.1.1";
 
 /**
  * vivo 初始化对象
@@ -54,7 +55,7 @@ export interface OppoCampaignData {
   planName: string;
   // 推广目标
   extensionType: number;
-  //是否限制日预算
+  // 是否限制日预算
   dayLimit: number;
   // 日预算（单位：分）
   dayBudget: number;
@@ -73,7 +74,7 @@ export interface OppoAdgroupData {
   // 广告h5落地页链接
   pageUrl: string;
   // 标的物类型
-  extensionType: number | null;
+  extensionType: null | number;
   // 推广流量
   extensionFlow: number;
   // 流量场景
@@ -140,7 +141,7 @@ export interface OppoAdgroupData {
   adsDpaProductDTO: OppoProductAdgroupData;
   // 广告类型
   advertiseType: number;
-  //流量场景为通知栏时，应用内页的类型，默认值为0，表示不传应用内页，1：INTEND_ACTION，4：ACTIVITY，5：SCHEME_URL
+  // 流量场景为通知栏时，应用内页的类型，默认值为0，表示不传应用内页，1：INTEND_ACTION，4：ACTIVITY，5：SCHEME_URL
   // 备注：应用内页通过deepUrl参数传值
   pushAppPageType: number;
   // OCPX自动优化开关，0表示未开启，1表示开启
@@ -257,13 +258,13 @@ export interface OppoCreationData {
   getAdCount: () => number;
 }
 
-/**提交审核批投当前账户扁平数组类型 */
+/** 提交审核批投当前账户扁平数组类型 */
 export interface OppoCampaign extends Campaign {
   // 计划名称
   planName: string;
   // 推广目标
   extensionType: number;
-  //是否限制日预算
+  // 是否限制日预算
   dayLimit: number;
   // 日预算（单位：分）
   dayBudget: number;
@@ -282,7 +283,7 @@ export interface OppoAdgroup extends Adgroup {
   // 广告h5落地页链接
   pageUrl: string;
   // 标的物类型
-  extensionType: number | null;
+  extensionType: null | number;
   // 推广流量
   extensionFlow: number;
   // 流量场景
@@ -349,7 +350,7 @@ export interface OppoAdgroup extends Adgroup {
   adsDpaProductDTO: OppoProductAdgroupData;
   // 广告类型
   advertiseType: number;
-  //流量场景为通知栏时，应用内页的类型，默认值为0，表示不传应用内页，1：INTEND_ACTION，4：ACTIVITY，5：SCHEME_URL
+  // 流量场景为通知栏时，应用内页的类型，默认值为0，表示不传应用内页，1：INTEND_ACTION，4：ACTIVITY，5：SCHEME_URL
   // 备注：应用内页通过deepUrl参数传值
   pushAppPageType: number;
   // OCPX自动优化开关，0表示未开启，1表示开启
@@ -419,7 +420,7 @@ export interface OppoPromotion extends Promotion {
 }
 
 
-/**批量修改操作 */
+/** 批量修改操作 */
 interface UseOppoTableUpdateOptions {
   tableData: Ref<OppoCreationData[]>;
   activeAccountId: Ref<string>;
@@ -427,7 +428,7 @@ interface UseOppoTableUpdateOptions {
   flattenFn: (campaignList: OppoCampaign[], advertiserId: string) => any[];
 }
 
-/**批量修改操作 */
+/** 批量修改操作 */
 export function useOppoTableUpdate(options: UseOppoTableUpdateOptions) {
   const { tableData, activeAccountId, gridApi, flattenFn } = options;
 

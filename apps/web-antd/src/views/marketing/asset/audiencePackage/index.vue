@@ -7,14 +7,14 @@ import { onMounted, ref } from "vue";
 
 import { Page, useVbenDrawer, useVbenModal, type VbenFormProps } from "@vben/common-ui";
 
-import { Button, Dropdown, Menu, MenuItem, message, Space, Switch, Tag } from "ant-design-vue";
+import { Button, Dropdown, Menu, MenuItem, message, Switch, Tag } from "ant-design-vue";
 
 import { useVbenVxeGrid, type VxeGridProps } from "#/adapter/vxe-table";
 import { advertiserApi, targetedPackageApi } from "#/api";
+import LabelList from "#/components/label-list/LabelList.vue";
 import { TABLE_COMMON_COLUMNS } from "#/constants/locales";
 import { getPlatformColor, getPlatformLabel } from "#/constants/platform";
 import { trimObject } from "#/utils/trim";
-import { getLabelColor } from "#/views/marketing/account/label/constants";
 import { useAccountLabelOptions } from "#/views/marketing/account/label/useAccountLabelOptions";
 
 import BatchLabelModal from "../components/BatchLabelModal.vue";
@@ -238,17 +238,7 @@ function handlerState(_row: AdConfig) {
         </Tag>
       </template>
       <template #labelIds="{ row }">
-        <Space v-if="row.labelIds?.length" wrap :size="[4, 4]">
-          <Tag
-            v-for="name in labelNamesOf(row.labelIds)"
-            :key="name"
-            :bordered="false"
-            :color="getLabelColor(name)"
-          >
-            {{ name }}
-          </Tag>
-        </Space>
-        <span v-else>-</span>
+        <LabelList :labels="labelNamesOf(row.labelIds)" />
       </template>
       <!--        <template #type="{ row }">-->
       <!--          <span v-if="row.type === 'normal'">常规定向</span>-->

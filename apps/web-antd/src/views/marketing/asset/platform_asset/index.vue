@@ -18,6 +18,8 @@ import { Page } from '@vben/common-ui';
 
 import { Button, Card, Input, Select, Space } from 'ant-design-vue';
 
+import AccountSelect from '#/components/account-select/AccountSelect.vue';
+
 import AssetDetailDrawer from './AssetDetailDrawer.vue';
 import AssetTagDrawer from './AssetTagDrawer.vue';
 import { MEDIA_ASSET_CONFIG } from './config';
@@ -44,6 +46,7 @@ const activeType = computed(
 
 const assetName = ref('');
 const assetId = ref('');
+const accountIds = ref<string[]>([]);
 const extraFilters = ref<Record<string, any>>({});
 const appliedFilters = ref<PlatformAssetFilters>({});
 const extraFields = computed(() => activeType.value.queryFields ?? []);
@@ -62,7 +65,8 @@ function handleMediaChange(value: any) {
 
 function switchType(value: PlatformAssetType) {
   typeKey.value = value;
-  resetFilters();
+  // 账户筛选是三类资产共用的，切换类型时保留并继续生效
+  resetFilters(true);
 }
 
 function applyFilters() {
@@ -72,17 +76,26 @@ function applyFilters() {
     ),
   );
   appliedFilters.value = {
+    accountIds: accountIds.value.length
+      ? accountIds.value.join(',')
+      : undefined,
     assetId: assetId.value.trim() || undefined,
     assetName: assetName.value.trim() || undefined,
     ...extras,
   };
 }
 
-function resetFilters() {
+function resetFilters(keepAccount = false) {
   assetName.value = '';
   assetId.value = '';
+  if (!keepAccount) {
+    accountIds.value = [];
+  }
   extraFilters.value = {};
-  appliedFilters.value = {};
+  appliedFilters.value =
+    keepAccount && accountIds.value.length
+      ? { accountIds: accountIds.value.join(',') }
+      : {};
 }
 
 function openBatchTag(rows: PlatformAssetItem[]) {
@@ -136,6 +149,12 @@ function handleDetailTag(asset: PlatformAssetItem) {
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-3">
+          <AccountSelect
+            v-model:value="accountIds"
+            class="!w-[280px]"
+            :platform="mediaKey"
+            placeholder="账户（可多选）"
+          />
           <Input
             v-model:value="assetName"
             allow-clear
@@ -169,7 +188,7 @@ function handleDetailTag(asset: PlatformAssetItem) {
             />
           </template>
           <Button type="primary" @click="applyFilters">查询</Button>
-          <Button @click="resetFilters">重置</Button>
+          <Button @click="resetFilters()">重置</Button>
         </div>
       </Card>
 

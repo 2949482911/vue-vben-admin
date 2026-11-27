@@ -12,11 +12,12 @@ import { Page, useVbenDrawer, useVbenModal } from "@vben/common-ui";
 import { $t } from "@vben/locales";
 
 import { UploadOutlined } from "@ant-design/icons-vue";
-import { Button, Dropdown, Menu, MenuItem, message, Space, SubMenu, Switch, Tag } from "ant-design-vue";
+import { Button, Dropdown, Menu, MenuItem, message, SubMenu, Switch, Tag } from "ant-design-vue";
 
 import { useVbenVxeGrid } from "#/adapter/vxe-table";
 import { accountLabelApi, developerApi, projectApi } from "#/api";
 import { advertiserApi, userApi } from "#/api/core";
+import LabelList from "#/components/label-list/LabelList.vue";
 import { Platform } from "#/constants/enums";
 import {
   BatchOptionsType,
@@ -784,16 +785,7 @@ async function loadAgentData(platform: string) {
         <Tag color="orange">{{ row.platformAuditState }}</Tag>
       </template>
       <template #tagName="{ row }">
-        <Space v-if="advertiserTagLabels(row).length" wrap :size="[4, 4]">
-          <Tag
-            v-for="name in advertiserTagLabels(row)"
-            :key="name"
-            color="blue"
-          >
-            {{ name }}
-          </Tag>
-        </Space>
-        <span v-else>-</span>
+        <LabelList :labels="advertiserTagLabels(row)" />
       </template>
 
       <template #action="{ row }">

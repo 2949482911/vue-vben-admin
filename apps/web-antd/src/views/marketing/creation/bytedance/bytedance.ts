@@ -18,7 +18,7 @@ export type {
   AwemeConfigData, AwemeDistributionRule, AwemeMapping
 } from "#/views/marketing/creation/creation";
 
-export const BYTEDANCE: string = "0.2";
+export const BYTEDANCE: string = "0.3";
 
 
 export interface BytedanceCreation extends PlatformCreation<BytedanceConfigData> {

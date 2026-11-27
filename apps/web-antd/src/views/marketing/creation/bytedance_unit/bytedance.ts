@@ -12,7 +12,7 @@ import type {
 } from '#/views/marketing/creation/creation';
 
 /** 全域批投版本标识（仅用于策略组/展示区分） */
-export const BYTEDANCE_UNIT = '0.1';
+export const BYTEDANCE_UNIT = '0.2';
 
 /**
  * 巨量引擎-全域批投创建数据

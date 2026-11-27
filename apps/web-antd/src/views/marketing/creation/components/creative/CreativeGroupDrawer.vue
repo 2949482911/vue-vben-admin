@@ -2,7 +2,7 @@
 // 创意组编辑抽屉 - 供所有媒体公用
 
 import type {MaterialItem} from "#/api/models/assert";
-import type {AccountInfo, LocalMaterialData, Material, MaterialData, RuleInfo} from '#/views/marketing/creation/creation';
+import type {AccountInfo, LocalMaterialData, Material, MaterialData, MaterialDataConfig, RuleInfo} from '#/views/marketing/creation/creation';
 
 import {computed, ref} from 'vue';
 
@@ -39,6 +39,7 @@ import MaterialSelector from '../material/MaterialSelector.vue';
 
 /** 打开抽屉时传入的数据 */
 interface CreativeGroupDrawerData {
+  config?: MaterialDataConfig;
   method?: RuleMethod;
   data?: Map<string, Material[]> | null | Record<string, Material[]>;
 }
@@ -307,6 +308,10 @@ const [Drawer, drawerApi] = useVbenDrawer<CreativeGroupDrawerData>({
       const data = drawerApi.getData();
       if (data) {
         distributionMethod.value = data.method || RuleMethod.ALL;
+        groupVideoCount.value = data.config?.videoMaxCount ?? 5;
+        groupImageCount.value = data.config?.imageMaxCount ?? 5;
+        autoGenerateCover.value = data.config?.autoGenerateCover ?? true;
+        videoSyncHomepage.value = data.config?.videoSyncHomepage ?? false;
         activeTabs.value.clear();
         selectedGroupIndex.value = 0;
         if (distributionMethod.value === RuleMethod.AVG) {
@@ -365,10 +370,14 @@ const [Drawer, drawerApi] = useVbenDrawer<CreativeGroupDrawerData>({
       }
     }
 
-    // 构建返回数据
+    // 构建返回数据：分配方式 + 创意组生成配置一并写入 material.config
     const result: MaterialData = {
       config: {
+        autoGenerateCover: autoGenerateCover.value,
+        imageMaxCount: groupImageCount.value,
         method: distributionMethod.value,
+        videoMaxCount: groupVideoCount.value,
+        videoSyncHomepage: videoSyncHomepage.value,
       },
       data: new Map<string, Material[]>(),
     };
@@ -807,7 +816,7 @@ function updateMaterial(selectedMaterials: Array<MaterialItem>, creativeGroupInd
                 <Space :size="6">
                   <InputNumber v-model:value="groupVideoCount" :max="20" :min="1" size="small" />
                   <span class="muted">视频</span>
-                  <InputNumber v-model:value="groupImageCount" :max="20" :min="0" size="small" />
+                  <InputNumber v-model:value="groupImageCount" :max="20" :min="1" size="small" />
                   <span class="muted">图片</span>
                 </Space>
               </div>

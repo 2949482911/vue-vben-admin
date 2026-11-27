@@ -7,11 +7,10 @@ import type { VxeGridProps } from '#/adapter/vxe-table';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { Button, Card, Space, Tag, Typography } from 'ant-design-vue';
+import { Button, Card, Tag, Typography } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { TABLE_COMMON_COLUMNS } from "#/constants/locales";
-import { getLabelColor } from '#/views/marketing/account/label/constants';
+import LabelList from '#/components/label-list/LabelList.vue';
 
 import {
   AUTO_TASK_STATUS_META,
@@ -84,42 +83,58 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
     {
       field: 'name',
       title: '任务名称',
-      minWidth: 220,
+      minWidth: 190,
       slots: { default: 'name' },
     },
     {
       field: 'platform',
       title: '平台',
-      width: 130,
+      width: 104,
       slots: { default: 'platform' },
     },
     {
       field: 'tags',
       title: '标签',
-      width: 190,
+      width: 128,
       slots: { default: 'tags' },
     },
     {
       field: 'status',
       title: '状态',
-      width: 80,
+      width: 66,
       slots: { default: 'status' },
     },
     {
       field: 'scheduleText',
       title: '执行计划',
-      width: 160,
+      width: 100,
       slots: { default: 'schedule' },
     },
     {
-      field: 'lastExecuteTime',
-      title: '最近执行',
-      width: 160,
-      slots: { default: 'lastExecute' },
+      field: 'nextExecuteTime',
+      title: '下次执行',
+      width: 143,
+      slots: { default: 'nextExecute' },
     },
-    ...(TABLE_COMMON_COLUMNS as any).filter(
-      (column: any) => column.field !== 'status',
-    ),
+    {
+      field: 'lastExecuteStatus',
+      title: '最近执行状态',
+      width: 96,
+      slots: { default: 'lastExecuteStatus' },
+    },
+    {
+      field: 'lastExecuteTime',
+      title: '最近执行时间',
+      width: 143,
+      slots: { default: 'lastExecuteTime' },
+    },
+    {
+      field: 'options',
+      title: '操作',
+      width: 62,
+      fixed: 'right',
+      slots: { default: 'action' },
+    },
   ],
   pagerConfig: {
     pageSize: 20,
@@ -160,6 +175,12 @@ function openPlan(row: AutoTaskItem) {
   planDrawerApi.open();
 }
 
+function handlePlanEdit(task: AutoTaskItem) {
+  planDrawerApi.close();
+  editorApi.setData(task);
+  editorApi.open();
+}
+
 function handleEditorSuccess() {
   gridApi.reload();
   emit('changed');
@@ -193,22 +214,7 @@ defineExpose({ createTask: () => openEditor() });
       </template>
 
       <template #tags="{ row }">
-        <Space v-if="row.tags.length" :size="[4, 4]" wrap>
-          <Tag
-            v-for="tag in row.tags.slice(0, 2)"
-            :key="tag"
-            :bordered="false"
-            :color="getLabelColor(tag)"
-          >
-            {{ tag }}
-          </Tag>
-          <Tag v-if="row.tags.length > 2" :bordered="false">
-            +{{ row.tags.length - 2 }}
-          </Tag>
-        </Space>
-        <Typography.Text v-else type="secondary" class="text-xs">
-          —
-        </Typography.Text>
+        <LabelList :labels="row.tags" />
       </template>
 
       <template #status="{ row }">
@@ -218,35 +224,39 @@ defineExpose({ createTask: () => openEditor() });
       </template>
 
       <template #schedule="{ row }">
-        <div class="flex min-w-0 flex-col">
-          <span class="truncate">{{ row.scheduleText }}</span>
-          <Typography.Text class="text-xs" type="secondary">
-            下次 {{ formatTime(row.nextExecuteTime) }}
-          </Typography.Text>
-        </div>
+        <span class="block truncate" :title="row.scheduleText">
+          {{ row.scheduleText }}
+        </span>
       </template>
 
-      <template #lastExecute="{ row }">
-        <div class="flex min-w-0 flex-col">
-          <Tag
-            v-if="row.lastExecuteStatus"
-            :bordered="false"
-            :color="
-              LAST_EXECUTE_STATUS_META[row.lastExecuteStatus]?.color || 'default'
-            "
-          >
-            {{
-              LAST_EXECUTE_STATUS_META[row.lastExecuteStatus]?.label ||
-              row.lastExecuteStatus
-            }}
-          </Tag>
-          <Typography.Text v-else type="secondary" class="text-xs">
-            未执行
-          </Typography.Text>
-          <Typography.Text class="text-xs" type="secondary">
-            {{ formatTime(row.lastExecuteTime) }}
-          </Typography.Text>
-        </div>
+      <template #nextExecute="{ row }">
+        <Typography.Text class="text-xs" type="secondary">
+          {{ formatTime(row.nextExecuteTime) }}
+        </Typography.Text>
+      </template>
+
+      <template #lastExecuteStatus="{ row }">
+        <Tag
+          v-if="row.lastExecuteStatus"
+          :bordered="false"
+          :color="
+            LAST_EXECUTE_STATUS_META[row.lastExecuteStatus]?.color || 'default'
+          "
+        >
+          {{
+            LAST_EXECUTE_STATUS_META[row.lastExecuteStatus]?.label ||
+            row.lastExecuteStatus
+          }}
+        </Tag>
+        <Typography.Text v-else type="secondary" class="text-xs">
+          未执行
+        </Typography.Text>
+      </template>
+
+      <template #lastExecuteTime="{ row }">
+        <Typography.Text class="text-xs" type="secondary">
+          {{ formatTime(row.lastExecuteTime) }}
+        </Typography.Text>
       </template>
 
       <template #action="{ row }">
@@ -257,7 +267,7 @@ defineExpose({ createTask: () => openEditor() });
     </Grid>
 
     <EditorDrawer @success="handleEditorSuccess" />
-    <PlanDrawer @changed="handleEditorSuccess" />
+    <PlanDrawer @changed="handleEditorSuccess" @edit="handlePlanEdit" />
 </Card>
 </template>
 

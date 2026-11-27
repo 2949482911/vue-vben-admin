@@ -97,11 +97,14 @@ export interface MaterialData {
 
 export interface MaterialDataConfig {
   method: string;
-  // imageMaxCount: number;
-  // videoMaxCount: number;
-  // 图文个数
-  // carouselMaxCount: number;
-  // trialMaxCount: number;
+  /** 每个创意组视频素材上限 */
+  videoMaxCount?: number;
+  /** 每个创意组图片素材上限 */
+  imageMaxCount?: number;
+  /** 是否自动生成视频封面 */
+  autoGenerateCover?: boolean;
+  /** 视频是否同步主页 */
+  videoSyncHomepage?: boolean;
 }
 
 // 素材
@@ -206,7 +209,7 @@ export function getRuleInfoCampaignCount(
   }
 
   let method: string = DistributionMode.all;
-  let campaignCount: number = 0;
+  let campaignCount: number;
 
   const projectRuleKey: string = creation.ruleInfo.projectRuleKey;
   if (projectRuleKey === CampaignRuleKey.targeting) {
@@ -334,12 +337,8 @@ export function getAudience(
   advertiserId: string,
   index: number
 ): TargetedPackageTypeItem {
-  let dataList: Array<TargetedPackageTypeItem> = [];
-  if (method === DistributionMode.all) {
-    dataList = data.get("0") || [];
-  } else {
-    dataList = data.get(advertiserId) || [];
-  }
+  const dataList: Array<TargetedPackageTypeItem> =
+    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
   return <TargetedPackageTypeItem>dataList[index % dataList.length] || {};
 }
 
@@ -424,7 +423,9 @@ export function getMaterialGroupCount(
   const method = material.config.method;
   if (method === DistributionMode.account) {
     return advertiserIds.reduce(
-      (count, id) => count + (material.data.get(id)?.length || 0),
+      (count, id) =>
+        count +
+        (material.data.get(id)?.length || material.data.get("0")?.length || 0),
       0
     );
   }
@@ -455,29 +456,62 @@ export function getMaterialGroupCount(
  * @param data 素材数据
  * @param advertiserId 账户ID
  * @param levels 各层级位置（账户 → 项目/计划 → 广告组 → 广告），平均分配时用于逐层均分
+ * @param config 素材配置，按 videoMaxCount/imageMaxCount 截断每个创意组
  */
 export function getMaterial(
   method: string,
   data: Map<string, Array<Material>>,
   advertiserId: string,
-  levels: Array<LevelPosition> = []
+  levels: Array<LevelPosition> = [],
+  config?: MaterialDataConfig
 ): Array<Material> {
   if (method === DistributionMode.account) {
-    return data.get(advertiserId) || [];
+    const accountGroups = data.get(advertiserId);
+    return applyMaterialLimits(
+      accountGroups?.length ? accountGroups : data.get("0") || [],
+      config
+    );
   }
   const dataList: Array<Material> = data.get("0") || [];
   // 平均分配：先按账户连续切分创意组，再在账户内循环
   if (method === DistributionMode.avg && levels.length > 0) {
     const accountLevel = levels[0];
     if (accountLevel) {
-      return getAverageGroupSlice(
-        dataList,
-        accountLevel.index,
-        accountLevel.count
+      return applyMaterialLimits(
+        getAverageGroupSlice(
+          dataList,
+          accountLevel.index,
+          accountLevel.count
+        ),
+        config,
       );
     }
   }
-  return dataList;
+  return applyMaterialLimits(dataList, config);
+}
+
+function normalizeMaterialLimit(value?: number): number {
+  return value && value > 0 ? value : 5;
+}
+
+/**
+ * 按 material.config 的素材上限截断每个创意组。
+ * 后端批创不会二次截断，手工创编的 table.json 必须在这里收敛。
+ */
+function applyMaterialLimits(
+  groups: Array<Material>,
+  config?: MaterialDataConfig
+): Array<Material> {
+  if (!config) {
+    return groups;
+  }
+  const videoMax = normalizeMaterialLimit(config.videoMaxCount);
+  const imageMax = normalizeMaterialLimit(config.imageMaxCount);
+  return groups.map((group) => ({
+    ...group,
+    image: (group.image || []).slice(0, imageMax),
+    video: (group.video || []).slice(0, videoMax),
+  }));
 }
 
 /**
@@ -500,12 +534,8 @@ export function getFlatTitleList(
   data: Map<string, Array<TitlePackageItem>>,
   advertiserId: string
 ): string[] {
-  let dataList: Array<TitlePackageItem> = [];
-  if (method === DistributionMode.all) {
-    dataList = data.get("0") || [];
-  } else {
-    dataList = data.get(advertiserId) || [];
-  }
+  const dataList: Array<TitlePackageItem> =
+    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
   return dataList.flatMap((item) => getTitleList(item));
 }
 
@@ -569,12 +599,8 @@ export function getLandingPage(
   data: Map<string, Array<PageViewItem>>,
   advertiserId: string
 ): PageViewItem {
-  let dataList: Array<PageViewItem> = [];
-  if (method === DistributionMode.all) {
-    dataList = data.get("0") || [];
-  } else {
-    dataList = data.get(advertiserId) || [];
-  }
+  const dataList: Array<PageViewItem> =
+    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
   return <PageViewItem>dataList[0] || {};
 }
 
@@ -592,12 +618,8 @@ export function getMonitoringLink(
   advertiserId: string,
   index: number
 ): MonitoringLinkType {
-  let dataList: Array<MonitoringLinkType> = [];
-  if (method === DistributionMode.all) {
-    dataList = data.get("0") || [];
-  } else {
-    dataList = data.get(advertiserId) || [];
-  }
+  const dataList: Array<MonitoringLinkType> =
+    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
   return (
     dataList[index % dataList.length] || {
       clickLink: "",

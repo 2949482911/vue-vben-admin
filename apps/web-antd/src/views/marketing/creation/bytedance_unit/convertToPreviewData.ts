@@ -76,6 +76,7 @@ export function getPreviewTableData(creationInfo: UnitCreation): UnitCreationDat
           { count: creationInfo.accountInfo.length, index: accountIdx },
           { count: projectCount, index: pIdx },
         ],
+        creationInfo.configData.material.config,
       );
       const material = materialList[pIdx % Math.max(1, materialList.length)];
       const videoIds = toLocalIds(

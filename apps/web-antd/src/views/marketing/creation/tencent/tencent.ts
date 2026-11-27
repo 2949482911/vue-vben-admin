@@ -36,7 +36,7 @@ import {RuleMethod} from "#/views/marketing/creation/creation_enums";
 import {ALL_ACCOUNT_KEY, DEFAULT_FLOATING_ZONE_INFO_TYPE, DEFAULT_FLOATING_ZONE_TYPE} from "#/views/marketing/creation/tencent/components/creative_components";
 
 
-export const TENCENT: string = "0.1";
+export const TENCENT: string = "0.2";
 
 export interface TencentCreation extends PlatformCreation<TencentConfigData> {
   configurationConfig: ConfigurationConfig;
@@ -683,7 +683,8 @@ export function getPreviewTableData(createInfo: TencentCreation): Array<TencentC
             { index: accountIdx, count: createInfo.accountInfo.length },
             { index: campaignIdx, count: campaignCount },
             { index: adGroupIdx, count: adGroupCount }
-          ]
+          ],
+          createInfo.configData.material.config
         );
 
         // 按全局广告组序号轮询取标题

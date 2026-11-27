@@ -64,6 +64,8 @@ export interface PlatformAssetQueryParams extends PageRequestParams {
   assetType: PlatformAssetType;
   assetId?: string;
   assetName?: string;
+  /** 平台账户 ID，多个用逗号分隔 */
+  accountIds?: string;
   /** 各资产类型的扩展筛选字段（二迭代后端补齐） */
   [key: string]: any;
 }

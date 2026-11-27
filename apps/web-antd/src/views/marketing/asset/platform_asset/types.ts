@@ -2,6 +2,8 @@ import type { VxeGridProps } from '#/adapter/vxe-table';
 import type { PlatformAssetItem } from '#/api/models/platform_asset';
 
 export interface PlatformAssetFilters {
+  /** 账户筛选，多个平台账户ID用逗号分隔 */
+  accountIds?: string;
   assetId?: string;
   assetName?: string;
   [key: string]: any;

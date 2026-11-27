@@ -144,6 +144,7 @@ export function formatRunSetting(runSetting?: Record<string, any>) {
 
 function mapTaskItem(item: AutoProxyAdsTaskItem): AutoTaskItem {
   return {
+    aiHosting: item.aiHosting,
     id: String(item.id),
     lastExecuteStatus: item.lastExecuteStatus,
     lastExecuteTime: item.lastExecuteTime,

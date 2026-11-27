@@ -69,6 +69,7 @@ const maxCount = 200;
 // 打开编辑抽屉
 function openEditDrawer() {
   creativeGroupDrawerApi.setData({
+    config: { ...localMaterial.value.config },
     // 将 localMaterial 的 data Map 转换为可传递的格式
     method: localMaterial.value.config.method as RuleMethod,
     data: localMaterial.value.data

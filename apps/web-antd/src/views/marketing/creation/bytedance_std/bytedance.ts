@@ -18,7 +18,7 @@ import type {
   TitlePackageConfigData
 } from "#/views/marketing/creation/creation";
 
-export const BYTEDANCE_STD: string = "0.2";
+export const BYTEDANCE_STD: string = "0.3";
 
 /**
  * 巨量智擎版批投创建数据

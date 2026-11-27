@@ -76,6 +76,10 @@ export interface AutoProxyCreateTaskRequest {
   runSetting: Record<string, any>;
 }
 
+export interface AutoProxyUpdateTaskRequest extends AutoProxyCreateTaskRequest {
+  id: number | string;
+}
+
 export interface AutoProxyCampaignCardRequest {
   labelIds: Array<number | string>;
   localAsset?: Record<string, any>[];
@@ -155,5 +159,40 @@ export interface AutoProxyExecuteResponse {
   items: AutoProxyExecuteItem[];
   nextExecuteTime?: string;
   taskId: number | string;
+}
+
+export interface AutoProxyExecutionRecordQuery {
+  detailStatus?: string;
+  labelId?: number | string;
+  page?: number;
+  pageSize?: number;
+  taskId: number | string;
+}
+
+export interface AutoProxyExecutionRecord {
+  advertiserIds?: string[];
+  batchTaskId?: null | number | string;
+  /** 资产回填后的策略组配置 JSON 地址 */
+  configArea?: null | string;
+  detailStatus: string;
+  endTime?: null | string;
+  errorMsg?: null | string;
+  executeTime?: string;
+  /** 资产回填后的广告 JSON 地址 */
+  fullParamsData?: null | string;
+  id: number | string;
+  labelId?: number | string;
+  labelName?: string;
+  startTime?: null | string;
+  taskId?: number | string;
+  totalAdCount?: null | number;
+}
+
+export interface AutoProxyExecutionRecordResult {
+  items: AutoProxyExecutionRecord[];
+  page?: number;
+  pageCount?: number;
+  pageSize?: number;
+  total: number;
 }
 

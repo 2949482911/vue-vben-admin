@@ -43,7 +43,8 @@ import ConfigurationConfig from "../components/configurationArea.vue";
 import CreateStrategyGroupModal from "../components/createStrategyGroup.vue";
 import DeliveryTaskRecommend from "./components/delivery-task-recommend/index.vue";
 import {
-  getPreviewTableData
+  getPreviewTableData,
+  HUAWEI_STORE
 } from "./huawei_store";
 
 /**
@@ -324,7 +325,7 @@ const creationInfo = ref<HuaWeiStoreCreation>({
     ocpxTaskId: ""
   },
   accountInfo: [],
-  version: "1.0",
+  version: HUAWEI_STORE,
   configData: {
     // 广告信息
     promotionType: {

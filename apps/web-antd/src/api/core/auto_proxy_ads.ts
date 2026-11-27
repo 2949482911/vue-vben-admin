@@ -7,6 +7,9 @@ import type {
   AutoProxyCreateTaskRequest,
   AutoProxyExecuteRequest,
   AutoProxyExecuteResponse,
+  AutoProxyExecutionRecordQuery,
+  AutoProxyExecutionRecordResult,
+  AutoProxyUpdateTaskRequest,
 } from '#/api/models/auto_proxy_ads';
 
 import { requestClient } from '#/api/request';
@@ -43,11 +46,22 @@ class AutoProxyAdsApi {
     );
   }
 
+  fetchExecuteRecords(params: AutoProxyExecutionRecordQuery) {
+    return requestClient.get<AutoProxyExecutionRecordResult>(
+      '/auto_proxy_ads/execute_records',
+      { params },
+    );
+  }
+
   fetchTaskList(params: AutoProxyAdsTaskQuery) {
     return requestClient.get<AutoProxyAdsTaskListResult>(
       '/auto_proxy_ads/list',
       { params },
     );
+  }
+
+  updateTask(data: AutoProxyUpdateTaskRequest) {
+    return requestClient.post('/auto_proxy_ads/update', data);
   }
 }
 

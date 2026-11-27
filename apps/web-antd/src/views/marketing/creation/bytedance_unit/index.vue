@@ -372,7 +372,10 @@ const creationInfo = ref<UnitCreation>({
 });
 
 function updateReuse(creation: UnitCreation) {
-  const config = creation.configData;
+  const config = creation?.configData;
+  if (!config) {
+    return;
+  }
   if (config.audience && !(config.audience.data instanceof Map)) {
     config.audience.data = new Map(Object.entries(config.audience.data || {}));
   }
