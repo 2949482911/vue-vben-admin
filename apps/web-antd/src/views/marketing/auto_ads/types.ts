@@ -1,9 +1,11 @@
-export type AutoTaskStatus = 'archived' | 'draft' | 'enabled' | 'paused';
+export type AutoTaskStatus = "archived" | "draft" | "enabled" | "paused";
 
-export type AutoTaskTriggerMode = 'manual' | 'scheduled';
+export type AutoTaskTriggerMode = "manual" | "scheduled";
 
 export interface AutoTaskItem {
   aiHosting?: Record<string, any>;
+  createTime?: string;
+  createUsername?: string;
   id: string;
   lastExecuteStatus?: string;
   lastExecuteTime?: string;
@@ -23,6 +25,8 @@ export interface AutoTaskItem {
   tags: string[];
   updatedAt?: string;
   updatedBy?: string;
+  updateTime?: string;
+  updateUsername?: string;
 }
 
 export interface AutoTaskQuery {

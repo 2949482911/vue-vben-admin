@@ -103,6 +103,15 @@ const labelRows = computed(() =>
   }),
 );
 
+const accountTotals = computed(() =>
+  Object.fromEntries(
+    (planData.value?.labels ?? []).map((label) => [
+      String(label.labelId),
+      Number(label.counts?.platform_advertiser ?? 0),
+    ]),
+  ),
+);
+
 async function loadPlan() {
   const task = planTask.value;
   if (!task) {
@@ -229,7 +238,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
                 :color="planData.blockerCount > 0 ? 'red' : 'green'"
                 :bordered="false"
               >
-                Blocker {{ planData.blockerCount }}
+                阻断 {{ planData.blockerCount }}
               </Tag>
             </Space>
             <Typography.Title :level="4" class="!mt-3 !mb-1">
@@ -364,6 +373,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           <section>
             <AutoTaskExecutionRecords
               ref="recordsRef"
+              :account-totals="accountTotals"
               :task-id="planTask?.id ?? ''"
             />
           </section>

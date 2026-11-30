@@ -1,89 +1,108 @@
-<script setup lang="ts" name="AudiencePackageShow">
-import type {AudienceConfigData} from '#/views/marketing/creation/creation';
+<script lang="ts" setup name="AudiencePackageShow">
+import type {
+  AccountInfo,
+  AudienceConfigData,
+} from '#/views/marketing/creation/creation';
 
-import {computed} from 'vue';
+import { computed } from 'vue';
 
-// 展示定向包信息
-import {Alert, Card, List, ListItem} from 'ant-design-vue';
+import { Alert, List, ListItem, Space, Tag, Typography } from 'ant-design-vue';
 
-import {RuleMethod} from "#/views/marketing/creation/creation_enums";
+import { RuleMethod } from '#/views/marketing/creation/creation_enums';
 
-const {audience} = defineProps({
-  audience: {
-    type: Object as () => AudienceConfigData | null,
-    default: null
-  }
-})
+const props = defineProps<{
+  accountInfo?: AccountInfo[];
+  audience: AudienceConfigData | null;
+}>();
 
-// 将 Map 转换为数组供 v-for 遍历
+/** 将 Map 转换为数组供 List 使用 */
 const audienceEntries = computed(() => {
-  if (!audience?.data || !(audience.data instanceof Map)) return [];
-  return Array.from(audience.data.entries());
+  if (!props.audience?.data || !(props.audience.data instanceof Map)) {
+    return [];
+  }
+  return Array.from(props.audience.data.entries());
 });
 
-// 获取分配方式对应的标签
-function getMethodLabel(method: string): string {
-  return method === RuleMethod.ALL ? '全部相同' : '按账户分配'
+const totalCount = computed(() =>
+  audienceEntries.value.reduce(
+    (total, [, packageList]) => total + (packageList?.length ?? 0),
+    0,
+  ),
+);
+
+const methodLabel = computed(() =>
+  props.audience?.config?.method === RuleMethod.ALL
+    ? '全部相同'
+    : '按账户分配',
+);
+
+const isAllSame = computed(
+  () => props.audience?.config?.method === RuleMethod.ALL,
+);
+
+const allPackages = computed(() =>
+  audienceEntries.value.flatMap(([, packageList]) => packageList),
+);
+
+const accountGroups = computed(() =>
+  audienceEntries.value.map(([accountKey, packages]) => ({
+    key: accountKey,
+    name: accountName(accountKey),
+    packages,
+  })),
+);
+
+function accountName(accountKey: string) {
+  const account = props.accountInfo?.find(
+    (item) => item.localAdvertiserId === accountKey,
+  );
+  return account?.advertiserName || accountKey;
 }
 </script>
 
 <template>
-  <div class="audience-package-show">
-    <template v-if="audienceEntries.length > 0">
-      <Card
-        v-for="[accountKey, packageList] in audienceEntries"
-        :key="accountKey"
-        :title="audience?.config?.method === RuleMethod.ALL ? '定向包' : `账户 ${accountKey} 的定向包`"
-      >
-        <template #extra>
-          <span class="method-tag">分配方式: {{
-              getMethodLabel(audience?.config?.method || '')
-            }}</span>
-        </template>
-        <List size="small" bordered>
-          <ListItem v-for="pkg in packageList" :key="pkg.id">
-            <div class="package-info">
-              <span class="package-name">{{ pkg.name }}</span>
-            </div>
-          </ListItem>
-        </List>
+  <Space
+    v-if="audienceEntries.length > 0"
+    class="w-full"
+    direction="vertical"
+    size="small"
+  >
+    <Space align="center" size="small" wrap>
+      <Typography.Text type="secondary">分配方式：</Typography.Text>
+      <Tag>{{ methodLabel }}</Tag>
+      <Typography.Text type="secondary">
+        共 {{ totalCount }} 个定向包
+      </Typography.Text>
+    </Space>
 
+    <List v-if="isAllSame" :data-source="allPackages" size="small">
+      <template #renderItem="{ item }">
+        <ListItem>
+          <Tag>{{ item.name }}</Tag>
+        </ListItem>
+      </template>
+    </List>
 
-        <div class="card-footer">
-</div>
-      </Card>
-    </template>
-    <Alert v-else type="error" message="请选择定向包" />
-  </div>
+    <List v-else :data-source="accountGroups" size="small">
+      <template #renderItem="{ item }">
+        <ListItem>
+          <Space class="w-full" direction="vertical" size="small">
+            <Space align="center" size="small" wrap>
+              <Typography.Text type="secondary">
+                {{ item.name }}
+              </Typography.Text>
+              <Tag>{{ item.packages.length }} 个</Tag>
+            </Space>
+            <Space size="small" wrap>
+              <Tag v-for="pkg in item.packages" :key="pkg.id">
+                {{ pkg.name }}
+              </Tag>
+            </Space>
+          </Space>
+        </ListItem>
+      </template>
+    </List>
+  </Space>
+
+  <Alert v-else message="请选择定向包" show-icon type="error" />
 </template>
-
-<style scoped lang="scss">
-.audience-package-show {
-  .method-tag {
-    color: #666;
-    font-size: 12px;
-  }
-
-  .package-info {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-
-    .package-name {
-      font-weight: 500;
-    }
-
-    .package-id {
-      color: #999;
-      font-size: 12px;
-    }
-  }
-
-  .empty-tip {
-    color: #999;
-    text-align: center;
-    padding: 20px;
-  }
-}
-</style>

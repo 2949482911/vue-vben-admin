@@ -344,7 +344,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
           @click="switchAccount(account.localAdvertiserId)"
         >
           <div>
-            <div class="account-name">{{ account.advertiserName }}</div>
+            <div class="account-name" :title="account.advertiserName">{{ account.advertiserName }}</div>
             <div class="account-id">ID {{ account.localAdvertiserId }}</div>
           </div>
           <Tag
@@ -366,7 +366,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
       <div class="work-grid">
         <aside class="list-col">
           <div class="col-head">
-            <span>
+            <span :title="method === 'PER_ACCOUNT' ? currentAccount?.advertiserName : undefined">
               {{
                 method === 'PER_ACCOUNT'
                   ? `${currentAccount?.advertiserName || '账户'}配置项`
@@ -404,11 +404,16 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
         <section class="editor">
           <div class="editor-head">
             <div class="editor-title">
-              {{
-                method === 'PER_ACCOUNT'
-                  ? `${currentAccount?.advertiserName || '账户'} · 配置项 ${String(selectedIndex + 1).padStart(2, '0')}`
-                  : `配置项 ${String(selectedIndex + 1).padStart(2, '0')}`
-              }}
+              <span
+                class="editor-title-text"
+                :title="currentAccount?.advertiserName"
+              >
+                {{
+                  method === 'PER_ACCOUNT'
+                    ? `${currentAccount?.advertiserName || '账户'} · 配置项 ${String(selectedIndex + 1).padStart(2, '0')}`
+                    : `配置项 ${String(selectedIndex + 1).padStart(2, '0')}`
+                }}
+              </span>
               <small>{{ displayName(draft, selectedIndex) }}</small>
             </div>
             <div class="editor-actions">
@@ -554,7 +559,11 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 </template>
 
 <style scoped lang="scss">
+$font-base: 14px;
+$font-sm: 12px;
+
 .product-config-drawer {
+  font-size: $font-base;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -572,13 +581,11 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  font-weight: 600;
 }
 
 .muted {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .mode-grid {
@@ -612,13 +619,12 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 .mode-name {
   display: block;
   margin-bottom: 2px;
-  font-weight: 600;
 }
 
 .mode-desc {
   display: block;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.45;
 }
 
@@ -633,7 +639,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 
 .strip-label {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   white-space: nowrap;
 }
 
@@ -655,12 +661,17 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 }
 
 .account-name {
-  font-weight: 600;
+  max-width: 220px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-id {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .work-grid {
@@ -690,17 +701,26 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 .col-head {
   display: flex;
   flex: none;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  font-weight: 650;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
   border-bottom: 1px solid hsl(var(--border));
 }
 
+.col-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .col-head small {
+  flex: none;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .config-list {
@@ -739,8 +759,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   height: 22px;
   margin-top: 2px;
   color: hsl(var(--primary));
-  font-size: 11px;
-  font-weight: 700;
+  font-size: $font-sm;
   background: hsl(var(--primary) / 12%);
   border: 1px solid hsl(var(--primary) / 30%);
   border-radius: 6px;
@@ -759,7 +778,6 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 
 .config-name {
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -767,13 +785,13 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
 .config-meta {
   margin-top: 3px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .empty-list {
   padding: 14px 4px;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-base;
   text-align: center;
 }
 
@@ -782,7 +800,6 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   padding: 9px;
   margin: 0 9px 9px;
   color: hsl(var(--primary));
-  font-weight: 600;
   text-align: center;
   cursor: pointer;
   background: hsl(var(--primary) / 8%);
@@ -809,13 +826,22 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   display: flex;
   gap: 8px;
   align-items: center;
-  font-weight: 650;
+  min-width: 0;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+}
+
+.editor-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .editor-title small {
+  flex: none;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .editor-actions {
@@ -844,13 +870,12 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   justify-content: space-between;
   margin-bottom: 5px;
   color: hsl(var(--foreground));
-  font-size: 12px;
-  font-weight: 600;
+  font-size: $font-base;
 }
 
 .field-label small {
   color: hsl(var(--muted-foreground));
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .required {
@@ -862,7 +887,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   flex: none;
   padding: 8px 14px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -887,13 +912,11 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-weight: 650;
 }
 
 .side-title small {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .preview-list {
@@ -908,6 +931,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   justify-content: space-between;
   gap: 8px;
   padding: 7px 8px;
+  font-size: $font-base;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
   border-radius: 6px;
@@ -918,7 +942,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   padding: 2px 7px;
   overflow: hidden;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   text-overflow: ellipsis;
   white-space: nowrap;
   background: hsl(var(--primary) / 12%);
@@ -930,7 +954,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   margin-top: 9px;
   padding: 8px 9px;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.55;
   background: hsl(var(--primary) / 10%);
   border: 1px solid hsl(var(--primary) / 28%);
@@ -946,7 +970,7 @@ const [Drawer, drawerApi] = useVbenDrawer<ProductConfigAllocationConfig>({
   justify-content: space-between;
   padding: 5px 0;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   border-bottom: 1px dashed hsl(var(--border));
 }
 

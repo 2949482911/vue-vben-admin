@@ -19,9 +19,10 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { Input, message, Radio, RadioGroup, Select, Table, Tag } from 'ant-design-vue';
+import { Checkbox, Empty, Input, List, message, Radio, RadioGroup, Select, Spin, Tag } from 'ant-design-vue';
 
 import { bytedanceAdvertisementApi } from '#/api';
+import LabelList from '#/components/label-list/LabelList.vue';
 
 import { normalizeDpaProductConfig } from './types';
 
@@ -118,23 +119,25 @@ const selectedKeys = computed(() =>
   activeProducts.value.map((product) => productKey(product)),
 );
 
-const rowSelection = computed(() => ({
-  getCheckboxProps: (record: BytedanceDpaProductListItem) => ({
-    disabled: record.status !== 1,
-  }),
-  onSelect: (record: BytedanceDpaProductListItem, selected: boolean) => {
-    toggleProduct(record, selected);
-  },
-  onSelectAll: (
-    selected: boolean,
-    _rows: BytedanceDpaProductListItem[],
-    changeRows: BytedanceDpaProductListItem[],
-  ) => {
-    toggleProducts(changeRows, selected);
-  },
-  selectedRowKeys: selectedKeys.value,
-  type: method.value === 'ALL_SAME' ? ('radio' as const) : ('checkbox' as const),
-}));
+const selectableProducts = computed(() =>
+  filteredProducts.value.filter((product) => product.status === 1),
+);
+const allSelected = computed(
+  () =>
+    selectableProducts.value.length > 0 &&
+    selectableProducts.value.every((product) =>
+      selectedKeys.value.includes(productKey(product)),
+    ),
+);
+const someSelected = computed(() =>
+  selectableProducts.value.some((product) =>
+    selectedKeys.value.includes(productKey(product)),
+  ),
+);
+
+function isSelected(product: BytedanceDpaProductListItem) {
+  return selectedKeys.value.includes(productKey(product));
+}
 
 const previewPlans = computed(() => {
   const list = activeProducts.value;
@@ -148,33 +151,41 @@ const previewPlans = computed(() => {
   }));
 });
 
-const columns = [
-  {
-    key: 'image',
-    title: '商品预览',
-    width: 76,
-  },
-  {
-    dataIndex: 'name',
-    key: 'name',
-    title: '商品名称',
-    ellipsis: true,
-  },
-  {
-    dataIndex: 'product_id',
-    key: 'product_id',
-    title: '商品ID',
-    width: 180,
-  },
-  {
-    key: 'status',
-    title: '状态',
-    width: 72,
-  },
-];
-
 function productKey(product: BytedanceDpaProductListItem) {
   return `${product.platform_id}_${product.product_id}`;
+}
+
+function savedProductsForCurrentContext() {
+  if (method.value === 'PER_ACCOUNT') {
+    return accountProducts.value.get(currentAccountId.value) ?? [];
+  }
+  if (method.value === 'AVERAGE') {
+    return averageProducts.value;
+  }
+  return allSameProducts.value;
+}
+
+function restoreLibraryFromSelection() {
+  const selected = savedProductsForCurrentContext();
+  const library = selected.find(
+    (product) => product.platform_id !== null && product.platform_id !== undefined,
+  )?.platform_id;
+  libraryId.value = library as number | undefined;
+}
+
+function mergeSelectedProducts() {
+  const selected = savedProductsForCurrentContext();
+  if (!selected.length) {
+    return;
+  }
+  const map = new Map<string, BytedanceDpaProductListItem>();
+  for (const product of selected) {
+    map.set(productKey(product), product);
+  }
+  for (const product of products.value) {
+    map.set(productKey(product), product);
+  }
+  products.value = [...map.values()];
 }
 
 function setActiveProducts(list: BytedanceDpaProductListItem[]) {
@@ -210,17 +221,38 @@ function toggleProduct(
   setActiveProducts(current);
 }
 
-function toggleProducts(
-  rows: BytedanceDpaProductListItem[],
-  selected: boolean,
-) {
-  for (const row of rows) {
-    toggleProduct(row, selected);
+function handleProductClick(product: BytedanceDpaProductListItem) {
+  if (product.status !== 1) {
+    return;
   }
+  if (method.value === 'ALL_SAME') {
+    setActiveProducts([product]);
+    return;
+  }
+  toggleProduct(product, !isSelected(product));
 }
 
-function removeProduct(product: BytedanceDpaProductListItem) {
-  toggleProduct(product, false);
+function handleSelectAll(event: { target: { checked: boolean } }) {
+  if (method.value === 'ALL_SAME') {
+    return;
+  }
+  const checked = event.target.checked;
+  if (checked) {
+    const map = new Map(
+      activeProducts.value.map((product) => [productKey(product), product]),
+    );
+    for (const product of selectableProducts.value) {
+      map.set(productKey(product), product);
+    }
+    setActiveProducts([...map.values()]);
+    return;
+  }
+  const removeKeys = new Set(selectableProducts.value.map(productKey));
+  setActiveProducts(
+    activeProducts.value.filter(
+      (product) => !removeKeys.has(productKey(product)),
+    ),
+  );
 }
 
 function productStatus(status: number) {
@@ -302,7 +334,9 @@ function handleLibraryChange(value: unknown) {
 
 async function handleAccountChange(accountId: string) {
   currentAccountId.value = accountId;
-  await loadLibraries(true);
+  restoreLibraryFromSelection();
+  await loadLibraries(Boolean(libraryId.value));
+  mergeSelectedProducts();
 }
 
 watch(
@@ -315,7 +349,9 @@ watch(
       currentAccountId.value = accountIds.value[0] ?? '';
     }
     await nextTick();
-    await loadLibraries();
+    restoreLibraryFromSelection();
+    await loadLibraries(Boolean(libraryId.value));
+    mergeSelectedProducts();
   },
 );
 
@@ -370,10 +406,11 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
     await drawerApi.close();
   },
   async onOpenChange(isOpen: boolean) {
-    drawerOpen.value = isOpen;
     if (!isOpen) {
+      drawerOpen.value = false;
       return;
     }
+    drawerOpen.value = false;
     const config = normalizeDpaProductConfig(drawerApi.getData());
     method.value = config.config.method;
     allSameProducts.value = [...(config.data.get('0') ?? [])].slice(0, 1);
@@ -387,7 +424,10 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
     });
     currentAccountId.value = accountIds.value[0] ?? '';
     await nextTick();
-    await loadLibraries();
+    restoreLibraryFromSelection();
+    await loadLibraries(Boolean(libraryId.value));
+    mergeSelectedProducts();
+    drawerOpen.value = true;
   },
 });
 </script>
@@ -436,7 +476,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
             }"
             @click="handleAccountChange(account.localAdvertiserId)"
           >
-            <div class="account-name">{{ account.advertiserName }}</div>
+            <div class="account-name" :title="account.advertiserName">{{ account.advertiserName }}</div>
             <div class="account-id">ID {{ account.localAdvertiserId }}</div>
             <div class="account-meta">
               <Tag
@@ -463,7 +503,9 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
               :loading="loadingLibraries"
               :options="
                 libraries.map((library) => ({
-                  label: `${library.name}（${library.product_industry}）`,
+                  label: library.product_industry
+                    ? `${library.name}（${library.product_industry}）`
+                    : library.name,
                   value: library.platform_id,
                 }))
               "
@@ -485,48 +527,84 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
             />
           </div>
 
-          <div class="table-wrap">
-            <Table
-              :columns="columns as any"
-              :data-source="filteredProducts"
-              :loading="loadingProducts"
-              :pagination="{
-                pageSize: 8,
-                showTotal: (total: number) => `共 ${total} 个商品`,
-                size: 'small',
-              }"
-              :row-key="productKey"
-              :row-selection="rowSelection"
-              :scroll="{ y: 250 }"
-              size="small"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.key === 'image'">
-                  <img
-                    v-if="record.image_url"
-                    :src="record.image_url"
-                    :alt="record.title"
-                    class="product-image"
-                  />
-                  <div v-else class="product-image placeholder">
-                    {{ (record.name || record.title || '商')[0] }}
-                  </div>
+          <div class="product-pick-wrap">
+            <div class="pick-head">
+              <span class="muted">
+                共 {{ filteredProducts.length }} 个商品
+              </span>
+              <Checkbox
+                v-if="method !== 'ALL_SAME'"
+                :checked="allSelected"
+                :disabled="selectableProducts.length === 0"
+                :indeterminate="someSelected && !allSelected"
+                @change="handleSelectAll"
+              >
+                全选当前
+              </Checkbox>
+            </div>
+
+            <Spin :spinning="loadingProducts">
+              <List
+                v-if="filteredProducts.length"
+                class="product-pick-list"
+                :data-source="filteredProducts"
+                :split="false"
+                size="small"
+              >
+                <template #renderItem="{ item }">
+                  <List.Item
+                    :key="productKey(item)"
+                    class="product-pick-item"
+                    :class="{
+                      'is-selected': isSelected(item),
+                      'is-disabled': item.status !== 1,
+                    }"
+                    @click="handleProductClick(item)"
+                  >
+                    <span class="pick-control">
+                      <Radio
+                        v-if="method === 'ALL_SAME'"
+                        :checked="isSelected(item)"
+                        :disabled="item.status !== 1"
+                      />
+                      <Checkbox
+                        v-else
+                        :checked="isSelected(item)"
+                        :disabled="item.status !== 1"
+                      />
+                    </span>
+
+                    <div class="product-image placeholder">
+                      {{ (item.name || item.title || '商')[0] }}
+                    </div>
+
+                    <div class="product-pick-info">
+                      <div class="product-name">
+                        {{
+                          item.name ||
+                          item.title ||
+                          `商品 ${item.product_id}`
+                        }}
+                      </div>
+                      <div class="product-sub">
+                        ID {{ item.product_id }} ·
+                        {{ item.first_category || item.third_category || '短剧商品' }}
+                      </div>
+                    </div>
+
+                    <Tag :color="productStatus(item.status).color">
+                      {{ productStatus(item.status).text }}
+                    </Tag>
+                  </List.Item>
                 </template>
-                <template v-if="column.key === 'name'">
-                  <div class="product-name">
-                    {{ record.name || record.title || `商品 ${record.product_id}` }}
-                  </div>
-                  <div class="product-sub">
-                    {{ record.first_category || record.third_category || '短剧商品' }}
-                  </div>
-                </template>
-                <template v-if="column.key === 'status'">
-                  <Tag :color="productStatus(record.status).color">
-                    {{ productStatus(record.status).text }}
-                  </Tag>
-                </template>
-              </template>
-            </Table>
+              </List>
+
+              <Empty
+                v-else
+                :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                description="请选择商品库或调整搜索条件"
+              />
+            </Spin>
           </div>
 
           <div class="selected-block">
@@ -546,20 +624,17 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
                 }}
               </span>
             </div>
-            <div v-if="activeProducts.length > 0" class="chips">
-              <span
-                v-for="(product, index) in activeProducts"
-                :key="productKey(product)"
-                class="chip"
-              >
-                <span v-if="method !== 'ALL_SAME'" class="chip-index">
-                  {{ index + 1 }}
-                </span>
-                <span class="chip-name">
-                  {{ product.name || product.title || `商品 ${product.product_id}` }}
-                </span>
-                <span class="chip-close" @click="removeProduct(product)">×</span>
-              </span>
+            <div v-if="activeProducts.length > 0" class="selected-labels">
+              <LabelList
+                :labels="
+                  activeProducts.map(
+                    (product) =>
+                      product.name ||
+                      product.title ||
+                      `商品 ${product.product_id}`,
+                  )
+                "
+              />
             </div>
             <div v-else class="selected-empty">
               请选择{{
@@ -594,14 +669,8 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 
             <template v-if="method === 'ALL_SAME'">
               <div v-if="activeProducts[0]" class="summary-product">
-                <img
-                  v-if="activeProducts[0].image_url"
-                  :src="activeProducts[0].image_url"
-                  class="product-image"
-                  :alt="activeProducts[0].title"
-                />
-                <div v-else class="product-image placeholder">
-                  {{ (activeProducts[0].name || '商')[0] }}
+                <div class="product-image placeholder">
+                  {{ (activeProducts[0].name || activeProducts[0].title || '商')[0] }}
                 </div>
                 <div class="summary-info">
                   <div class="product-name">
@@ -663,7 +732,11 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 </template>
 
 <style scoped lang="scss">
+$font-base: 14px;
+$font-sm: 12px;
+
 .dpa-drawer {
+  font-size: $font-base;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -682,13 +755,11 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   justify-content: space-between;
   margin-bottom: 10px;
   color: hsl(var(--foreground));
-  font-weight: 600;
 }
 
 .muted {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .mode-grid {
@@ -721,14 +792,13 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 
 .mode-name {
   display: block;
-  font-weight: 600;
   margin-bottom: 2px;
 }
 
 .mode-desc {
   display: block;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.45;
 }
 
@@ -750,11 +820,13 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 
 .account-head {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  color: hsl(var(--foreground) / 72%);
+  font-size: $font-base;
+  font-weight: 400;
 }
 
 .account-item {
@@ -776,13 +848,18 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 }
 
 .account-name {
-  font-weight: 600;
+  max-width: 190px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-id {
   margin-top: 2px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .account-meta {
@@ -806,25 +883,95 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 }
 
 .field-label {
-  font-weight: 600;
   white-space: nowrap;
 }
 
-.table-wrap {
+.product-pick-wrap {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
-.table-wrap :deep(.ant-table-wrapper),
-.table-wrap :deep(.ant-spin-nested-loading),
-.table-wrap :deep(.ant-spin-container) {
-  height: 100%;
+.pick-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.product-pick-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.product-pick-wrap :deep(.ant-spin-nested-loading) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.product-pick-wrap :deep(.ant-spin-container) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.product-pick-list :deep(.ant-list-items) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.product-pick-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  cursor: pointer;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  transition: all 0.16s ease;
+}
+
+.product-pick-item:hover {
+  border-color: hsl(var(--primary) / 45%);
+}
+
+.product-pick-item.is-selected {
+  background: hsl(var(--primary) / 8%);
+  border-color: hsl(var(--primary));
+}
+
+.product-pick-item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pick-control {
+  display: flex;
+  flex: none;
+  pointer-events: none;
+}
+
+.product-pick-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .product-image {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
   object-fit: cover;
 }
 
@@ -833,8 +980,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   align-items: center;
   justify-content: center;
   color: hsl(var(--primary-foreground));
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 16px;
   background: linear-gradient(
     145deg,
     hsl(var(--primary)),
@@ -843,7 +989,6 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 }
 
 .product-name {
-  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -852,7 +997,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 .product-sub {
   margin-top: 2px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .mono {
@@ -870,57 +1015,21 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
 
 .selected-head {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-weight: 600;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 260px;
-  padding: 4px 8px;
-  color: hsl(var(--primary));
-  background: hsl(var(--primary) / 12%);
-  border: 1px solid hsl(var(--primary) / 30%);
-  border-radius: 6px;
-}
-
-.chip-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  color: hsl(var(--primary-foreground));
-  font-size: 10px;
-  font-weight: 700;
-  background: hsl(var(--primary));
-  border-radius: 50%;
-}
-
-.chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip-close {
-  color: hsl(var(--primary) / 65%);
-  cursor: pointer;
+.selected-labels {
+  max-width: 100%;
 }
 
 .selected-empty {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-base;
 }
 
 .side-panel {
@@ -945,7 +1054,6 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   align-items: center;
   justify-content: space-between;
   margin-bottom: 9px;
-  font-weight: 600;
 }
 
 .summary-product {
@@ -962,10 +1070,14 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   min-width: 0;
 }
 
+.summary-info .product-name {
+  font-size: $font-base;
+}
+
 .hint {
   padding: 8px 9px;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.55;
   background: hsl(var(--primary) / 10%);
   border: 1px solid hsl(var(--primary) / 28%);
@@ -984,6 +1096,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   justify-content: space-between;
   gap: 8px;
   padding: 7px 8px;
+  font-size: $font-base;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
   border-radius: 6px;
@@ -994,7 +1107,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   padding: 2px 7px;
   overflow: hidden;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   text-overflow: ellipsis;
   white-space: nowrap;
   background: hsl(var(--primary) / 12%);
@@ -1011,7 +1124,7 @@ const [Drawer, drawerApi] = useVbenDrawer<DpaProductAllocationConfig>({
   justify-content: space-between;
   padding: 5px 0;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   border-bottom: 1px dashed hsl(var(--border));
 }
 

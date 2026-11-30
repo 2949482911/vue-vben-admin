@@ -11,10 +11,15 @@ import type {
   AutoProxyExecutionRecordResult,
   AutoProxyUpdateTaskRequest,
 } from '#/api/models/auto_proxy_ads';
+import type { BatchOptions } from '#/api/models/core';
 
 import { requestClient } from '#/api/request';
 
 class AutoProxyAdsApi {
+  batchOptions(data: BatchOptions) {
+    return requestClient.post('/auto_proxy_ads/batch_options', data);
+  }
+
   createTask(data: AutoProxyCreateTaskRequest) {
     return requestClient.post('/auto_proxy_ads/create', data);
   }

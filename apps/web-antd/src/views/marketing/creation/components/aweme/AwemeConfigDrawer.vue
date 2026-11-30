@@ -295,7 +295,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
           @click="currentAccountId = account.localAdvertiserId"
         >
           <div>
-            <div class="account-name">{{ account.advertiserName }}</div>
+            <div class="account-name" :title="account.advertiserName">{{ account.advertiserName }}</div>
             <div class="account-id">ID {{ account.localAdvertiserId }}</div>
           </div>
           <Tag
@@ -463,7 +463,11 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 </template>
 
 <style scoped lang="scss">
+$font-base: 14px;
+$font-sm: 12px;
+
 .aweme-drawer {
+  font-size: $font-base;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -481,13 +485,11 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  font-weight: 600;
 }
 
 .muted {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .mode-grid {
@@ -521,13 +523,12 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 .mode-name {
   display: block;
   margin-bottom: 2px;
-  font-weight: 600;
 }
 
 .mode-desc {
   display: block;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.45;
 }
 
@@ -542,7 +543,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 
 .strip-label {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   white-space: nowrap;
 }
 
@@ -564,12 +565,17 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 }
 
 .account-name {
-  font-weight: 600;
+  max-width: 220px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-id {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .work-grid {
@@ -607,7 +613,12 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 }
 
 .pool-title {
-  font-weight: 650;
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -663,8 +674,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   align-items: center;
   justify-content: center;
   color: hsl(var(--primary-foreground));
-  font-size: 10px;
-  font-weight: 700;
+  font-size: $font-sm;
 }
 
 .avatar {
@@ -675,8 +685,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   width: 36px;
   height: 36px;
   color: hsl(var(--primary-foreground));
-  font-size: 13px;
-  font-weight: 700;
+  font-size: $font-base;
   background: linear-gradient(
     145deg,
     hsl(var(--primary)),
@@ -692,7 +701,6 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 
 .aweme-name {
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -703,13 +711,13 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   align-items: center;
   margin-top: 3px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .type-tag {
   padding: 1px 6px;
   color: hsl(var(--primary));
-  font-size: 10px;
+  font-size: $font-sm;
   background: hsl(var(--primary) / 12%);
   border: 1px solid hsl(var(--primary) / 30%);
   border-radius: 4px;
@@ -741,12 +749,18 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 }
 
 .selected-title {
-  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 72%);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .selected-head small {
+  flex: none;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .selected-list {
@@ -777,8 +791,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   width: 20px;
   height: 20px;
   color: hsl(var(--primary-foreground));
-  font-size: 10px;
-  font-weight: 700;
+  font-size: $font-sm;
   background: hsl(var(--primary));
   border-radius: 50%;
 }
@@ -790,14 +803,13 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
 
 .selected-name {
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .selected-sub {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
 }
 
 .remove {
@@ -812,7 +824,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   justify-content: center;
   padding: 20px;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-base;
   text-align: center;
 }
 
@@ -820,7 +832,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   flex: none;
   padding: 9px 11px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: $font-sm;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -845,13 +857,11 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-weight: 650;
 }
 
 .side-title small {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 400;
+  font-size: $font-sm;
 }
 
 .preview-list {
@@ -866,6 +876,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   justify-content: space-between;
   gap: 8px;
   padding: 7px 8px;
+  font-size: $font-base;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
   border-radius: 6px;
@@ -876,7 +887,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   padding: 2px 7px;
   overflow: hidden;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   text-overflow: ellipsis;
   white-space: nowrap;
   background: hsl(var(--primary) / 12%);
@@ -888,7 +899,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   margin-top: 9px;
   padding: 8px 9px;
   color: hsl(var(--primary));
-  font-size: 12px;
+  font-size: $font-sm;
   line-height: 1.55;
   background: hsl(var(--primary) / 10%);
   border: 1px solid hsl(var(--primary) / 28%);
@@ -904,7 +915,7 @@ const [Drawer, drawerApi] = useVbenDrawer<AwemeConfigData>({
   justify-content: space-between;
   padding: 5px 0;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: $font-sm;
   border-bottom: 1px dashed hsl(var(--border));
 }
 

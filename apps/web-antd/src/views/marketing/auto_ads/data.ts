@@ -145,6 +145,8 @@ export function formatRunSetting(runSetting?: Record<string, any>) {
 function mapTaskItem(item: AutoProxyAdsTaskItem): AutoTaskItem {
   return {
     aiHosting: item.aiHosting,
+    createTime: item.createTime,
+    createUsername: item.createUsername,
     id: String(item.id),
     lastExecuteStatus: item.lastExecuteStatus,
     lastExecuteTime: item.lastExecuteTime,
@@ -166,6 +168,8 @@ function mapTaskItem(item: AutoProxyAdsTaskItem): AutoTaskItem {
       : (item.labelIds ?? []).map((id) => String(id)),
     updatedAt: item.updateTime ?? item.createTime,
     updatedBy: item.updateUsername ?? item.createUsername,
+    updateTime: item.updateTime,
+    updateUsername: item.updateUsername,
   };
 }
 

@@ -110,7 +110,10 @@ function toMap(data: any): Map<string, any[]> {
     <Card title="定向包" class="info-card">
       <div class="card-content">
         <template v-if="totalCount > 0">
-          <AudiencePackageShow :audience="localAudience" />
+          <AudiencePackageShow
+            :account-info="accountInfo"
+            :audience="localAudience"
+          />
         </template>
         <template v-else>
           <Alert type="error" message="请选择定向包" show-icon class="empty-alert" />

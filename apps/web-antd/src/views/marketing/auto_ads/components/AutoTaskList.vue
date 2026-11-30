@@ -5,12 +5,26 @@ import type { AutoTaskItem } from '../types';
 
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
+import { computed, ref } from 'vue';
+
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { Button, Card, Tag, Typography } from 'ant-design-vue';
+import {
+  Button,
+  Card,
+  Dropdown,
+  Menu,
+  MenuItem,
+  message,
+  Modal,
+  Tag,
+  Typography,
+} from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { autoProxyAdsApi } from '#/api/core';
 import LabelList from '#/components/label-list/LabelList.vue';
+import { TABLE_COMMON_COLUMNS } from '#/constants/locales';
 
 import {
   AUTO_TASK_STATUS_META,
@@ -24,6 +38,46 @@ import AutoTaskEditorDrawer from './AutoTaskEditorDrawer.vue';
 import AutoTaskPlanDrawer from './AutoTaskPlanDrawer.vue';
 
 const emit = defineEmits<{ changed: [] }>();
+
+type BatchAction = 'delete' | 'disable' | 'enable';
+
+const BATCH_ACTION_META: Record<
+  BatchAction,
+  { confirmContent: string; label: string; successText: string }
+> = {
+  delete: {
+    confirmContent: '逻辑删除后列表不再显示，历史执行记录保留',
+    label: '批量删除',
+    successText: '批量删除成功',
+  },
+  disable: {
+    confirmContent: '任务将停止自动执行',
+    label: '批量停用',
+    successText: '批量停用成功',
+  },
+  enable: {
+    confirmContent: '将重新计算下次执行时间',
+    label: '批量启用',
+    successText: '批量启用成功',
+  },
+};
+
+/** 仅用于按钮可用态，操作时从表格选中行读取真实 ID */
+const selectedRows = ref<AutoTaskItem[]>([]);
+
+const batchAvailability = computed(() => {
+  const rows = selectedRows.value;
+  const hasSelection = rows.length > 0;
+  return {
+    canDelete:
+      hasSelection &&
+      rows.every((row) => ['draft', 'enabled', 'paused'].includes(row.status)),
+    canDisable: hasSelection && rows.every((row) => row.status === 'enabled'),
+    canEnable:
+      hasSelection &&
+      rows.every((row) => row.status === 'draft' || row.status === 'paused'),
+  };
+});
 
 const [EditorDrawer, editorApi] = useVbenDrawer({
   connectedComponent: AutoTaskEditorDrawer,
@@ -99,12 +153,6 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
       slots: { default: 'tags' },
     },
     {
-      field: 'status',
-      title: '状态',
-      width: 66,
-      slots: { default: 'status' },
-    },
-    {
       field: 'scheduleText',
       title: '执行计划',
       width: 100,
@@ -128,13 +176,7 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
       width: 143,
       slots: { default: 'lastExecuteTime' },
     },
-    {
-      field: 'options',
-      title: '操作',
-      width: 62,
-      fixed: 'right',
-      slots: { default: 'action' },
-    },
+    ...(TABLE_COMMON_COLUMNS as any)
   ],
   pagerConfig: {
     pageSize: 20,
@@ -163,7 +205,23 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
   },
 };
 
-const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+const gridEvents = {
+  checkboxAll: ({ records }: { records: AutoTaskItem[] }) => {
+    selectedRows.value = records ?? [];
+  },
+  checkboxChange: ({ records }: { records: AutoTaskItem[] }) => {
+    selectedRows.value = records ?? [];
+  },
+  proxyQuery: () => {
+    selectedRows.value = [];
+  },
+};
+
+const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions,
+  gridEvents,
+  gridOptions,
+});
 
 function openEditor(row?: AutoTaskItem) {
   editorApi.setData(row ?? {});
@@ -186,12 +244,83 @@ function handleEditorSuccess() {
   emit('changed');
 }
 
+function handleBatchOptions(action: BatchAction) {
+  const records: AutoTaskItem[] = gridApi.grid?.getCheckboxRecords?.() ?? [];
+  const targetIds = records.map((row) => String(row.id));
+  if (targetIds.length === 0) {
+    message.warning('请先选择任务');
+    return;
+  }
+
+  const meta = BATCH_ACTION_META[action];
+  Modal.confirm({
+    cancelText: '取消',
+    content: meta.confirmContent,
+    okButtonProps: action === 'delete' ? { danger: true } : undefined,
+    okText: '确定',
+    title: meta.label,
+    async onOk() {
+      try {
+        await autoProxyAdsApi.batchOptions({
+          targetIds,
+          type: action,
+          values: {},
+        });
+        message.success(meta.successText);
+        const planTask = planDrawerApi.getData() as AutoTaskItem | undefined;
+        if (planTask && targetIds.includes(String(planTask.id))) {
+          planDrawerApi.close();
+        }
+        await gridApi.reload();
+        emit('changed');
+      } catch (error: any) {
+        message.error(error?.message ?? '批量操作失败');
+      }
+    },
+  });
+}
+
 defineExpose({ createTask: () => openEditor() });
 </script>
 
 <template>
   <Card :bordered="false" class="auto-task-list-card h-full" title="任务列表">
     <Grid class="h-full">
+      <template #toolbar-tools>
+        <Dropdown trigger="click" placement="bottomCenter">
+          <Button
+            class="mr-2"
+            type="primary"
+            :disabled="selectedRows.length === 0"
+          >
+            批量操作
+          </Button>
+          <template #overlay>
+            <Menu>
+              <MenuItem
+                :disabled="!batchAvailability.canEnable"
+                @click="handleBatchOptions('enable')"
+              >
+                批量启用
+              </MenuItem>
+              <MenuItem
+                :disabled="!batchAvailability.canDisable"
+                @click="handleBatchOptions('disable')"
+              >
+                批量停用
+              </MenuItem>
+              <MenuItem
+                danger
+                :disabled="!batchAvailability.canDelete"
+                @click="handleBatchOptions('delete')"
+              >
+                批量删除
+              </MenuItem>
+            </Menu>
+          </template>
+        </Dropdown>
+      </template>
+
       <template #name="{ row }">
         <div class="flex min-w-0 flex-col">
           <Typography.Text class="truncate font-medium" :title="row.name">
