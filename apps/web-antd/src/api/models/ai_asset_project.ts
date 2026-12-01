@@ -30,7 +30,10 @@ export interface ProjectVisualStyleCurrent {
 /** GET/POST visual-style 的统一视图 */
 export interface ProjectVisualStyleView {
   presets: ProjectVisualStylePreset[];
+  /** null 表示用户未显式设置 */
   current: null | ProjectVisualStyleCurrent;
+  /** 实际送模生效的画风；未显式设置时为默认 live-action，后端未就绪时缺省 */
+  effectiveStyle?: null | ProjectVisualStyleCurrent;
   effectivePrompt: string;
 }
 

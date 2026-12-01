@@ -66,6 +66,24 @@ const canSave = computed(
   () => Boolean(selectedCode.value) || hasCustom.value,
 );
 
+/** 未显式设置时展示实际生效的默认画风；不写入 current，只作提示 */
+const effectiveHint = computed(() => {
+  const data = view.value;
+  if (!data || data.current) {
+    return '';
+  }
+  const effective = data.effectiveStyle;
+  if (!effective) {
+    return '';
+  }
+  const name = effective.custom
+    ? '自定义'
+    : (effective.label ?? effective.code ?? '');
+  return name
+    ? `当前生效：${name}（默认，清除后仍沿用）`
+    : '当前生效：默认画风（默认，清除后仍沿用）';
+});
+
 const saveDisabledReason = computed(() => {
   if (saving.value) {
     return '保存中';
@@ -275,6 +293,12 @@ watch(
           show-icon
         />
         <template v-else>
+          <Alert
+            v-if="effectiveHint"
+            :message="effectiveHint"
+            type="info"
+            show-icon
+          />
           <section class="style__section">
             <div class="style__label">预设</div>
             <div v-if="view && !view.presets.length" class="style__empty">

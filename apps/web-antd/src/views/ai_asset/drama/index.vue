@@ -197,27 +197,43 @@ const styleLabel = computed(() => {
     return '项目画风·加载失败';
   }
   const current = styleView.value?.current;
-  if (!current) {
-    return '项目画风·无风格';
+  if (current) {
+    return current.custom
+      ? '项目画风·自定义'
+      : `项目画风·${current.label ?? current.code ?? '无风格'}`;
   }
-  if (current.custom) {
-    return '项目画风·自定义';
+  const effective = styleView.value?.effectiveStyle;
+  if (effective) {
+    if (effective.custom) {
+      return '项目画风·自定义（默认）';
+    }
+    const name = effective.label ?? effective.code;
+    return name ? `项目画风·${name}（默认）` : '项目画风·默认';
   }
-  return `项目画风·${current.label ?? current.code ?? '无风格'}`;
+  return '项目画风·无风格';
 });
 
 const styleCurrentLabel = computed(() => {
   const current = styleView.value?.current;
-  if (!current) {
-    return '';
+  if (current) {
+    return current.custom ? '自定义' : (current.label ?? current.code ?? '');
   }
-  return current.custom ? '自定义' : (current.label ?? current.code ?? '');
+  const effective = styleView.value?.effectiveStyle;
+  if (effective) {
+    const name = effective.custom
+      ? '自定义'
+      : (effective.label ?? effective.code ?? '');
+    return name ? `${name}（默认）` : '默认';
+  }
+  return '';
 });
 
 const styleReferenceUrl = computed(
   () =>
     styleView.value?.current?.styleReferenceThumbnailUrl ??
     styleView.value?.current?.styleReferenceUrl ??
+    styleView.value?.effectiveStyle?.styleReferenceThumbnailUrl ??
+    styleView.value?.effectiveStyle?.styleReferenceUrl ??
     '',
 );
 
