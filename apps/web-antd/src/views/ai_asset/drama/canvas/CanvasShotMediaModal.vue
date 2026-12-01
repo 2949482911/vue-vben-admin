@@ -142,9 +142,25 @@ async function loadVideoModels() {
       (item) => String(item.value) === String(videoModelId.value),
     )
   ) {
-    videoModelId.value = options[0]?.value;
+    videoModelId.value = pickDefaultVideoModel(options);
   }
   videoModelsLoading.value = false;
+}
+
+// 项目默认画风是真人写实，Seedance 对真人关键帧会返回 400（隐私审核），
+// 因此兜底优先 Wan/万相系模型，未命中才取列表首项；不做任何伪造选项。
+const PREFERRED_VIDEO_MODEL_HINTS = ['wan', '万相', 'wanx', '通义'];
+
+function pickDefaultVideoModel(
+  options: Array<{ label: string; value: number | string }>,
+) {
+  const preferred = options.find((item) => {
+    const text = item.label.toLowerCase();
+    return PREFERRED_VIDEO_MODEL_HINTS.some((hint) =>
+      text.includes(hint.toLowerCase()),
+    );
+  });
+  return (preferred ?? options[0])?.value;
 }
 
 /** 预计尾帧来源：只按段列表与下一段首镜状态推算，无法确认时显示未知 */
