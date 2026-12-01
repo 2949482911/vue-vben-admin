@@ -13,7 +13,10 @@ import { aiAssetApi, aiModelApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 
 import { formatApiError, parseApiError } from '../error';
-import { useCanvasShotMedia } from './useCanvasShotMedia';
+import {
+  normalizedShotCode,
+  useCanvasShotMedia,
+} from './useCanvasShotMedia';
 
 const props = defineProps<{
   canvasId?: string;
@@ -41,11 +44,63 @@ const needStoryboardConfirm = computed(
   () => status.value?.storyboardConfirmed === false,
 );
 const isVideoGenerate = computed(() => props.type !== 'keyframe');
+
+// status.blockers 是全量语义（同时包含关键帧/视频两类门禁），必须按当前动作过滤：
+// 关键帧弹窗不能展示“不能单镜出视频”，视频弹窗把 segment_mode 当平台提示而非硬阻断。
+const SEGMENT_MODE_CODE = 'segmentmode';
+const KEYFRAME_EXCLUDED_CODES = new Set([
+  SEGMENT_MODE_CODE,
+  'keyframenotapproved',
+  'keyframemissing',
+]);
+const KEYFRAME_BLOCKING_CODES = new Set(['assetunlocked']);
+const VIDEO_BLOCKING_CODES = new Set([
+  'assetunlocked',
+  'assetstale',
+  'keyframemissing',
+  'keyframenotapproved',
+]);
+
+function blockerCode(blocker: { action?: null | string; code?: null | string }) {
+  return normalizedShotCode(blocker.code ?? blocker.action);
+}
+
+const relevantBlockers = computed(() => {
+  const blockers = status.value?.blockers ?? [];
+  return props.type === 'keyframe'
+    ? blockers.filter(
+        (blocker) => !KEYFRAME_EXCLUDED_CODES.has(blockerCode(blocker)),
+      )
+    : blockers.filter((blocker) => blockerCode(blocker) !== SEGMENT_MODE_CODE);
+});
+
+const blockingReasons = computed(() => {
+  const codes =
+    props.type === 'keyframe' ? KEYFRAME_BLOCKING_CODES : VIDEO_BLOCKING_CODES;
+  return (status.value?.blockers ?? []).filter((blocker) =>
+    codes.has(blockerCode(blocker)),
+  );
+});
+const segmentModeHint = computed(() => {
+  if (props.type === 'keyframe') {
+    return '';
+  }
+  const blocker = (status.value?.blockers ?? []).find(
+    (item) => blockerCode(item) === SEGMENT_MODE_CODE,
+  );
+  return blocker?.message || '本段按整段生成';
+});
+const submitBlockedHint = computed(() =>
+  blockingReasons.value.length
+    ? `存在阻断：${blockingReasons.value.map((blocker) => blocker.message).join('；')}`
+    : '',
+);
 const canSubmit = computed(
   () =>
     Boolean(props.canvasId) &&
     !loading.value &&
-    (!isVideoGenerate.value || videoModelId.value !== undefined),
+    (!isVideoGenerate.value || videoModelId.value !== undefined) &&
+    blockingReasons.value.length === 0,
 );
 const tailFrameLabel = computed(() => {
   if (tailFrameLoading.value) {
@@ -301,7 +356,10 @@ async function submit() {
   <Modal
     :confirm-loading="loading"
     :mask-closable="!loading"
-    :ok-button-props="{ disabled: !canSubmit }"
+    :ok-button-props="{
+      disabled: !canSubmit,
+      title: submitBlockedHint || undefined,
+    }"
     :ok-text="actionLabel"
     :open="true"
     cancel-text="取消"
@@ -379,21 +437,29 @@ async function submit() {
       本集分镜已确认，不会重复确认。
     </div>
 
+    <div v-if="segmentModeHint" class="canvas-shot-media__hint">
+      {{ segmentModeHint }}
+    </div>
+
     <Alert
-      v-if="status?.blockers?.length"
+      v-if="relevantBlockers.length"
       message="当前存在阻断项"
       show-icon
       type="error"
     >
       <template #description>
         <ul class="canvas-shot-media__blockers">
-          <li v-for="(blocker, index) in status.blockers" :key="index">
+          <li v-for="(blocker, index) in relevantBlockers" :key="index">
             {{ blocker.message }}
             <template v-if="blocker.action">（{{ blocker.action }}）</template>
           </li>
         </ul>
       </template>
     </Alert>
+
+    <div v-if="submitBlockedHint" class="canvas-shot-media__hint is-error">
+      {{ submitBlockedHint }}
+    </div>
 
     <Alert v-if="error" :message="error" show-icon type="error" />
     <div v-if="loading" class="canvas-shot-media__hint">

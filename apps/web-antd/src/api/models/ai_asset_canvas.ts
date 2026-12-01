@@ -462,7 +462,10 @@ export interface CanvasSyncEpisodeResult {
   createdVideos?: Array<number | string>;
   groupClientId?: null | string;
   groupId?: null | string;
+  /** 按段收敛时原地更新的段视频节点数（不新增） */
+  removedDuplicateVideos?: number;
   revision?: null | number | string;
   skippedShots?: null | number;
   skippedVideos?: null | number;
+  updatedVideos?: number;
 }

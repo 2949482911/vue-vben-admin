@@ -422,12 +422,25 @@ async function syncEpisode(force = false) {
       (result.createdVideos?.length ?? 0) +
       (result.createdEdges?.length ?? 0) +
       (result.createdGroups?.length ?? 0);
-    if (created > 0) {
+    // 后端按段收敛：可能只原地更新或删除重复段视频节点，created 为 0 时也必须重载本地 graph
+    const updated = result.updatedVideos ?? 0;
+    const removed = result.removedDuplicateVideos ?? 0;
+    if (created > 0 || updated > 0 || removed > 0) {
       await store.loadGraph(canvasId);
       flowKey.value += 1;
       await nextTick();
       flowRef.value?.fitOnNodesReady();
-      message.success(`已加载本集节点（新增 ${created} 项）`);
+      const changes: string[] = [];
+      if (created > 0) {
+        changes.push(`新增 ${created}`);
+      }
+      if (updated > 0) {
+        changes.push(`更新 ${updated}`);
+      }
+      if (removed > 0) {
+        changes.push(`清理重复 ${removed}`);
+      }
+      message.success(`已加载本集节点（${changes.join(' / ')}）`);
     } else if (force) {
       message.info('本集节点已是最新，无需重复加载');
     }
