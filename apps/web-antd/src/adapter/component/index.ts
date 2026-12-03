@@ -85,13 +85,15 @@ type AdapterUploadProps = UploadProps & {
 };
 
 const HybridSearchSelect = defineAsyncComponent(
-  () => import('#/views/marketing/report/adreportdata/components/HybridSearchSelect.vue'),
+  () =>
+    import('#/views/marketing/report/adreportdata/components/HybridSearchSelect.vue'),
 );
 const lazyLoadSelect = defineAsyncComponent(
   () => import('#/views/ocpx/platformcallback/components/lazyLoadSelect.vue'),
 );
 const MetricFormulaEditor = defineAsyncComponent(
-  () => import('#/views/marketing/report/metric/components/MetricFormulaEditor.vue'),
+  () =>
+    import('#/views/marketing/report/metric/components/MetricFormulaEditor.vue'),
 );
 const AdNameGen = defineAsyncComponent(
   () => import('#/views/marketing/creation/components/ad_name_gen/index.vue'),
@@ -157,8 +159,8 @@ const PreviewGroup = defineAsyncComponent(() =>
 );
 const Slider = defineAsyncComponent(() => import('ant-design-vue/es/slider'));
 
-const withDefaultPlaceholder = <T extends Component>(
-  component: T,
+const withDefaultPlaceholder = (
+  component: Component,
   type: 'input' | 'select' | 'tree',
   componentProps: Recordable<any> = {},
 ) => {
@@ -275,11 +277,6 @@ async function previewImage(
     return;
   }
 
-  const [ImageComponent, PreviewGroupComponent] = await Promise.all([
-    Image,
-    PreviewGroup,
-  ]);
-
   // 过滤图片文件并生成预览
   const imageFiles = (unref(fileList) || []).filter((f) => isImageFile(f));
 
@@ -300,7 +297,7 @@ async function previewImage(
       return () => {
         if (isUnmounted) return null;
         return h(
-          PreviewGroupComponent,
+          PreviewGroup,
           {
             class: 'hidden',
             preview: {
@@ -322,7 +319,7 @@ async function previewImage(
           },
           () =>
             imageFiles.map((imgFile) =>
-              h(ImageComponent, {
+              h(Image, {
                 key: imgFile.uid,
                 src: imgFile.url || imgFile.preview,
               }),
@@ -347,7 +344,9 @@ function cropImage(file: File, aspectRatio: string | undefined) {
     let objectUrl: null | string = null;
 
     const open = ref<boolean>(true);
-    const cropperRef = ref<InstanceType<typeof VCropper> | null>(null);
+    const cropperRef = ref<null | {
+      getCropImage: () => Promise<Blob | string | undefined>;
+    }>(null);
 
     const closeModal = () => {
       open.value = false;
@@ -624,6 +623,7 @@ const withPreviewUpload = () => {
 
 // 这里需要自行根据业务组件库进行适配，需要用到的组件都需要在这里类型说明
 export type ComponentType =
+  | 'AdNameGen'
   | 'ApiCascader'
   | 'ApiSelect'
   | 'ApiTreeSelect'
@@ -634,11 +634,14 @@ export type ComponentType =
   | 'DatePicker'
   | 'DefaultButton'
   | 'Divider'
+  | 'HybridSearchSelect'
   | 'IconPicker'
   | 'Input'
   | 'InputNumber'
   | 'InputPassword'
+  | 'lazyLoadSelect'
   | 'Mentions'
+  | 'MetricFormulaEditor'
   | 'PrimaryButton'
   | 'Radio'
   | 'RadioGroup'
@@ -646,34 +649,30 @@ export type ComponentType =
   | 'Rate'
   | 'RichEditor'
   | 'Select'
+  | 'Slider'
   | 'Space'
   | 'Switch'
   | 'Textarea'
+  | 'TextareaTags'
   | 'TimePicker'
+  | 'TitleTextarea'
   | 'Tree'
   | 'TreeSelect'
   | 'Upload'
-  | 'Slider'
-  | 'MetricFormulaEditor'
-  | 'lazyLoadSelect'
-  | 'HybridSearchSelect'
-  | 'AdNameGen'
-  | 'TextareaTags'
-  | 'TitleTextarea'
   | BaseFormComponentType;
 
 /**
  * 与 {@link ComponentType} 中注册的组件名一一对应，便于 Schema 上 `component` + `componentProps` 联动提示
  */
 export interface ComponentPropsMap {
-  /**广告名字生成组件 Props */
+  /** 广告名字生成组件 Props */
   AdNameGen: {
     placeholderTags?: string[];
     maxLength?: number;
     placeholder?: string;
     disabled?: boolean;
   };
-  /**文本域标签组件 Props */
+  /** 文本域标签组件 Props */
   TextareaTags: {
     maxCount?: number;
     minLength?: number;
@@ -681,7 +680,7 @@ export interface ComponentPropsMap {
     placeholder?: string;
     disabled?: boolean;
   };
-  /**每行一个标题的文本域组件 Props */
+  /** 每行一个标题的文本域组件 Props */
   TitleTextarea: {
     placeholder?: string;
     rows?: number;
@@ -708,7 +707,7 @@ export interface ComponentPropsMap {
   RadioGroup: RadioGroupProps;
   RangePicker: RangePickerProps;
   Rate: RateProps;
-  /**富文本编辑器（vben Tiptap）Props */
+  /** 富文本编辑器（vben Tiptap）Props */
   RichEditor: TipTapProps;
   Select: SelectProps;
   Space: SpaceProps;
@@ -782,7 +781,12 @@ async function initComponentAdapter() {
       modelValueProp: 'value',
     }),
     Input: withDefaultPlaceholder(Input, 'input'),
-    InputNumber: withDefaultPlaceholder(InputNumber, 'input'),
+    // ant-design-vue 的运行时 CSS-in-JS 不支持层注入（见 theme.css 层序
+    // 注释），工具类无法可靠覆盖组件样式，保留内联宽度确保表单内撑满；
+    // 长期解是迁移 antdv-next（其 StyleProvider 原生支持 layer）。
+    InputNumber: withDefaultPlaceholder(InputNumber, 'input', {
+      style: { width: '100%' },
+    }),
     InputPassword: withDefaultPlaceholder(InputPassword, 'input'),
     Mentions: withDefaultPlaceholder(Mentions, 'input'),
     // 自定义主要按钮
