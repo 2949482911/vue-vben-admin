@@ -20,7 +20,7 @@ const audienceEntries = computed(() => {
   if (!props.audience?.data || !(props.audience.data instanceof Map)) {
     return [];
   }
-  return Array.from(props.audience.data.entries());
+  return [...props.audience.data.entries()];
 });
 
 const totalCount = computed(() =>
@@ -30,14 +30,27 @@ const totalCount = computed(() =>
   ),
 );
 
-const methodLabel = computed(() =>
-  props.audience?.config?.method === RuleMethod.ALL
-    ? '全部相同'
-    : '按账户分配',
-);
+const methodLabel = computed(() => {
+  switch (props.audience?.config?.method) {
+    case RuleMethod.ALL: {
+      return '全部相同';
+    }
+    case RuleMethod.ACCOUNT: {
+      return '按账户分配';
+    }
+    case RuleMethod.AVG: {
+      return '平均分配';
+    }
+    default: {
+      return '全部相同';
+    }
+  }
+});
 
 const isAllSame = computed(
-  () => props.audience?.config?.method === RuleMethod.ALL,
+  () =>
+    props.audience?.config?.method === RuleMethod.ALL ||
+    props.audience?.config?.method === RuleMethod.AVG,
 );
 
 const allPackages = computed(() =>

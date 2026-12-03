@@ -1,16 +1,26 @@
-import type { TargetedPackageTypeItem, TencentProductItem, TitlePackageItem } from "#/api/models";
-import type { PageViewItem } from "#/api/models/assert";
-import type { StdConfigData, StdCreation } from "#/views/marketing/creation/bytedance_std/bytedance";
-import type { HuaWeiStoreCreation } from "#/views/marketing/creation/huawei_store/huawei_store";
-import type { VivoConfigData, VivoCreation } from "#/views/marketing/creation/vivo/vivo";
+import type {
+  TargetedPackageTypeItem,
+  TencentProductItem,
+  TitlePackageItem,
+} from '#/api/models';
+import type { PageViewItem } from '#/api/models/assert';
+import type {
+  StdConfigData,
+  StdCreation,
+} from '#/views/marketing/creation/bytedance_std/bytedance';
+import type { HuaWeiStoreCreation } from '#/views/marketing/creation/huawei_store/huawei_store';
+import type {
+  VivoConfigData,
+  VivoCreation,
+} from '#/views/marketing/creation/vivo/vivo';
 
 import {
   AdGroupRuleKey,
   AdRuleKey,
   CampaignRuleKey,
   DistributionMode,
-  Platform
-} from "#/constants/enums";
+  Platform,
+} from '#/constants/enums';
 
 /**
  * 媒体基类
@@ -45,7 +55,7 @@ export interface Project {
   packageName: string;
   icon: string;
   // 媒体APPID
-  appId: string
+  appId: string;
   // 腾讯落地页小程序原始ID（gh_ 开头）
   miniProgramId?: string;
   downloadUrl?: string;
@@ -143,10 +153,10 @@ export interface Promotion {
  * 定义每个规则层级的显示名称和是否显示
  */
 export interface RuleLevelConfig {
-  show: boolean;         // 是否显示该层级
-  name: string;          // 该层级的显示名称
-  rules: string;         // 该层级的规则名称（如：营销单元生成规则）
-  countLabel: string;    // 该层级指定数量时的标签文字
+  show: boolean; // 是否显示该层级
+  name: string; // 该层级的显示名称
+  rules: string; // 该层级的规则名称（如：营销单元生成规则）
+  countLabel: string; // 该层级指定数量时的标签文字
 }
 
 /**
@@ -154,10 +164,10 @@ export interface RuleLevelConfig {
  * 定义整个规则配置的结构
  */
 export interface RuleConfiguration {
-  project: RuleLevelConfig;    // 项目层级配置
-  adGroup: RuleLevelConfig;    // 广告组层级配置
-  ad: RuleLevelConfig;         // 广告层级配置
-  creative: RuleLevelConfig;   // 创意层级配置
+  project: RuleLevelConfig; // 项目层级配置
+  adGroup: RuleLevelConfig; // 广告组层级配置
+  ad: RuleLevelConfig; // 广告层级配置
+  creative: RuleLevelConfig; // 创意层级配置
 }
 
 /**
@@ -165,9 +175,9 @@ export interface RuleConfiguration {
  * 定义单个规则选项的数据结构
  */
 export interface RuleOption {
-  title: string;    // 规则标题
-  desc: string;     // 规则描述
-  key: string;      // 规则键值
+  title: string; // 规则标题
+  desc: string; // 规则描述
+  key: string; // 规则键值
 }
 
 /**
@@ -175,10 +185,10 @@ export interface RuleOption {
  * 定义所有规则选项的集合
  */
 export interface RuleOptions {
-  projectRules: RuleOption[];      // 项目规则选项
-  adGroupRules: RuleOption[];      // 广告组规则选项
-  adRules: RuleOption[];           // 广告规则选项
-  creativeRules: RuleOption[];     // 创意规则选项
+  projectRules: RuleOption[]; // 项目规则选项
+  adGroupRules: RuleOption[]; // 广告组规则选项
+  adRules: RuleOption[]; // 广告规则选项
+  creativeRules: RuleOption[]; // 创意规则选项
 }
 
 /**
@@ -186,10 +196,10 @@ export interface RuleOptions {
  * 定义单个表单字段的数据结构
  */
 export interface FormFieldConfig {
-  component: string;    // 组件类型（如：Input、Select等）
-  fieldName: string;    // 字段名，对应实体字段
-  label: string;        // 字段label，用于显示
-  rules?: string;       // 校验规则（可选，如：required）
+  component: string; // 组件类型（如：Input、Select等）
+  fieldName: string; // 字段名，对应实体字段
+  label: string; // 字段label，用于显示
+  rules?: string; // 校验规则（可选，如：required）
 }
 
 /**
@@ -201,13 +211,13 @@ export interface FormFieldConfig {
 export function getRuleInfoCampaignCount(
   platform: string,
   creation: PlatformCreation<any | StdConfigData | VivoConfigData>,
-  localMaterialIds: Array<string>
+  localMaterialIds: Array<string>,
 ): number {
   if (platform === Platform.VIVO) {
     creation = creation as VivoCreation;
   }
   if (platform === Platform.BYTEDANCE) {
-    creation = creation as StdCreation
+    creation = creation as StdCreation;
   }
 
   let method: string = DistributionMode.all;
@@ -215,31 +225,35 @@ export function getRuleInfoCampaignCount(
 
   const projectRuleKey: string = creation.ruleInfo.projectRuleKey;
   if (projectRuleKey === CampaignRuleKey.targeting) {
-    method = creation.configData.audience?.audienceConfig ? creation.configData.audience?.audienceConfig.method : creation.configData.audience.config.method;
+    method = creation.configData.audience?.audienceConfig
+      ? creation.configData.audience?.audienceConfig.method
+      : creation.configData.audience.config.method;
     campaignCount = getCampaignCount(
       method,
       creation.configData.audience?.data,
-      localMaterialIds
+      localMaterialIds,
     );
   } else if (projectRuleKey === CampaignRuleKey.creative) {
     method = creation.configData.material?.config.method;
     campaignCount = getMaterialGroupCount(creation, localMaterialIds);
   } else if (projectRuleKey === CampaignRuleKey.title) {
-    method = creation.configData.titlePackage?.titlePackageConfig ? creation.configData.titlePackage?.titlePackageConfig.method : creation.configData.titlePackage?.config.method;
+    method = creation.configData.titlePackage?.titlePackageConfig
+      ? creation.configData.titlePackage?.titlePackageConfig.method
+      : creation.configData.titlePackage?.config.method;
     campaignCount = getCampaignCount(
       method,
       creation.configData.titlePackage?.data,
-      localMaterialIds
+      localMaterialIds,
     );
   } else {
     campaignCount = creation.ruleInfo.projectCount || 0;
   }
 
-  if (isGlobalDistribution(method)) {
+  // 全部相同：每个账户都展开全量；平均分配已在 getCampaignCount 里按账户切片汇总
+  if (method === DistributionMode.all) {
     return campaignCount * localMaterialIds.length;
-  } else {
-    return campaignCount;
   }
+  return campaignCount;
 }
 
 /**
@@ -248,7 +262,7 @@ export function getRuleInfoCampaignCount(
 export function getRuleInfoAdCountGroup(
   platform: string,
   creation: PlatformCreation<any | VivoConfigData>,
-  localMaterialIds: Array<string>
+  localMaterialIds: Array<string>,
 ): number {
   if (platform === Platform.VIVO) {
     creation = creation as VivoCreation;
@@ -259,9 +273,11 @@ export function getRuleInfoAdCountGroup(
   const adGroupRuleKey = creation.ruleInfo.adGroupRuleKey;
   if (adGroupRuleKey === AdGroupRuleKey.targeting) {
     return getCampaignCount(
-      creation.configData.audience?.audienceConfig ? creation.configData.audience?.audienceConfig.method : creation.configData.audience?.config.method,
+      creation.configData.audience?.audienceConfig
+        ? creation.configData.audience?.audienceConfig.method
+        : creation.configData.audience?.config.method,
       creation.configData.audience?.data,
-      localMaterialIds
+      localMaterialIds,
     );
   } else if (adGroupRuleKey === AdGroupRuleKey.creative) {
     return getMaterialGroupCount(creation, localMaterialIds);
@@ -269,7 +285,7 @@ export function getRuleInfoAdCountGroup(
     return getCampaignCount(
       creation.configData.titlePackage?.config.method,
       creation.configData.titlePackage?.data,
-      localMaterialIds
+      localMaterialIds,
     );
   } else {
     return creation.ruleInfo.adGroupCount || 0;
@@ -282,7 +298,7 @@ export function getRuleInfoAdCountGroup(
 export function getRuleInfoAdCount(
   platform: string,
   creation: PlatformCreation<any | VivoConfigData>,
-  localMaterialIds: Array<string>
+  localMaterialIds: Array<string>,
 ): number {
   if (platform === Platform.VIVO) {
     creation = creation as VivoCreation;
@@ -295,9 +311,11 @@ export function getRuleInfoAdCount(
     return getMaterialGroupCount(creation, localMaterialIds);
   } else if (adRuleKey === AdRuleKey.title) {
     return getCampaignCount(
-      creation.configData.titlePackage?.titlePackageConfig ? creation.configData.titlePackage?.titlePackageConfig.method : creation.configData.titlePackage?.config.method,
+      creation.configData.titlePackage?.titlePackageConfig
+        ? creation.configData.titlePackage?.titlePackageConfig.method
+        : creation.configData.titlePackage?.config.method,
       creation.configData.titlePackage?.data,
-      localMaterialIds
+      localMaterialIds,
     );
   } else {
     return creation.ruleInfo.adCount || 0;
@@ -313,17 +331,24 @@ export function getRuleInfoAdCount(
 export function getCampaignCount(
   method: string,
   data: Map<string, any[]>,
-  advertiserIds: string[]
+  advertiserIds: string[],
 ): number {
-  if (isGlobalDistribution(method)) {
-    return data.get("0")?.length || 0;
-  } else {
-    let count: number = 0;
-    advertiserIds.forEach((x) => {
-      count += data.get(x)?.length || 0;
-    });
-    return count;
+  // 平均分配在保存时已按账户切成切片，直接汇总所选账户的切片
+  if (method === DistributionMode.avg) {
+    return advertiserIds.reduce(
+      (count, id) =>
+        count + (data.get(id)?.length || data.get('0')?.length || 0),
+      0,
+    );
   }
+  if (method === DistributionMode.all) {
+    return data.get('0')?.length || 0;
+  }
+  let count: number = 0;
+  advertiserIds.forEach((x) => {
+    count += data.get(x)?.length || 0;
+  });
+  return count;
 }
 
 /**
@@ -337,13 +362,15 @@ export function getAudience(
   method: string,
   data: Map<string, Array<TargetedPackageTypeItem>>,
   advertiserId: string,
-  index: number
+  index: number,
 ): TargetedPackageTypeItem {
+  // all 走全局；account / avg 的账户切片都放在账户 key 下
   const dataList: Array<TargetedPackageTypeItem> =
-    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
+    method === DistributionMode.all
+      ? data.get('0') || []
+      : data.get(advertiserId) || [];
   return <TargetedPackageTypeItem>dataList[index % dataList.length] || {};
 }
-
 
 /**
  * 商品选择结果：某个账户（「全部相同」时为 "0"）选中的商品库与商品
@@ -355,7 +382,6 @@ export interface ProductSelection {
   products: Array<TencentProductItem>;
 }
 
-
 /**
  * 取当前账户/下标对应的商品库与商品
  * 取值规则与 getAudience 一致：全部相同时存在 "0" 键下，按账户分配时按账户 id 取
@@ -364,14 +390,17 @@ export function getProduct(
   method: string,
   data: Map<string, ProductSelection>,
   advertiserId: string,
-  index: number
+  index: number,
 ): { product: TencentProductItem | undefined; productCatalogId: string } {
   // 只有「按账户分配」才按账户取，其余（含 method 未配置）都走全部相同的 "0"
-  const selection = method === DistributionMode.account ? data.get(advertiserId) : data.get("0");
+  const selection =
+    method === DistributionMode.account
+      ? data.get(advertiserId)
+      : data.get('0');
   const products = selection?.products || [];
   return {
     product: products[index % products.length],
-    productCatalogId: selection?.productCatalogId || ""
+    productCatalogId: selection?.productCatalogId || '',
   };
 }
 
@@ -400,7 +429,7 @@ export function isGlobalDistribution(method: string): boolean {
 export function getAverageGroupSlice<T>(
   list: Array<T>,
   accountIndex: number,
-  accountCount: number
+  accountCount: number,
 ): Array<T> {
   if (list.length === 0 || accountCount <= 0) return [];
   if (accountCount === 1) return [...list];
@@ -418,7 +447,7 @@ export function getAverageGroupSlice<T>(
  */
 export function getMaterialGroupCount(
   creation: PlatformCreation<any>,
-  advertiserIds: Array<string>
+  advertiserIds: Array<string>,
 ): number {
   const material = creation.configData.material;
   if (!material?.data) return 0;
@@ -427,25 +456,22 @@ export function getMaterialGroupCount(
     return advertiserIds.reduce(
       (count, id) =>
         count +
-        (material.data.get(id)?.length || material.data.get("0")?.length || 0),
-      0
+        (material.data.get(id)?.length || material.data.get('0')?.length || 0),
+      0,
     );
   }
-  const groups = material.data.get("0") || [];
+  const groups = material.data.get('0') || [];
   if (method === DistributionMode.avg) {
     const accounts = creation.accountInfo || [];
     return advertiserIds.reduce((count, id) => {
       const index = accounts.findIndex(
-        (account) => String(account.localAdvertiserId) === String(id)
+        (account) => String(account.localAdvertiserId) === String(id),
       );
-      const accountIndex = index >= 0 ? index : 0;
+      const accountIndex = index !== -1 ? index : 0;
       return (
         count +
-        getAverageGroupSlice(
-          groups,
-          accountIndex,
-          Math.max(1, accounts.length)
-        ).length
+        getAverageGroupSlice(groups, accountIndex, Math.max(1, accounts.length))
+          .length
       );
     }, 0);
   }
@@ -465,26 +491,22 @@ export function getMaterial(
   data: Map<string, Array<Material>>,
   advertiserId: string,
   levels: Array<LevelPosition> = [],
-  config?: MaterialDataConfig
+  config?: MaterialDataConfig,
 ): Array<Material> {
   if (method === DistributionMode.account) {
     const accountGroups = data.get(advertiserId);
     return applyMaterialLimits(
-      accountGroups?.length ? accountGroups : data.get("0") || [],
-      config
+      accountGroups?.length ? accountGroups : data.get('0') || [],
+      config,
     );
   }
-  const dataList: Array<Material> = data.get("0") || [];
+  const dataList: Array<Material> = data.get('0') || [];
   // 平均分配：先按账户连续切分创意组，再在账户内循环
   if (method === DistributionMode.avg && levels.length > 0) {
     const accountLevel = levels[0];
     if (accountLevel) {
       return applyMaterialLimits(
-        getAverageGroupSlice(
-          dataList,
-          accountLevel.index,
-          accountLevel.count
-        ),
+        getAverageGroupSlice(dataList, accountLevel.index, accountLevel.count),
         config,
       );
     }
@@ -502,7 +524,7 @@ function normalizeMaterialLimit(value?: number): number {
  */
 function applyMaterialLimits(
   groups: Array<Material>,
-  config?: MaterialDataConfig
+  config?: MaterialDataConfig,
 ): Array<Material> {
   if (!config) {
     return groups;
@@ -534,10 +556,13 @@ export function getTitleList(titlePackage: TitlePackageItem): string[] {
 export function getFlatTitleList(
   method: string,
   data: Map<string, Array<TitlePackageItem>>,
-  advertiserId: string
+  advertiserId: string,
 ): string[] {
+  // all 走全局；account / avg 的账户切片都放在账户 key 下
   const dataList: Array<TitlePackageItem> =
-    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
+    method === DistributionMode.all
+      ? data.get('0') || []
+      : data.get(advertiserId) || [];
   return dataList.flatMap((item) => getTitleList(item));
 }
 
@@ -548,10 +573,16 @@ export function getFlatTitleList(
 export function getTitleCount(
   method: string,
   data: Map<string, Array<TitlePackageItem>>,
-  advertiserIds: string[]
+  advertiserIds: string[],
 ): number {
-  if (isGlobalDistribution(method)) {
-    return getFlatTitleList(method, data, "0").length;
+  if (method === DistributionMode.avg) {
+    return advertiserIds.reduce(
+      (count, id) => count + getFlatTitleList(method, data, id).length,
+      0,
+    );
+  }
+  if (method === DistributionMode.all) {
+    return getFlatTitleList(method, data, '0').length;
   }
   let count = 0;
   advertiserIds.forEach((id) => {
@@ -569,25 +600,27 @@ export function getTitleCount(
 export function getDeepLink(
   method: string,
   data: Map<string, Array<string>>,
-  advertiserId: string
+  advertiserId: string,
 ): string {
   // 1. 确定查找的 Key
   // 如果是全部相同模式，固定查找 '0'；否则查找传入的广告主 ID
-  const key = method === DistributionMode.all ? "0" : String(advertiserId);
+  const key = method === DistributionMode.all ? '0' : String(advertiserId);
 
   // 2. 兼容性取值
   let dataList: string[] | undefined;
 
   // 检查 data 是否为 Map（是否有 get 方法）
-  if (data instanceof Map || typeof (data as any).get === "function") {
-    dataList = (data as Map<string, string[]>).get(key);
+  if (data instanceof Map || typeof (data as any).get === 'function') {
+    dataList = data.get(key);
   } else {
     // 如果是普通对象，直接用 key 取值
     dataList = (data as Record<string, string[]>)[key];
   }
 
   // 3. 安全返回第一个值
-  return Array.isArray(dataList) && dataList.length > 0 ? String(dataList[0]) : "";
+  return Array.isArray(dataList) && dataList.length > 0
+    ? String(dataList[0])
+    : '';
 }
 
 /**
@@ -599,13 +632,19 @@ export function getDeepLink(
 export function getLandingPage(
   method: string,
   data: Map<string, Array<PageViewItem>>,
-  advertiserId: string
+  advertiserId: string,
+  index: number = 0,
 ): PageViewItem {
+  // all 走全局；account / avg 的账户切片都放在账户 key 下
   const dataList: Array<PageViewItem> =
-    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
+    method === DistributionMode.all
+      ? data.get('0') || []
+      : data.get(advertiserId) || [];
+  if (method === DistributionMode.avg && dataList.length > 0) {
+    return <PageViewItem>dataList[index % dataList.length];
+  }
   return <PageViewItem>dataList[0] || {};
 }
-
 
 /**
  * 获取监测链接
@@ -618,22 +657,23 @@ export function getMonitoringLink(
   method: string,
   data: Map<string, Array<MonitoringLinkType>>,
   advertiserId: string,
-  index: number
+  index: number,
 ): MonitoringLinkType {
   const dataList: Array<MonitoringLinkType> =
-    method === DistributionMode.all ? data.get("0") || [] : data.get(advertiserId) || [];
+    method === DistributionMode.all
+      ? data.get('0') || []
+      : data.get(advertiserId) || [];
   return (
     dataList[index % dataList.length] || {
-      clickLink: "",
-      exposureLink: "",
-      monitorLink: "",
-      linkModeType: "",
-      allocateType: "",
-      ocpxTaskId: "",
+      clickLink: '',
+      exposureLink: '',
+      monitorLink: '',
+      linkModeType: '',
+      allocateType: '',
+      ocpxTaskId: '',
     }
   );
 }
-
 
 /**
  * 生成规则判断
@@ -641,7 +681,6 @@ export function getMonitoringLink(
 export interface MethodConfig {
   method: string;
 }
-
 
 /**
  * ConfigurationConfig
@@ -656,7 +695,6 @@ export interface ConfigurationConfig {
   showSubType?: boolean;
 }
 
-
 /**
  * 定向包配置
  */
@@ -665,7 +703,6 @@ export interface AudienceConfigData {
   data: Map<string, Array<TargetedPackageTypeItem>>;
 }
 
-
 /**
  * 标题包配置
  */
@@ -673,7 +710,6 @@ export interface TitlePackageConfigData {
   config: MethodConfig;
   data: Map<string, Array<TitlePackageItem>>;
 }
-
 
 /**
  * 商品（商品库）配置
@@ -684,7 +720,6 @@ export interface ProductData {
   data: Map<string, ProductSelection>;
 }
 
-
 /**
  * 落地页配置
  */
@@ -692,7 +727,6 @@ export interface PageViewConfigData {
   config: MethodConfig;
   data: Map<string, Array<PageViewItem>>;
 }
-
 
 /**
  * 监测链接配置

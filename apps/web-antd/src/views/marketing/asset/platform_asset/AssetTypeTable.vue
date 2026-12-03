@@ -1,8 +1,5 @@
 <script setup lang="ts" name="PlatformAssetTypeTable">
-import type {
-  PlatformAssetColumns,
-  PlatformAssetFilters,
-} from './types';
+import type { PlatformAssetColumns, PlatformAssetFilters } from './types';
 
 /**
  * 媒体资产通用表格
@@ -40,8 +37,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   batchTag: [PlatformAssetItem[]];
-  'detail': [PlatformAssetItem];
-  'tag': [PlatformAssetItem];
+  detail: [PlatformAssetItem];
+  tag: [PlatformAssetItem];
 }>();
 
 const selectedRows = ref<PlatformAssetItem[]>([]);
@@ -116,6 +113,7 @@ function thumbOf(row: PlatformAssetItem) {
     row.imagesUrl?.[0] ??
     row.backupImages?.[0] ??
     row.icon ??
+    row.productImageUrl ??
     undefined
   );
 }

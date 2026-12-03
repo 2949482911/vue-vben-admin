@@ -1,10 +1,10 @@
 import type { PageRequestParams } from '#/api/models/core';
 
 export type PlatformAssetType =
-  | "aweme"
-  | "product"
-  | "product_library"
-  | "wechat_channels";
+  | 'aweme'
+  | 'product'
+  | 'product_library'
+  | 'wechat_channels';
 
 /** 巨量媒体资产（三类资产字段并集，按 assetType 取用） */
 export interface PlatformAssetItem {
@@ -79,6 +79,32 @@ export interface PlatformAssetItem {
   lastModifiedTime?: number;
   authorizationBeginTime?: number;
   authorizationTtl?: number;
+
+  /* 腾讯商品库 */
+  productCatalogType?: string;
+  productCatalogVertical?: string;
+  productCatalogStatus?: string;
+  productRecommendMethods?: Record<string, any> | string;
+  deepLinkEnabled?: Record<string, any> | string;
+
+  /* 腾讯商品 */
+  productCatalogId?: number | string;
+  productOuterId?: string;
+  productShortName?: string;
+  productImageUrl?: string;
+  price?: number | string;
+  firstCategoryId?: number | string;
+  firstCategoryName?: string;
+  secondCategoryId?: number | string;
+  secondCategoryName?: string;
+  thirdCategoryId?: number | string;
+  thirdCategoryName?: string;
+  fourthCategoryId?: number | string;
+  fourthCategoryName?: string;
+  brandName?: string;
+  customData?: string;
+  video?: boolean;
+  dataSource?: string;
 }
 
 export interface PlatformAssetQueryParams extends PageRequestParams {

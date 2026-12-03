@@ -27,7 +27,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  'tag': [PlatformAssetItem];
+  tag: [PlatformAssetItem];
   'update:open': [boolean];
 }>();
 
@@ -49,7 +49,8 @@ const PLATFORM_LABEL: Record<string, string> = {
 };
 
 const platformLabel = computed(
-  () => PLATFORM_LABEL[props.asset?.platform ?? ''] ?? props.asset?.platform ?? '-',
+  () =>
+    PLATFORM_LABEL[props.asset?.platform ?? ''] ?? props.asset?.platform ?? '-',
 );
 
 const typeLabel = computed(() =>
@@ -61,7 +62,8 @@ const thumb = computed(
     props.asset?.imageUrl ??
     props.asset?.imagesUrl?.[0] ??
     props.asset?.backupImages?.[0] ??
-    props.asset?.icon,
+    props.asset?.icon ??
+    props.asset?.productImageUrl,
 );
 
 function text(value: unknown): string {
@@ -107,6 +109,16 @@ const detailFields = computed(() => {
     ];
   }
   if (asset.assetType === 'product_library') {
+    if (asset.platform === 'tencent') {
+      return [
+        ...base,
+        { label: '商品库类型', value: text(asset.productCatalogType) },
+        { label: '行业类型', value: text(asset.productCatalogVertical) },
+        { label: '商品库状态', value: text(asset.productCatalogStatus) },
+        { label: '推荐方式', value: text(asset.productRecommendMethods) },
+        { label: 'DeepLink', value: text(asset.deepLinkEnabled) },
+      ];
+    }
     return [
       ...base,
       { label: '店铺类型', value: text(asset.storeType) },
@@ -115,6 +127,25 @@ const detailFields = computed(() => {
       { label: '创建时间', value: text(asset.platformCreateTime) },
       { label: '修改时间', value: text(asset.platformModifyTime) },
       { label: '历史账号类型', value: text(asset.historyAccountType) },
+    ];
+  }
+  if (asset.assetType === 'product' && asset.platform === 'tencent') {
+    return [
+      ...base,
+      { label: '商品库 ID', value: text(asset.productCatalogId) },
+      { label: '客户商品 ID', value: text(asset.productOuterId) },
+      { label: '商品简称', value: text(asset.productShortName) },
+      { label: '价格', value: text(asset.price) },
+      { label: '品牌', value: text(asset.brandName) },
+      { label: '品牌 ID', value: text(asset.brandId) },
+      { label: '一级类目', value: text(asset.firstCategoryName) },
+      { label: '二级类目', value: text(asset.secondCategoryName) },
+      { label: '三级类目', value: text(asset.thirdCategoryName) },
+      { label: '四级类目', value: text(asset.fourthCategoryName) },
+      { label: '视频商品', value: asset.video ? '是' : '否' },
+      { label: '数据源', value: text(asset.dataSource) },
+      { label: '描述', value: text(asset.description) },
+      { label: '自定义数据', value: text(asset.customData) },
     ];
   }
   return [

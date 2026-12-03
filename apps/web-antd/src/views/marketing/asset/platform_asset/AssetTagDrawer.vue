@@ -20,11 +20,12 @@ import { useAccountLabelOptions } from '#/views/marketing/account/label/useAccou
 const props = defineProps<{
   assetType: PlatformAssetType;
   open: boolean;
+  platform: string;
   targets: PlatformAssetItem[];
 }>();
 
 const emit = defineEmits<{
-  'success': [];
+  success: [];
   'update:open': [boolean];
 }>();
 
@@ -100,7 +101,7 @@ async function applyTags() {
   submitting.value = true;
   try {
     const result = await platformAssetApi.fetchBatchLabel({
-      platform: 'bytedance',
+      platform: props.platform,
       assetType: props.assetType,
       ids: props.targets.map((target) => String(target.id)),
       labelIds: selectedLabelIds.value,

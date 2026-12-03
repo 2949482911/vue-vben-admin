@@ -7,6 +7,8 @@ import type { PlatformAssetType } from '#/api/models/platform_asset';
 import AwemeAsset from './bytedance/AwemeAsset.vue';
 import ProductAsset from './bytedance/ProductAsset.vue';
 import ProductLibraryAsset from './bytedance/ProductLibraryAsset.vue';
+import TencentProductAsset from './tencent/TencentProductAsset.vue';
+import TencentProductLibraryAsset from './tencent/TencentProductLibraryAsset.vue';
 import TencentWechatChannelsAsset from './tencent/TencentWechatChannelsAsset.vue';
 
 export interface MediaAssetTypeConfig {
@@ -63,6 +65,24 @@ export const MEDIA_ASSET_CONFIG: MediaAssetConfig[] = [
     key: 'tencent',
     label: '腾讯广告',
     types: [
+      {
+        key: 'product_library',
+        label: '商品库',
+        component: TencentProductLibraryAsset,
+      },
+      {
+        key: 'product',
+        label: '商品',
+        component: TencentProductAsset,
+        queryFields: [
+          {
+            key: 'productCatalogId',
+            label: '商品库 ID',
+            placeholder: '商品库 ID（精确）',
+            type: 'input',
+          },
+        ],
+      },
       {
         key: 'wechat_channels',
         label: '视频号',

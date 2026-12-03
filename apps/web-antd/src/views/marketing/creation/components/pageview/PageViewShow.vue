@@ -1,36 +1,42 @@
 <script setup lang="ts" name="PageViewShow">
 // 落地页展示组件 - 展示已选落地页信息
 
-import type { PageViewItem } from "#/api/models/assert";
-import type { AccountInfo, PageViewConfigData } from "#/views/marketing/creation/creation";
+import type { PageViewItem } from '#/api/models/assert';
+import type {
+  AccountInfo,
+  PageViewConfigData,
+} from '#/views/marketing/creation/creation';
 
-import { computed } from "vue";
+import { computed } from 'vue';
 
-import { Space, Tag } from "ant-design-vue";
+import { Space, Tag } from 'ant-design-vue';
 
-import { RuleMethod } from "#/views/marketing/creation/creation_enums";
+import { RuleMethod } from '#/views/marketing/creation/creation_enums';
 
 const { landingPage } = defineProps<{
-  landingPage: PageViewConfigData,
+  landingPage: PageViewConfigData;
   accountInfo: Array<AccountInfo>;
 }>();
 
 // 获取分配方式标签
 function getMethodLabel(): string {
   switch (landingPage.config.method) {
-    case RuleMethod.ALL:
-      return "全账户复用";
-    case RuleMethod.ACCOUNT:
-      return "按账户分配";
-    default:
-      return "平均分配";
+    case RuleMethod.ALL: {
+      return '全账户复用';
+    }
+    case RuleMethod.ACCOUNT: {
+      return '按账户分配';
+    }
+    default: {
+      return '平均分配';
+    }
   }
 }
 
 // 计算总落地页数量
 const totalCount = computed(() => {
   let total = 0;
-  landingPage.data.forEach(items => {
+  landingPage.data.forEach((items) => {
     total += items.length;
   });
   return total;
@@ -59,7 +65,11 @@ const entries = computed(() => {
     <template v-for="entry in entries" :key="entry.key">
       <div v-if="entry.items.length > 0" class="package-section">
         <div class="section-label">
-          {{ landingPage.config.method === RuleMethod.ALL ? "落地页" : `账户 ${entry.key} 的落地页`
+          {{
+            landingPage.config.method === RuleMethod.ALL ||
+            landingPage.config.method === RuleMethod.AVG
+              ? '落地页'
+              : `账户 ${entry.key} 的落地页`
           }}
         </div>
         <div class="package-tags">
@@ -75,8 +85,8 @@ const entries = computed(() => {
 <style scoped lang="scss">
 .method-info {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
 
   .method-label {
     font-weight: 500;
@@ -93,8 +103,8 @@ const entries = computed(() => {
 
 .package-section {
   .section-label {
-    font-weight: 500;
     margin-bottom: 8px;
+    font-weight: 500;
   }
 
   .package-tags {

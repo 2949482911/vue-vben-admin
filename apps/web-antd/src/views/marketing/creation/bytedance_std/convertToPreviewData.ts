@@ -2,20 +2,21 @@ import type {
   StdCreation,
   StdCreationData,
   StdProject,
-  StdProjectMaterials
-} from "./bytedance";
+  StdProjectMaterials,
+} from './bytedance';
 
+import type { AccountTabData } from '#/views/marketing/creation/components/preview_area/previewAreaData';
 import type {
-  AccountTabData
-} from "#/views/marketing/creation/components/preview_area/previewAreaData";
+  AccountInfo,
+  Material,
+} from '#/views/marketing/creation/creation';
 
-import { CampaignRuleKey, Platform } from "#/constants/enums";
-import { renderProjectTitle } from "#/utils/customName";
-import { resolveAweme } from "#/views/marketing/creation/components/aweme/types";
-import { resolveDpaProduct } from "#/views/marketing/creation/components/dpa_product/types";
-import { resolveProductConfigItem } from "#/views/marketing/creation/components/product_config/types";
+import { CampaignRuleKey, Platform } from '#/constants/enums';
+import { renderProjectTitle } from '#/utils/customName';
+import { resolveAweme } from '#/views/marketing/creation/components/aweme/types';
+import { resolveDpaProduct } from '#/views/marketing/creation/components/dpa_product/types';
+import { resolveProductConfigItem } from '#/views/marketing/creation/components/product_config/types';
 import {
-  type AccountInfo,
   getAudience,
   getFlatTitleList,
   getLandingPage,
@@ -23,8 +24,7 @@ import {
   getMonitoringLink,
   getRuleInfoCampaignCount,
   getTitleCount,
-  type Material
-} from "#/views/marketing/creation/creation";
+} from '#/views/marketing/creation/creation';
 
 import {
   getBudgetModeCampaignLabel,
@@ -33,14 +33,14 @@ import {
   getExternalActionLabel,
   getLandingTypeLabel,
   getMarketingGoalLabel,
-  getPricingLabel
-} from "./enums";
+  getPricingLabel,
+} from './enums';
 
 /**
  * 获取智擎版预览表格数据（单层：项目）
  */
 export function getPreviewTableData(
-  creationInfo: StdCreation
+  creationInfo: StdCreation,
 ): StdCreationData[] {
   const adList: StdCreationData[] = [];
   let globalProjectIndex = 0;
@@ -53,7 +53,7 @@ export function getPreviewTableData(
       projectList: [],
       getProjectCount(): number {
         return this.projectList.length;
-      }
+      },
     };
     const titlePackageConfig = creationInfo.configData.titlePackage;
 
@@ -63,19 +63,17 @@ export function getPreviewTableData(
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
-        : getRuleInfoCampaignCount(
-            Platform.BYTEDANCE,
-            creationInfo,
-            [advertiserId]
-          );
+        : getRuleInfoCampaignCount(Platform.BYTEDANCE, creationInfo, [
+            advertiserId,
+          ]);
 
     // 该账户展开后的全部标题（扁平列表），逐项目轮询取标题
     const flatTitles = getFlatTitleList(
       titlePackageConfig.config.method,
       titlePackageConfig.data,
-      advertiserId
+      advertiserId,
     );
 
     const projectData = creationInfo.configData.project;
@@ -88,9 +86,9 @@ export function getPreviewTableData(
         advertiserId,
         [
           { index: accountIdx, count: creationInfo.accountInfo.length },
-          { index: pIdx, count: projectCount }
+          { index: pIdx, count: projectCount },
         ],
-        creationInfo.configData.material.config
+        creationInfo.configData.material.config,
       );
 
       const material = materialList[pIdx % materialList.length];
@@ -105,7 +103,8 @@ export function getPreviewTableData(
       const landingPageItem = getLandingPage(
         creationInfo.configData.landingPage.config.method,
         creationInfo.configData.landingPage.data,
-        advertiserId
+        advertiserId,
+        pIdx,
       );
 
       // 监测练级
@@ -113,7 +112,7 @@ export function getPreviewTableData(
         creationInfo.configData.monitoringLink.config.method,
         creationInfo.configData.monitoringLink.data,
         advertiserId,
-        pIdx
+        pIdx,
       );
       // 产品配置（按分配规则取值，未配置时回退到项目里手动填写的产品信息）
       const product = resolveProductConfigItem(
@@ -140,56 +139,71 @@ export function getPreviewTableData(
         local_image_material_list: imageIds,
         video_material_list: [],
         image_material_list: [],
-        title_material_list: title
-          ? [{ title, word_list: [] }]
-          : [],
+        title_material_list: title ? [{ title, word_list: [] }] : [],
         carousel_material_list: [],
         trial_play_material_list: [],
         instant_play_material_list: [],
         product_info: {
-          titles: product?.titles||[],
+          titles: product?.titles || [],
           image_ids: product?.image_button || [],
           selling_points: product?.selling_points || [],
-          local_material_image_ids: product?.image_button || []
+          local_material_image_ids: product?.image_button || [],
         },
         anchor_related_type: projectData.project_materials?.anchor_related_type,
-        anchor_material_list: projectData.project_materials?.anchor_material_list || [],
-        component_material_list: projectData.project_materials?.component_material_list || [],
-        external_url_material_list: (landingPageItem.config?.pageUrlIap || landingPageItem.config?.pageUrl)
-          ? [landingPageItem.config?.pageUrlIap || landingPageItem.config?.pageUrl]
-          : [],
-        web_url_material_list: projectData.project_materials?.web_url_material_list || [],
-        open_url: projectData.project_materials?.open_url || "",
+        anchor_material_list:
+          projectData.project_materials?.anchor_material_list || [],
+        component_material_list:
+          projectData.project_materials?.component_material_list || [],
+        external_url_material_list:
+          landingPageItem.config?.pageUrlIap || landingPageItem.config?.pageUrl
+            ? [
+                landingPageItem.config?.pageUrlIap ||
+                  landingPageItem.config?.pageUrl,
+              ]
+            : [],
+        web_url_material_list:
+          projectData.project_materials?.web_url_material_list || [],
+        open_url: projectData.project_materials?.open_url || '',
         open_urls: projectData.project_materials?.open_urls || [],
-        ulink: projectData.project_materials?.ulink || "",
-        ulink_type: projectData.project_materials?.ulink_type || "",
+        ulink: projectData.project_materials?.ulink || '',
+        ulink_type: projectData.project_materials?.ulink_type || '',
         mini_program_info: projectData.project_materials?.mini_program_info || {
-          app_id: "", start_path: "", params: "", url: "", urls: [], auto: []
+          app_id: '',
+          start_path: '',
+          params: '',
+          url: '',
+          urls: [],
+          auto: [],
         },
-        playlet_series_url_list: projectData.project_materials?.playlet_series_url_list || [],
-        original_video_title: "",
-        dynamic_creative_switch: "",
+        playlet_series_url_list:
+          projectData.project_materials?.playlet_series_url_list || [],
+        original_video_title: '',
+        dynamic_creative_switch: '',
         advanced_dc_settings: [],
-        call_to_action_buttons: product?.action_buttons || projectData.project_materials?.call_to_action_buttons || [],
-        intelligent_generation: projectData.project_materials?.intelligent_generation,
-        params_type: "",
-        external_url_field: "",
-        external_url_params: "",
-        open_url_type: "",
-        open_url_field: "",
-        open_url_params: ""
+        call_to_action_buttons:
+          product?.action_buttons ||
+          projectData.project_materials?.call_to_action_buttons ||
+          [],
+        intelligent_generation:
+          projectData.project_materials?.intelligent_generation,
+        params_type: '',
+        external_url_field: '',
+        external_url_params: '',
+        open_url_type: '',
+        open_url_field: '',
+        open_url_params: '',
       };
 
       const audience = getAudience(
         creationInfo.configData.audience.config.method,
         creationInfo.configData.audience.data,
         advertiserId,
-        pIdx
+        pIdx,
       );
 
-      // @ts-ignore
+      // @ts-expect-error
       const project: StdProject = {
-        aigc_dynamic_creative_switch: "",
+        aigc_dynamic_creative_switch: '',
         app_name: creationInfo.project.projectName,
         app_promotion_type: projectData.app_promotion_type,
         asset_id: creationInfo.configData.project.asset_id,
@@ -201,7 +215,7 @@ export function getPreviewTableData(
             advertiserId,
             globalProjectIndex,
             projectIndex: pIdx,
-          })?.awemeId || '', 
+          })?.awemeId || '',
         blue_flow_keyword_name: projectData.blue_flow_keyword_name,
         brand_info: projectData.brand_info,
         cpa_bid: projectData.cpa_bid,
@@ -227,8 +241,12 @@ export function getPreviewTableData(
         multi_asset_type: projectData.multi_asset_type,
         multi_delivery_medium: projectData.multi_delivery_medium,
         native_type: projectData.native_type,
-        product_id: dpaProduct ? String(dpaProduct.product_id) : projectData.product_id,
-        product_platform_id: dpaProduct ? String(dpaProduct.platform_id) : projectData.product_platform_id,
+        product_id: dpaProduct
+          ? String(dpaProduct.product_id)
+          : projectData.product_id,
+        product_platform_id: dpaProduct
+          ? String(dpaProduct.platform_id)
+          : projectData.product_platform_id,
         promotion_type: projectData.promotion_type,
         quick_app_id: projectData.quick_app_id,
         schedule_time: projectData.schedule_time,
@@ -245,7 +263,7 @@ export function getPreviewTableData(
         name: renderProjectTitle(
           projectData.name,
           pIdx,
-          creationInfo.project.projectName
+          creationInfo.project.projectName,
         ),
         operation: projectData.operation,
         landing_type: projectData.landing_type,
@@ -267,17 +285,17 @@ export function getPreviewTableData(
         track_url_setting: {
           action_track_url: [monitoringLink.clickLink],
           active_track_url: [],
-          send_type: "",
+          send_type: '',
           track_url: [monitoringLink.exposureLink],
           track_url_group_id: 0,
-          track_url_type: "",
+          track_url_type: '',
           video_play_done_track_url: [],
           video_play_effective_track_url: [],
-          video_play_first_track_url: []
+          video_play_first_track_url: [],
         },
         audience: audience.mediaId
           ? { audience_package_id: audience.mediaId }
-          : audience.config || {}
+          : audience.config || {},
       };
 
       tableData.projectList.push(project);
@@ -295,22 +313,22 @@ export function getPreviewTableData(
  */
 export function convertToPreviewData(
   adList: StdCreationData[],
-  accountInfo: AccountInfo[]
+  accountInfo: AccountInfo[],
 ): AccountTabData[] {
   return adList.map((item) => {
     const account = accountInfo.find(
-      (a) => a.localAdvertiserId === item.advertiserId
+      (a) => a.localAdvertiserId === item.advertiserId,
     );
 
     const flattenedRows = flattenData(item.projectList);
 
     return {
       advertiserId: item.advertiserId,
-      advertiserName: account?.advertiserName || "",
+      advertiserName: account?.advertiserName || '',
       campaignCount: item.getProjectCount(),
       adgroupCount: 0,
       promotionCount: 0,
-      flattenedRows
+      flattenedRows,
     };
   });
 }
@@ -326,7 +344,7 @@ function flattenData(projectList: StdProject[]): any[] {
     const videoCount = materials.local_video_material_list?.length || 0;
     const imageCount = materials.local_image_material_list?.length || 0;
     const titleList = materials.title_material_list || [];
-    const titleText = titleList.map((t) => t.title).join("; ");
+    const titleText = titleList.map((t) => t.title).join('; ');
 
     rows.push({
       rowProjectId: `p_${idx}`,
@@ -336,9 +354,10 @@ function flattenData(projectList: StdProject[]): any[] {
       marketingGoal: getMarketingGoalLabel(project.marketing_goal),
       landingType: getLandingTypeLabel(project.landing_type),
       deliveryMode: getDeliveryModeLabel(project.delivery_mode),
-      optimizeGoal: getExternalActionLabel(project.external_action) || "",
-      deepOptimizeGoal: getExternalActionLabel(project.deep_external_action) || "",
-      roiGoal: project.roi_goal || "",
+      optimizeGoal: getExternalActionLabel(project.external_action) || '',
+      deepOptimizeGoal:
+        getExternalActionLabel(project.deep_external_action) || '',
+      roiGoal: project.roi_goal || '',
       projectBudget: project.budget,
       projectBid: project.bid,
       projectBudgetMode: getBudgetModeCampaignLabel(project.budget_mode),
@@ -346,11 +365,11 @@ function flattenData(projectList: StdProject[]): any[] {
       projectStatus: getCampaignOperationLabel(project.operation),
 
       // 商品
-      productId: project?.product_id || "",
+      productId: project?.product_id || '',
 
       // 素材信息
       displayMaterialInfo: `图片 ${imageCount}个, 视频 ${videoCount}个`,
-      titleInfo: titleText
+      titleInfo: titleText,
     });
   });
 

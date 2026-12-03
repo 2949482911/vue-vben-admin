@@ -76,9 +76,8 @@ function applyFilters() {
     ),
   );
   appliedFilters.value = {
-    accountIds: accountIds.value.length
-      ? accountIds.value.join(',')
-      : undefined,
+    accountIds:
+      accountIds.value.length > 0 ? accountIds.value.join(',') : undefined,
     assetId: assetId.value.trim() || undefined,
     assetName: assetName.value.trim() || undefined,
     ...extras,
@@ -93,7 +92,7 @@ function resetFilters(keepAccount = false) {
   }
   extraFilters.value = {};
   appliedFilters.value =
-    keepAccount && accountIds.value.length
+    keepAccount && accountIds.value.length > 0
       ? { accountIds: accountIds.value.join(',') }
       : {};
 }
@@ -183,7 +182,7 @@ function handleDetailTag(asset: PlatformAssetItem) {
               v-model:value="extraFilters[field.key]"
               allow-clear
               class="!w-[160px]"
-              :placeholder="field.label"
+              :placeholder="field.placeholder || field.label"
               @press-enter="applyFilters"
             />
           </template>
@@ -207,6 +206,7 @@ function handleDetailTag(asset: PlatformAssetItem) {
       <AssetTagDrawer
         v-model:open="tagOpen"
         :asset-type="typeKey"
+        :platform="mediaKey"
         :targets="tagTargets"
         @success="handleTagSuccess"
       />

@@ -1,16 +1,30 @@
-import type { Ref } from "vue";
+import type { Ref } from 'vue';
 
-import type { LandingPageData, TargetedPackageTypeItem } from "#/api/models";
-import type { PageViewItem } from "#/api/models/assert";
-import type { BaseItem } from "#/api/models/core";
+import type { LandingPageData, TargetedPackageTypeItem } from '#/api/models';
+import type { PageViewItem } from '#/api/models/assert';
+import type { BaseItem } from '#/api/models/core';
+import type {
+  Adgroup,
+  AudienceConfigData,
+  Campaign,
+  ConfigurationConfig,
+  Material,
+  MaterialData,
+  MonitoringLinkConfigData,
+  PageViewConfigData,
+  PlatformCreation,
+  Promotion,
+  TitlePackageConfigData,
+} from '#/views/marketing/creation/creation';
 
-import { AdGroupRuleKey, AdRuleKey, CampaignRuleKey, Platform } from "#/constants/enums";
-import { renderProjectTitle } from "#/utils/customName";
 import {
-  type Adgroup,
-  type AudienceConfigData,
-  type Campaign,
-  type ConfigurationConfig,
+  AdGroupRuleKey,
+  AdRuleKey,
+  CampaignRuleKey,
+  Platform,
+} from '#/constants/enums';
+import { renderProjectTitle } from '#/utils/customName';
+import {
   getAudience,
   getDeepLink,
   getFlatTitleList,
@@ -20,19 +34,12 @@ import {
   getRuleInfoAdCountGroup,
   getRuleInfoCampaignCount,
   getTitleCount,
-  type Material,
-  type MaterialData,
-  type MonitoringLinkConfigData,
-  type PageViewConfigData,
-  type PlatformCreation,
-  type Promotion,
-  type TitlePackageConfigData
-} from "#/views/marketing/creation/creation";
+} from '#/views/marketing/creation/creation';
 
 /**
  * vivo 版本常量
  */
-export const VIVO_VERSION = "0.1.5";
+export const VIVO_VERSION = '0.1.5';
 
 /**
  * vivo 初始化对象
@@ -442,8 +449,11 @@ export interface CampaignData {
 /**
  * 生成vivo广告table数据
  */
-export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableData> {
-  const creativeLength: number = creationInfo.configData.material.data.get("0")?.length || 0;
+export function getVivoTableData(
+  creationInfo: VivoCreation,
+): Array<VivoTableData> {
+  const creativeLength: number =
+    creationInfo.configData.material.data.get('0')?.length || 0;
   const ruleType: string = creationInfo.ruleInfo.adRuleKey;
   // 先从账户开始
   const vivoTableData: Array<VivoTableData> = [];
@@ -470,7 +480,7 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           });
         });
         return count;
-      }
+      },
     };
     // 计划对应
     // 获取各层级数量（按标题生成时，对应层级数量 = 标题总数）
@@ -481,10 +491,10 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [account.localAdvertiserId]
+            [account.localAdvertiserId],
           )
         : getRuleInfoCampaignCount(creationInfo.platform, creationInfo, [
-            account.localAdvertiserId
+            account.localAdvertiserId,
           ]);
 
     // 生成广告组
@@ -493,17 +503,17 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [account.localAdvertiserId]
+            [account.localAdvertiserId],
           )
         : getRuleInfoAdCountGroup(Platform.VIVO, creationInfo, [
-            account.localAdvertiserId
+            account.localAdvertiserId,
           ]);
 
     // 该账户展开后的全部标题（扁平列表），逐广告轮询取标题
     const flatTitles = getFlatTitleList(
       titlePackageConfig.config.method,
       titlePackageConfig.data,
-      account.localAdvertiserId
+      account.localAdvertiserId,
     );
 
     // 广告组/广告全局下标：跨计划累计，避免内层下标从 0 重置导致名字重复
@@ -520,13 +530,13 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           getName(): string {
             return this.name;
           },
-          adgroupId: "",
+          adgroupId: '',
           appPackageName: creationInfo.project.packageName,
           audienceInfo: getAudience(
             creationInfo.configData.audience.config.method,
             creationInfo.configData.audience.data,
             account.localAdvertiserId,
-            globalAdGroupIdx
+            globalAdGroupIdx,
           ).config,
           rpkDeepLink: creationInfo.configData.adgroup.rpkDeepLink,
           webSiteUrl: creationInfo.configData.adgroup.webSiteUrl,
@@ -538,8 +548,9 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           industry1: creationInfo.configData.adgroup.industry1,
           industry2: creationInfo.configData.adgroup.industry2,
           advertiseQualificationId:
-            creationInfo.configData.advertiserQualification.get(account.localAdvertiserId)
-              ?.qualificationId || "",
+            creationInfo.configData.advertiserQualification.get(
+              account.localAdvertiserId,
+            )?.qualificationId || '',
           wechatFollow: creationInfo.configData.adgroup.wechatFollow,
           startDate: creationInfo.configData.adgroup.startDate,
           endDate: creationInfo.configData.adgroup.endDate,
@@ -549,8 +560,9 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           price: creationInfo.configData.adgroup.price * 100_000,
           ocpxPrice: creationInfo.configData.adgroup.ocpxPrice * 100_000,
           name: renderProjectTitle(
-            creationInfo.configData.adgroup.name, globalAdGroupIdx,
-            creationInfo.project.projectName
+            creationInfo.configData.adgroup.name,
+            globalAdGroupIdx,
+            creationInfo.project.projectName,
           ),
           dailyBudget:
             creationInfo.configData.adgroup.dailyBudget === -1
@@ -560,18 +572,23 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           retrieveType: creationInfo.configData.adgroup.retrieveType,
           ruleAudience: creationInfo.configData.adgroup.ruleAudience,
           channelId:
-            creationInfo.configData.channelPackage.get(account.localAdvertiserId)
-              ?.channelPackageId || "",
+            creationInfo.configData.channelPackage.get(
+              account.localAdvertiserId,
+            )?.channelPackageId || '',
           apkId:
-            creationInfo.configData.channelPackage.get(account.localAdvertiserId)
-              ?.channelPackageApkId || "",
+            creationInfo.configData.channelPackage.get(
+              account.localAdvertiserId,
+            )?.channelPackageApkId || '',
           secondCvType: creationInfo.configData.adgroup.secondCvType,
-          secondOcpxPrice: creationInfo.configData.adgroup.secondOcpxPrice * 100_000,
-          conversionFilterCycle: creationInfo.configData.adgroup.conversionFilterCycle,
+          secondOcpxPrice:
+            creationInfo.configData.adgroup.secondOcpxPrice * 100_000,
+          conversionFilterCycle:
+            creationInfo.configData.adgroup.conversionFilterCycle,
           biddingStrategy: creationInfo.configData.adgroup.biddingStrategy,
           subpackageId: creationInfo.configData.adgroup.subpackageId,
-          builtInRpkDeepLink: creationInfo.configData.adgroup.builtInRpkDeepLink,
-          promotionList: []
+          builtInRpkDeepLink:
+            creationInfo.configData.adgroup.builtInRpkDeepLink,
+          promotionList: [],
         };
         // 生成广告
         const adCount: number =
@@ -579,10 +596,10 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
             ? getTitleCount(
                 titlePackageConfig.config.method,
                 titlePackageConfig.data,
-                [account.localAdvertiserId]
+                [account.localAdvertiserId],
               )
             : getRuleInfoAdCount(Platform.VIVO, creationInfo, [
-                account.localAdvertiserId
+                account.localAdvertiserId,
               ]);
 
         for (let k = 0; k < adCount; k++) {
@@ -598,9 +615,9 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
               { index: accountIdx, count: creationInfo.accountInfo.length },
               { index: i, count: campaignCount },
               { index: f, count: adGroupCount },
-              { index: k, count: adCount }
+              { index: k, count: adCount },
             ],
-            creationInfo.configData.material.config
+            creationInfo.configData.material.config,
           );
           // 按全局广告序号轮询取标题
           const title = flatTitles[globalAdIdx % flatTitles.length] ?? '';
@@ -608,33 +625,40 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
           const deepLink: string = getDeepLink(
             creationInfo.configData.deepLinkList.deepLinkConfig.method,
             creationInfo.configData.deepLinkList.data,
-            account.localAdvertiserId
+            account.localAdvertiserId,
           );
 
-          // @ts-ignore
+          // @ts-expect-error
           const landingPage: PageViewItem = getLandingPage(
             creationInfo.configData.landingPage.config.method,
             creationInfo.configData.landingPage.data,
-            account.localAdvertiserId
+            account.localAdvertiserId,
+            globalAdIdx,
           );
           // 本地素材ID
           const creativeList: Array<VivoCreative> = [];
-          if (ruleType === "creative") {
+          if (ruleType === 'creative') {
             creativeList.push({
               appName: creationInfo.project.projectName,
               placeType: creationInfo.configData.promotion.config.placeType,
-              materialNormId: creationInfo.configData.promotion.config.materialNormId,
-              virtualPositionId: creationInfo.configData.promotion.config.virtualPositionId,
+              materialNormId:
+                creationInfo.configData.promotion.config.materialNormId,
+              virtualPositionId:
+                creationInfo.configData.promotion.config.virtualPositionId,
               title,
-              subTitle: creationInfo.configData.campaign.mediaType === 2 ? title : "", // 当媒体类型是广告联盟需要subTitle
-              pushSubTitle: "",
-              imgsCode: "",
-              videoCode: "",
-              strongReminder: creationInfo.configData.promotion.config.strongReminder,
+              subTitle:
+                creationInfo.configData.campaign.mediaType === 2 ? title : '', // 当媒体类型是广告联盟需要subTitle
+              pushSubTitle: '',
+              imgsCode: '',
+              videoCode: '',
+              strongReminder:
+                creationInfo.configData.promotion.config.strongReminder,
               materialIdsList: [
-                ...(materialList[globalAdIdx % materialList.length]?.image ?? []),
-                ...(materialList[globalAdIdx % materialList.length]?.video ?? [])
-              ].map((item) => item.localMaterialId)
+                ...(materialList[globalAdIdx % materialList.length]?.image ??
+                  []),
+                ...(materialList[globalAdIdx % materialList.length]?.video ??
+                  []),
+              ].map((item) => item.localMaterialId),
             });
           } else {
             for (let j = 0; j < creativeLength; j++) {
@@ -642,31 +666,40 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
               creativeList.push({
                 appName: creationInfo.project.projectName,
                 placeType: creationInfo.configData.promotion.config.placeType,
-                materialNormId: creationInfo.configData.promotion.config.materialNormId,
-                virtualPositionId: creationInfo.configData.promotion.config.virtualPositionId,
+                materialNormId:
+                  creationInfo.configData.promotion.config.materialNormId,
+                virtualPositionId:
+                  creationInfo.configData.promotion.config.virtualPositionId,
                 title,
-                subTitle: creationInfo.configData.campaign.mediaType === 2 ? title : "", // 当媒体类型是广告联盟需要subTitle
-                pushSubTitle: "",
-                imgsCode: "",
-                videoCode: "",
-                strongReminder: creationInfo.configData.promotion.config.strongReminder,
+                subTitle:
+                  creationInfo.configData.campaign.mediaType === 2 ? title : '', // 当媒体类型是广告联盟需要subTitle
+                pushSubTitle: '',
+                imgsCode: '',
+                videoCode: '',
+                strongReminder:
+                  creationInfo.configData.promotion.config.strongReminder,
                 materialIdsList: [
                   ...(materialList[j]?.image ?? []),
-                  ...(materialList[j]?.video ?? [])
-                ].map((item) => item.localMaterialId)
+                  ...(materialList[j]?.video ?? []),
+                ].map((item) => item.localMaterialId),
               });
             }
           }
 
           // 广告
           adgroup.promotionList.push({
-            adgroupId: "",
-            name: renderProjectTitle(creationInfo.configData.promotion.name, globalAdIdx, creationInfo.project.projectName),
+            adgroupId: '',
+            name: renderProjectTitle(
+              creationInfo.configData.promotion.name,
+              globalAdIdx,
+              creationInfo.project.projectName,
+            ),
             deepLink,
-            videoAttribution: creationInfo.configData.promotion.videoAttribution,
-            // @ts-ignore
-            pageUrl: landingPage.config?.pageUrl || "",
-            pageUrlName: landingPage?.name || "",
+            videoAttribution:
+              creationInfo.configData.promotion.videoAttribution,
+            // @ts-expect-error
+            pageUrl: landingPage.config?.pageUrl || '',
+            pageUrlName: landingPage?.name || '',
             h5Code: creationInfo.configData.promotion.h5Code,
             h5Type: creationInfo.configData.promotion.h5Type,
             generalSwitch: creationInfo.configData.promotion.generalSwitch,
@@ -675,7 +708,7 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
             clickMonitorUrl: creationInfo.monitoringLink.clickLink,
             getName() {
               return this.name;
-            }
+            },
           });
         }
         // 必须在生成完该组下的所有广告后，再把 adgroup 推入 adgroupList
@@ -688,16 +721,20 @@ export function getVivoTableData(creationInfo: VivoCreation): Array<VivoTableDat
       tableData.campaignList.push({
         adType: creationInfo.configData.campaign.adType,
         adgroupList,
-        campaignId: "",
+        campaignId: '',
         dailyBudget:
           creationInfo.configData.campaign.dailyBudget === -1
             ? -1
             : creationInfo.configData.campaign.dailyBudget * 100_000,
         mediaType: creationInfo.configData.campaign.mediaType,
-        name: renderProjectTitle(creationInfo.configData.campaign.name, i, creationInfo.project.projectName),
+        name: renderProjectTitle(
+          creationInfo.configData.campaign.name,
+          i,
+          creationInfo.project.projectName,
+        ),
         getName() {
           return this.name;
-        }
+        },
       });
     }
 
@@ -722,14 +759,16 @@ export function useVivoTableUpdate(options: UseVivoTableUpdateOptions) {
    * 核心更新方法：修改原始嵌套数据并同步刷新 UI
    * @param callback 具体的业务修改逻辑
    */
-  function handleUpdateOriginalData(callback: (accountData: VivoTableData) => void) {
+  function handleUpdateOriginalData(
+    callback: (accountData: VivoTableData) => void,
+  ) {
     // 1. 找到当前操作的账户原始数据
     const currentAccountData = tableData.value.find(
-      (item) => item.advertiserId === activeAccountId.value
+      (item) => item.advertiserId === activeAccountId.value,
     );
 
     if (!currentAccountData) {
-      console.warn("未找到当前账户数据");
+      console.warn('未找到当前账户数据');
       return;
     }
 
@@ -739,12 +778,15 @@ export function useVivoTableUpdate(options: UseVivoTableUpdateOptions) {
     // 3. 刷新 UI
     const $grid = gridApi.grid;
     if ($grid) {
-      const flattened = flattenFn(currentAccountData.campaignList, currentAccountData.advertiserId);
+      const flattened = flattenFn(
+        currentAccountData.campaignList,
+        currentAccountData.advertiserId,
+      );
       $grid.loadData(flattened);
     }
   }
 
   return {
-    handleUpdateOriginalData
+    handleUpdateOriginalData,
   };
 }

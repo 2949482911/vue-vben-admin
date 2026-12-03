@@ -8,11 +8,16 @@ import type {
   PageViewConfigData,
   PlatformCreation,
   Promotion,
-  TitlePackageConfigData
-} from "#/views/marketing/creation/creation";
+  TitlePackageConfigData,
+} from '#/views/marketing/creation/creation';
 
-import { AdRuleKey, CampaignRuleKey, Platform, SubType } from "#/constants/enums";
-import { renderProjectTitle } from "#/utils/customName";
+import {
+  AdRuleKey,
+  CampaignRuleKey,
+  Platform,
+  SubType,
+} from '#/constants/enums';
+import { renderProjectTitle } from '#/utils/customName';
 import {
   getAudience,
   getFlatTitleList,
@@ -20,13 +25,13 @@ import {
   getMaterial,
   getRuleInfoAdCount,
   getRuleInfoCampaignCount,
-  getTitleCount
-} from "#/views/marketing/creation/creation";
+  getTitleCount,
+} from '#/views/marketing/creation/creation';
 
 /**
  * vivo 2.0 版本常量
  */
-export const VIVO_V2_VERSION = "0.1.1";
+export const VIVO_V2_VERSION = '0.1.1';
 
 /**
  * 金额换算：vivo2.0 接口金额单位为毫分（1 元 = 100000 毫分），表单以「元」填写
@@ -349,7 +354,9 @@ export interface VivoV2TableData {
  * 数量由配置区「生成规则」决定，计划/广告的取值为表单配置值，
  * 名称按「前缀 + 序号」规则生成，素材/标题包/落地页按序号循环取值
  */
-export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2TableData> {
+export function getVivoV2TableData(
+  creationInfo: VivoV2Creation,
+): Array<VivoV2TableData> {
   const tableDataList: Array<VivoV2TableData> = [];
   const { configData } = creationInfo;
 
@@ -367,7 +374,7 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
           count += plan.adList.length;
         });
         return count;
-      }
+      },
     };
 
     // 各层级数量（按标题生成时，对应层级数量 = 标题总数）
@@ -378,24 +385,28 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
-        : getRuleInfoCampaignCount(creationInfo.platform, creationInfo, [advertiserId]);
+        : getRuleInfoCampaignCount(creationInfo.platform, creationInfo, [
+            advertiserId,
+          ]);
 
     const adCount: number =
       creationInfo.ruleInfo.adRuleKey === AdRuleKey.title
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
-        : getRuleInfoAdCount(creationInfo.platform, creationInfo, [advertiserId]);
+        : getRuleInfoAdCount(creationInfo.platform, creationInfo, [
+            advertiserId,
+          ]);
 
     // 该账户展开后的全部标题（扁平列表），逐广告轮询取标题
     const flatTitles = getFlatTitleList(
       titlePackageConfig.config.method,
       titlePackageConfig.data,
-      advertiserId
+      advertiserId,
     );
 
     // 广告全局下标：跨计划累计，避免内层下标从 0 重置导致名字重复
@@ -407,24 +418,30 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
         getName(): string {
           return this.name;
         },
-        name: renderProjectTitle(configData.campaign.name, i, creationInfo.project.projectName),
+        name: renderProjectTitle(
+          configData.campaign.name,
+          i,
+          creationInfo.project.projectName,
+        ),
         price: configData.campaign.price * VIVO_V2_MONEY_RATE,
-        secondOcpxPrice: configData.campaign.secondOcpxPrice * VIVO_V2_MONEY_RATE,
+        secondOcpxPrice:
+          configData.campaign.secondOcpxPrice * VIVO_V2_MONEY_RATE,
         dailyBudget:
           configData.campaign.dailyBudget === -1
             ? -1
             : configData.campaign.dailyBudget * VIVO_V2_MONEY_RATE,
         deliveryScene: {
           ...configData.campaign.deliveryScene,
-          costCeiling: configData.campaign.deliveryScene.costCeiling * VIVO_V2_MONEY_RATE
+          costCeiling:
+            configData.campaign.deliveryScene.costCeiling * VIVO_V2_MONEY_RATE,
         },
         audienceInfo: getAudience(
           configData.audience.config.method,
           configData.audience.data,
           advertiserId,
-          i
+          i,
         ).config,
-        adList: []
+        adList: [],
       } as VivoV2Plan;
 
       for (let k = 0; k < adCount; k++) {
@@ -437,37 +454,46 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
           [
             { index: accountIdx, count: creationInfo.accountInfo.length },
             { index: i, count: campaignCount },
-            { index: k, count: adCount }
+            { index: k, count: adCount },
           ],
-          configData.material.config
+          configData.material.config,
         );
         const material =
-          materialList.length > 0 ? materialList[adIdx % materialList.length] : undefined;
+          materialList.length > 0
+            ? materialList[adIdx % materialList.length]
+            : undefined;
         // 按全局广告序号轮询取标题
         const title =
           flatTitles.length > 0 ? flatTitles[adIdx % flatTitles.length] : '';
         const landingPage = getLandingPage(
           configData.landingPage.config.method,
           configData.landingPage.data,
-          advertiserId
+          advertiserId,
+          adIdx,
         );
 
         plan.adList.push({
           getName(): string {
             return this.name;
           },
-          name: renderProjectTitle(configData.ad.name, adIdx, creationInfo.project.projectName),
+          name: renderProjectTitle(
+            configData.ad.name,
+            adIdx,
+            creationInfo.project.projectName,
+          ),
           promotionContent: configData.ad.promotionContent,
           deepLink: configData.ad.deepLink,
-          pageUrl: landingPage?.config?.pageUrl || configData.ad.landingPage.pageUrl,
-          h5Code: landingPage?.config?.h5Code || configData.ad.landingPage.h5Code,
+          pageUrl:
+            landingPage?.config?.pageUrl || configData.ad.landingPage.pageUrl,
+          h5Code:
+            landingPage?.config?.h5Code || configData.ad.landingPage.h5Code,
           h5Type: configData.ad.landingPage.h5Type,
           viewMonitorUrl: configData.ad.viewMonitorUrl,
           clickMonitorUrl: configData.ad.clickMonitorUrl,
           material,
           title,
           imgsCodeList: configData.ad.imgsCodeList,
-          videoList: configData.ad.videoList
+          videoList: configData.ad.videoList,
         } as VivoV2Ad);
       }
 
@@ -487,40 +513,40 @@ export function getVivoV2TableData(creationInfo: VivoV2Creation): Array<VivoV2Ta
 export function defaultVivoV2ConfigData(): VivoV2ConfigData {
   return {
     campaign: {
-      name: "",
+      name: '',
       adType: 2,
       mediaDisplayOption: {
         autoSelect: 1,
-        mediaFormat: [{ mediaType: 0, placeType: [] }]
+        mediaFormat: [{ mediaType: 0, placeType: [] }],
       },
       generalSwitch: 0,
       intelAdType: 0,
-      productId: "",
-      advertiseQualificationId: "",
-      channelId: "",
-      apkId: "",
+      productId: '',
+      advertiseQualificationId: '',
+      channelId: '',
+      apkId: '',
       promotionLink: {
-        webSiteUrl: "",
+        webSiteUrl: '',
         h5Type: null,
-        h5Code: ""
+        h5Code: '',
       },
-      rpkDeepLink: "",
-      appletOriginId: "",
-      appletPath: "",
-      subpackageId: "",
+      rpkDeepLink: '',
+      appletOriginId: '',
+      appletPath: '',
+      subpackageId: '',
       wechatFollow: 0,
       chargeType: null,
       price: 0,
       cvType: null,
       secondOcpxPrice: 0,
       secondCvType: null,
-      builtInRpkDeepLink: "",
+      builtInRpkDeepLink: '',
       biddingStrategy: 0,
       spentType: null,
       deliveryScene: {
         type: 0,
         nobidBiddingStrategy: null,
-        costCeiling: 0
+        costCeiling: 0,
       },
       audienceInfo: {
         region: { regionCodeList: [], stayType: null },
@@ -533,69 +559,69 @@ export function defaultVivoV2ConfigData(): VivoV2ConfigData {
           period: null,
           behavior: null,
           appCategoryCode: [],
-          gameCategoryCode: []
+          gameCategoryCode: [],
         },
         startBehavior: {
           period: null,
           behavior: null,
           appCategoryCode: [],
-          gameCategoryCode: []
+          gameCategoryCode: [],
         },
         interestSet: [],
         network: null,
         androidVersionSet: [],
         phonePriceSet: [],
         phoneSeriesSet: [],
-        networkOperatorSet: []
+        networkOperatorSet: [],
       },
-      startDate: "",
-      endDate: "",
-      scheduleTime: "",
+      startDate: '',
+      endDate: '',
+      scheduleTime: '',
       dailyBudget: -1,
       wordChoiceModel: null,
       autoExtension: 0,
       searchWordList: [],
-      wordPackageId: "",
+      wordPackageId: '',
       pushForm: 0,
-      appearType: 0
+      appearType: 0,
     },
     ad: {
-      name: "",
-      promotionContent: "",
-      avatarCode: "",
-      landingPage: { pageUrl: "", h5Code: "", h5Type: null },
-      deepLink: "",
-      viewMonitorUrl: "",
-      clickMonitorUrl: "",
-      wakeupMonitorUrl: "",
+      name: '',
+      promotionContent: '',
+      avatarCode: '',
+      landingPage: { pageUrl: '', h5Code: '', h5Type: null },
+      deepLink: '',
+      viewMonitorUrl: '',
+      clickMonitorUrl: '',
+      wakeupMonitorUrl: '',
       creativeSupplyType: 0,
-      titleList: [{ title: "", isStoreFirst: 0 }],
+      titleList: [{ title: '', isStoreFirst: 0 }],
       imgsCodeList: [],
-      videoList: [{ videoCode: "", previewImgCode: "" }]
+      videoList: [{ videoCode: '', previewImgCode: '' }],
     },
     audience: {
-      config: { method: "all" },
-      data: new Map()
+      config: { method: 'all' },
+      data: new Map(),
     },
     material: {
-      config: { method: "all" },
-      data: new Map()
+      config: { method: 'all' },
+      data: new Map(),
     },
     titlePackage: {
-      config: { method: "all" },
-      data: new Map()
+      config: { method: 'all' },
+      data: new Map(),
     },
     landingPage: {
-      config: { method: "all" },
-      data: new Map()
+      config: { method: 'all' },
+      data: new Map(),
     },
     monitoringLink: {
-      config: { method: "all" },
-      linkType: "manual",
-      data: new Map()
+      config: { method: 'all' },
+      linkType: 'manual',
+      data: new Map(),
     },
     qualification: new Map<string, VivoV2QualificationValue>(),
-    channelPackage: new Map<string, VivoV2ChannelPackageValue>()
+    channelPackage: new Map<string, VivoV2ChannelPackageValue>(),
   };
 }
 
@@ -608,37 +634,37 @@ export function defaultVivoV2Creation(): VivoV2Creation {
     subType: SubType.VIVO_NEW,
     version: VIVO_V2_VERSION,
     project: {
-      projectId: "",
-      projectName: "",
-      packageName: "",
-      icon: "",
-      appId: ""
+      projectId: '',
+      projectName: '',
+      packageName: '',
+      icon: '',
+      appId: '',
     },
     accountInfo: [],
     configData: defaultVivoV2ConfigData(),
     ruleInfo: {
-      projectRuleKey: "targeting",
+      projectRuleKey: 'targeting',
       projectCount: 1,
-      adGroupRuleKey: "targeting",
+      adGroupRuleKey: 'targeting',
       adGroupCount: 1,
-      adRuleKey: "creative",
+      adRuleKey: 'creative',
       adCount: 1,
-      creativeRuleKey: "none",
-      creativeCount: 0
+      creativeRuleKey: 'none',
+      creativeCount: 0,
     },
     monitoringLink: {
-      clickLink: "",
-      exposureLink: "",
-      monitorLink: "",
-      linkModeType: "manual",
-      allocateType: "all",
-      ocpxTaskId: ""
+      clickLink: '',
+      exposureLink: '',
+      monitorLink: '',
+      linkModeType: 'manual',
+      allocateType: 'all',
+      ocpxTaskId: '',
     },
     configurationConfig: {
       platform: Platform.VIVO,
       subType: SubType.VIVO_NEW,
       showSubType: true,
-      template: "base_template"
-    }
+      template: 'base_template',
+    },
   };
 }

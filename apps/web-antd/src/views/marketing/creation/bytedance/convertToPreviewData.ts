@@ -4,48 +4,49 @@ import type {
   BytedanceCreationData,
   BytedancePromotion,
   BytedancePromotion_promotion_materials,
-} from "./bytedance";
+} from './bytedance';
 
+import type { AccountTabData } from '#/views/marketing/creation/components/preview_area/previewAreaData';
 import type {
-  AccountTabData
-} from "#/views/marketing/creation/components/preview_area/previewAreaData";
+  AccountInfo,
+  Material,
+} from '#/views/marketing/creation/creation';
 
-import { AdGroupRuleKey, CampaignRuleKey, Platform } from "#/constants/enums";
-import { renderProjectTitle } from "#/utils/customName";
-import { resolveAweme } from "#/views/marketing/creation/components/aweme/types";
-import { resolveDpaProduct } from "#/views/marketing/creation/components/dpa_product/types";
-import { resolveProductConfigItem } from "#/views/marketing/creation/components/product_config/types";
+import { AdGroupRuleKey, CampaignRuleKey, Platform } from '#/constants/enums';
+import { renderProjectTitle } from '#/utils/customName';
+import { resolveAweme } from '#/views/marketing/creation/components/aweme/types';
+import { resolveDpaProduct } from '#/views/marketing/creation/components/dpa_product/types';
+import { resolveProductConfigItem } from '#/views/marketing/creation/components/product_config/types';
 import {
-  type AccountInfo,
   getAudience,
   getLandingPage,
   getMonitoringLink,
-  type Material
-} from "#/views/marketing/creation/creation";
+} from '#/views/marketing/creation/creation';
 import {
   getFlatTitleList,
   getMaterial,
   getRuleInfoAdCountGroup,
   getRuleInfoCampaignCount,
-  getTitleCount
-} from "#/views/marketing/creation/creation";
+  getTitleCount,
+} from '#/views/marketing/creation/creation';
 
 import {
   getBudgetModeCampaignLabel,
   getBudgetModePromotionLabel,
   getCampaignOperationLabel,
-  getDeliveryModeLabel, getExternalActionLabel,
+  getDeliveryModeLabel,
+  getExternalActionLabel,
   getLandingTypeLabel,
   getMarketingGoalLabel,
-  getPricingLabel
-} from "./enums";
+  getPricingLabel,
+} from './enums';
 
 /**
  * 获取预览表格数据（巨量引擎）
  * 按照规则配置生成 BytedanceCreationData[]
  */
 export function getPreviewTableData(
-  creationInfo: BytedanceCreation
+  creationInfo: BytedanceCreation,
 ): BytedanceCreationData[] {
   const adList: BytedanceCreationData[] = [];
   let globalProjectIndex = 0;
@@ -73,12 +74,13 @@ export function getPreviewTableData(
         this.campaignList.forEach((campaign) => {
           campaign.promotionList.forEach((promotion) => {
             const materials = promotion.promotion_materials;
-            count += (materials.local_video_material_list?.length || 0) +
+            count +=
+              (materials.local_video_material_list?.length || 0) +
               (materials.local_image_material_list?.length || 0);
           });
         });
         return count;
-      }
+      },
     };
 
     const titlePackageConfig = creationInfo.configData.titlePackage;
@@ -89,13 +91,11 @@ export function getPreviewTableData(
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
-        : getRuleInfoCampaignCount(
-            Platform.BYTEDANCE,
-            creationInfo,
-            [advertiserId]
-          );
+        : getRuleInfoCampaignCount(Platform.BYTEDANCE, creationInfo, [
+            advertiserId,
+          ]);
 
     // 巨量引擎中 adGroupRuleKey 控制广告（promotion）数量；按标题生成时，广告数 = 标题总数
     const promotionCount =
@@ -103,19 +103,17 @@ export function getPreviewTableData(
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
-        : getRuleInfoAdCountGroup(
-            Platform.BYTEDANCE,
-            creationInfo,
-            [advertiserId]
-          );
+        : getRuleInfoAdCountGroup(Platform.BYTEDANCE, creationInfo, [
+            advertiserId,
+          ]);
 
     // 该账户展开后的全部标题（扁平列表），逐广告轮询取标题
     const flatTitles = getFlatTitleList(
       titlePackageConfig.config.method,
       titlePackageConfig.data,
-      advertiserId
+      advertiserId,
     );
 
     const campaignData = creationInfo.configData.campaign;
@@ -154,15 +152,16 @@ export function getPreviewTableData(
           [
             { index: accountIdx, count: creationInfo.accountInfo.length },
             { index: campaignIdx, count: campaignCount },
-            { index: pIdx, count: promotionCount }
+            { index: pIdx, count: promotionCount },
           ],
-          creationInfo.configData.material.config
+          creationInfo.configData.material.config,
         );
 
         // 按全局广告序号轮询取标题
-        const title = flatTitles.length > 0
-          ? flatTitles[globalPIdx % flatTitles.length]
-          : '';
+        const title =
+          flatTitles.length > 0
+            ? flatTitles[globalPIdx % flatTitles.length]
+            : '';
 
         const material = materialList[globalPIdx % materialList.length];
         const videoIds = (material?.video || []).map((v) => v.localMaterialId);
@@ -172,7 +171,8 @@ export function getPreviewTableData(
         const landingPageItem = getLandingPage(
           creationInfo.configData.landingPage.config.method,
           creationInfo.configData.landingPage.data,
-          advertiserId
+          advertiserId,
+          globalPIdx,
         );
 
         // 构建 promotion_materials 素材信息
@@ -181,35 +181,55 @@ export function getPreviewTableData(
           local_image_material_list: imageIds,
           video_material_list: (material?.video || []).map((v) => ({
             video_id: v.localMaterialId,
-            video_cover_id: "",
-            image_mode: "",
-            video_template_type: "",
+            video_cover_id: '',
+            image_mode: '',
+            video_template_type: '',
             video_task_ids: [],
-            item_id: "",
-            video_hp_visibility: "HIDE_VIDEO_ON_HP",
-            guide_video_id: ""
+            item_id: '',
+            video_hp_visibility: 'HIDE_VIDEO_ON_HP',
+            guide_video_id: '',
           })),
           image_material_list: (material?.image || []).map((i) => ({
-            image_mode: "",
-            images: [{ image_id: i.localMaterialId, template_id: 0, template_data_list: [] }]
+            image_mode: '',
+            images: [
+              {
+                image_id: i.localMaterialId,
+                template_id: 0,
+                template_data_list: [],
+              },
+            ],
           })),
           // 标题 标题素材，上限10个 巨量的是10个标题为上限
-          title_material_list: title
-            ? [{ title, word_list: [] }]
-            : [],
-          params_type: promotionData.promotion_materials?.params_type || "",
-          external_url_field: promotionData.promotion_materials?.external_url_field || "",
-          external_url_params: promotionData.promotion_materials?.external_url_params || "",
-          open_url_type: promotionData.promotion_materials?.open_url_type || "",
-          open_url_field: promotionData.promotion_materials?.open_url_field || "",
-          open_url_params: promotionData.promotion_materials?.open_url_params || "",
+          title_material_list: title ? [{ title, word_list: [] }] : [],
+          params_type: promotionData.promotion_materials?.params_type || '',
+          external_url_field:
+            promotionData.promotion_materials?.external_url_field || '',
+          external_url_params:
+            promotionData.promotion_materials?.external_url_params || '',
+          open_url_type: promotionData.promotion_materials?.open_url_type || '',
+          open_url_field:
+            promotionData.promotion_materials?.open_url_field || '',
+          open_url_params:
+            promotionData.promotion_materials?.open_url_params || '',
           product_info: {
-            product_name_type: promotionData.promotion_materials?.product_info?.product_name_type || "",
-            product_image_type: promotionData.promotion_materials?.product_info?.product_image_type || "",
-            product_selling_point_type: promotionData.promotion_materials?.product_info?.product_selling_point_type || "",
-            product_name_fields: promotionData.promotion_materials?.product_info?.product_name_fields || [],
-            product_image_fields: promotionData.promotion_materials?.product_info?.product_image_fields || [],
-            product_selling_point_fields: promotionData.promotion_materials?.product_info?.product_selling_point_fields || [],
+            product_name_type:
+              promotionData.promotion_materials?.product_info
+                ?.product_name_type || '',
+            product_image_type:
+              promotionData.promotion_materials?.product_info
+                ?.product_image_type || '',
+            product_selling_point_type:
+              promotionData.promotion_materials?.product_info
+                ?.product_selling_point_type || '',
+            product_name_fields:
+              promotionData.promotion_materials?.product_info
+                ?.product_name_fields || [],
+            product_image_fields:
+              promotionData.promotion_materials?.product_info
+                ?.product_image_fields || [],
+            product_selling_point_fields:
+              promotionData.promotion_materials?.product_info
+                ?.product_selling_point_fields || [],
             titles:
               productConfigItem?.titles ??
               promotionData.promotion_materials?.product_info?.titles ??
@@ -227,37 +247,40 @@ export function getPreviewTableData(
               productConfigItem?.image_button ??
               promotionData.promotion_materials?.product_info.image_ids,
           },
-          original_video_title: "",
-          playlet_series_url_list: [landingPageItem.config.pageUrlIap || landingPageItem.config.pageUrl],
-          decoration_material: { activity_id: "", image_mode: "" },
+          original_video_title: '',
+          playlet_series_url_list: [
+            landingPageItem.config.pageUrlIap || landingPageItem.config.pageUrl,
+          ],
+          decoration_material: { activity_id: '', image_mode: '' },
           anchor_material_list: [],
           component_material_list: [],
           external_url_material_list: [],
           mini_program_info: {
-            app_id: "",
+            app_id: '',
             auto: [],
-            params: "",
-            start_path: "",
-            url: "",
-            urls: []
+            params: '',
+            start_path: '',
+            url: '',
+            urls: [],
           },
-          open_url: "",
+          open_url: '',
           open_urls: [],
-          ulink: "",
-          ulink_type: "",
+          ulink: '',
+          ulink_type: '',
           web_url_material_list: [],
-          blue_flow_material_recommend: "",
+          blue_flow_material_recommend: '',
           carousel_material_list: [],
           trial_play_material_list: [],
           instant_play_material_list: [],
-          dynamic_creative_switch: "",
+          dynamic_creative_switch: '',
           advanced_dc_settings: [],
           call_to_action_buttons:
             productConfigItem?.action_buttons ??
             promotionData.promotion_materials?.call_to_action_buttons ??
             [],
-          intelligent_generation: promotionData.promotion_materials?.intelligent_generation || "",
-          plant_grass_search_word_material: []
+          intelligent_generation:
+            promotionData.promotion_materials?.intelligent_generation || '',
+          plant_grass_search_word_material: [],
         };
 
         const awemeId = campaignAwemeId;
@@ -266,11 +289,11 @@ export function getPreviewTableData(
           getName(): string {
             return this.name;
           },
-          project_id: "",
+          project_id: '',
           name: renderProjectTitle(
             promotionData.name,
             globalPIdx,
-            creationInfo.project.projectName
+            creationInfo.project.projectName,
           ),
           operation: promotionData.operation,
           promotion_materials: promotionMaterials,
@@ -295,7 +318,7 @@ export function getPreviewTableData(
           shop_multi_roi_goals: promotionData.shop_multi_roi_goals,
           sevend_retention: promotionData.sevend_retention,
           auto_extend_traffic: promotionData.auto_extend_traffic,
-          keywords: promotionData.keywords
+          keywords: promotionData.keywords,
         };
 
         promotionList.push(promotion);
@@ -306,9 +329,10 @@ export function getPreviewTableData(
 
       const audience = getAudience(
         creationInfo.configData.audience.config.method,
-        creationInfo.configData.audience.data, advertiserId, campaignIdx
-      )
-
+        creationInfo.configData.audience.data,
+        advertiserId,
+        campaignIdx,
+      );
 
       // 获取监测链接
       const monitoringLink = getMonitoringLink(
@@ -340,12 +364,13 @@ export function getPreviewTableData(
         name: renderProjectTitle(
           campaignData.name,
           campaignIdx,
-          creationInfo.project.projectName
+          creationInfo.project.projectName,
         ),
         budget_group_id: campaignData.budget_group_id,
         aigc_dynamic_creative_switch: campaignData.aigc_dynamic_creative_switch,
         star_task_id: campaignData.star_task_id,
-        star_auto_material_addition_switch: campaignData.star_auto_material_addition_switch,
+        star_auto_material_addition_switch:
+          campaignData.star_auto_material_addition_switch,
         star_auto_delivery_switch: campaignData.star_auto_delivery_switch,
         keywords: campaignData.keywords,
         auto_extend_traffic: campaignData.auto_extend_traffic,
@@ -382,24 +407,27 @@ export function getPreviewTableData(
         value_optimized_type: campaignData.value_optimized_type,
         landing_page_stay_time: campaignData.landing_page_stay_time,
         yuntu_5a_brand_id: campaignData.yuntu_5a_brand_id,
-        yuntu_5a_brand_main_industry_id: campaignData.yuntu_5a_brand_main_industry_id,
+        yuntu_5a_brand_main_industry_id:
+          campaignData.yuntu_5a_brand_main_industry_id,
         delivery_range: campaignData.delivery_range,
-        audience: audience.mediaId ? {
-          "audience_package_id": audience.mediaId
-        } : audience.config || {},
+        audience: audience.mediaId
+          ? {
+              audience_package_id: audience.mediaId,
+            }
+          : audience.config || {},
         delivery_setting: campaignData.delivery_setting,
         track_url_setting: {
           action_track_url: [monitoringLink.clickLink],
           track_url: [monitoringLink.exposureLink],
           active_track_url: [],
-          send_type: "",
+          send_type: '',
           track_url_group_id: 0,
-          track_url_type: "",
+          track_url_type: '',
           video_play_done_track_url: [],
           video_play_effective_track_url: [],
-          video_play_first_track_url: []
+          video_play_first_track_url: [],
         },
-        promotionList
+        promotionList,
       };
       tableData.campaignList.push(campaign);
       globalProjectIndex += 1;
@@ -416,22 +444,22 @@ export function getPreviewTableData(
  */
 export function convertToPreviewData(
   adList: BytedanceCreationData[],
-  accountInfo: AccountInfo[]
+  accountInfo: AccountInfo[],
 ): AccountTabData[] {
   return adList.map((item) => {
     const account = accountInfo.find(
-      (a) => a.localAdvertiserId === item.advertiserId
+      (a) => a.localAdvertiserId === item.advertiserId,
     );
 
     const flattenedRows = flattenData(item.campaignList);
 
     return {
       advertiserId: item.advertiserId,
-      advertiserName: account?.advertiserName || "",
+      advertiserName: account?.advertiserName || '',
       campaignCount: item.getCampaignCount(),
       adgroupCount: item.getAdGroupCount(),
       promotionCount: item.getAdCount(),
-      flattenedRows
+      flattenedRows,
     };
   });
 }
@@ -448,7 +476,7 @@ function flattenData(campaignList: BytedanceCampaign[]): any[] {
       const videoCount = materials.local_video_material_list?.length || 0;
       const imageCount = materials.local_image_material_list?.length || 0;
       const titleList = materials.title_material_list || [];
-      const titleText = titleList.map((t) => t.title).join("; ");
+      const titleText = titleList.map((t) => t.title).join('; ');
 
       rows.push({
         // 合并标识ID
@@ -462,14 +490,20 @@ function flattenData(campaignList: BytedanceCampaign[]): any[] {
         deliveryMode: getDeliveryModeLabel(campaign.delivery_mode),
         campaignBudget: campaign.delivery_setting?.budget,
         campaignBid: campaign.delivery_setting?.bid,
-        campaignBudgetMode: getBudgetModeCampaignLabel(campaign.delivery_setting?.budget_mode),
+        campaignBudgetMode: getBudgetModeCampaignLabel(
+          campaign.delivery_setting?.budget_mode,
+        ),
         campaignPricing: getPricingLabel(campaign.delivery_setting?.pricing),
         campaignStatus: getCampaignOperationLabel(campaign.operation),
 
         // 商品 & 优化目标
         productId: campaign.related_product?.product_id || '',
-        optimizeGoal: getExternalActionLabel(campaign.optimize_goal?.external_action) || '',
-        deepOptimizeGoal: getExternalActionLabel(campaign.optimize_goal?.deep_external_action )|| '',
+        optimizeGoal:
+          getExternalActionLabel(campaign.optimize_goal?.external_action) || '',
+        deepOptimizeGoal:
+          getExternalActionLabel(
+            campaign.optimize_goal?.deep_external_action,
+          ) || '',
         roiGoal: campaign.delivery_setting?.roi_goal || '',
 
         // 广告层级字段
@@ -481,7 +515,7 @@ function flattenData(campaignList: BytedanceCampaign[]): any[] {
 
         // 素材信息
         displayMaterialInfo: `图片 ${imageCount}个, 视频 ${videoCount}个`,
-        titleInfo: titleText
+        titleInfo: titleText,
       });
     });
   });

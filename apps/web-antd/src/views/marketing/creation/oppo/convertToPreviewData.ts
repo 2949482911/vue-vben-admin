@@ -3,18 +3,24 @@ import type {
   OppoCampaign,
   OppoCreation,
   OppoCreationData,
-  OppoPromotion
-} from "./Oppo.types";
+  OppoPromotion,
+} from './Oppo.types';
 
-import type { TargetedPackageTypeItem } from "#/api/models";
-import type { PageViewItem } from "#/api/models/assert";
+import type { TargetedPackageTypeItem } from '#/api/models';
+import type { PageViewItem } from '#/api/models/assert';
+import type { AccountTabData } from '#/views/marketing/creation/components/preview_area/previewAreaData';
 import type {
-  AccountTabData
-} from "#/views/marketing/creation/components/preview_area/previewAreaData";
-import type { AccountInfo, Material } from "#/views/marketing/creation/creation";
+  AccountInfo,
+  Material,
+} from '#/views/marketing/creation/creation';
 
-import { AdGroupRuleKey, AdRuleKey, CampaignRuleKey, Platform } from "#/constants/enums";
-import { renderProjectTitle } from "#/utils/customName";
+import {
+  AdGroupRuleKey,
+  AdRuleKey,
+  CampaignRuleKey,
+  Platform,
+} from '#/constants/enums';
+import { renderProjectTitle } from '#/utils/customName';
 import {
   getAudience,
   getDeepLink,
@@ -25,16 +31,18 @@ import {
   getRuleInfoAdCount,
   getRuleInfoAdCountGroup,
   getRuleInfoCampaignCount,
-  getTitleCount
-} from "#/views/marketing/creation/creation";
+  getTitleCount,
+} from '#/views/marketing/creation/creation';
 
-import { getDeliveryModeLabel, getExtensionLabel } from "./projectEnum";
+import { getDeliveryModeLabel, getExtensionLabel } from './projectEnum';
 
 /**
  * 获取预览表格数据（OPPO）
  * 按照规则配置生成 OppoCreationData[]
  */
-export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationData[] {
+export function getPreviewTableData(
+  creationInfo: OppoCreation,
+): OppoCreationData[] {
   const adList: OppoCreationData[] = [];
 
   creationInfo.accountInfo.forEach((account, accountIdx) => {
@@ -61,7 +69,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           });
         });
         return count;
-      }
+      },
     };
 
     // 获取各层级数量（按标题生成时，对应层级数量 = 标题总数）
@@ -72,7 +80,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
         : getRuleInfoCampaignCount(Platform.OPPO, creationInfo, [advertiserId]);
 
@@ -81,7 +89,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
         : getRuleInfoAdCountGroup(Platform.OPPO, creationInfo, [advertiserId]);
 
@@ -90,7 +98,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
         ? getTitleCount(
             titlePackageConfig.config.method,
             titlePackageConfig.data,
-            [advertiserId]
+            [advertiserId],
           )
         : getRuleInfoAdCount(Platform.OPPO, creationInfo, [advertiserId]);
 
@@ -98,7 +106,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
     const flatTitles = getFlatTitleList(
       titlePackageConfig.config.method,
       titlePackageConfig.data,
-      advertiserId
+      advertiserId,
     );
 
     // 广告组/广告全局下标：跨计划累计，避免内层下标从 0 重置导致名字重复
@@ -117,14 +125,15 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           creationInfo.configData.audience.config.method,
           creationInfo.configData.audience.data,
           advertiserId,
-          globalAdGroupIdx
+          globalAdGroupIdx,
         );
 
         // 落地页
         const pageView: PageViewItem = getLandingPage(
           creationInfo.configData.landingPage.config.method,
           creationInfo.configData.landingPage.data,
-          advertiserId
+          advertiserId,
+          globalAdGroupIdx,
         );
 
         const adgroupData = creationInfo.configData.adgroup;
@@ -134,13 +143,13 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
             return this.adGroupName;
           },
           // OPPO 广告组字段
-          planId: "",
+          planId: '',
           adGroupName: renderProjectTitle(
             adgroupData.adGroupName,
             globalAdGroupIdx,
-            creationInfo.project.projectName
+            creationInfo.project.projectName,
           ),
-          pageUrl: pageView.id ? pageView.config.pageUrl : "",
+          pageUrl: pageView.id ? pageView.config.pageUrl : '',
           extensionType: creationInfo.configData.campaign.extensionType,
           extensionFlow: adgroupData.extensionFlow,
           flowScene: adgroupData.flowScene,
@@ -148,7 +157,8 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           beginTime: adgroupData.beginTime,
           endTime: adgroupData.endTime,
           billingType: adgroupData.billingType,
-          adSearchPremiumKwSaveDTOList: adgroupData.adSearchPremiumKwSaveDTOList || [],
+          adSearchPremiumKwSaveDTOList:
+            adgroupData.adSearchPremiumKwSaveDTOList || [],
           appId: creationInfo.project.appId,
           autoOpenFlag: adgroupData.autoOpenFlag,
           deepOcpcPrice: adgroupData.deepOcpcPrice,
@@ -159,12 +169,12 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           ocpcOptmType: adgroupData.ocpcOptmType,
           ocpcPrice: adgroupData.ocpcPrice * 100,
           ocpcType: adgroupData.ocpcType,
-          pageId: adgroupData.pageType === 9 ? "0" : adgroupData.pageId,
+          pageId: adgroupData.pageType === 9 ? '0' : adgroupData.pageId,
           pageType: adgroupData.pageType,
           price: Number(adgroupData.price) * 100 || 0,
           smartExpandType: adgroupData.smartExpandType,
           // 媒体定向的ID
-          targetId: audience.mediaId || "",
+          targetId: audience.mediaId || '',
           timeLimit: adgroupData.timeLimit,
           timeSet: adgroupData.timeSet,
           linkDeskFlag: adgroupData.linkDeskFlag,
@@ -184,7 +194,7 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           appletId: adgroupData.appletId,
           appletPath: adgroupData.appletPath,
           marketingObjectiveDTO: adgroupData.marketingObjectiveDTO,
-          promotionList: []
+          promotionList: [],
         };
 
         // 遍历生成广告（下标与广告组全局序号关联）
@@ -200,9 +210,9 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
               { index: accountIdx, count: creationInfo.accountInfo.length },
               { index: campaignIdx, count: campaignCount },
               { index: adGroupIdx, count: adGroupCount },
-              { index: adIdx, count: adCount }
+              { index: adIdx, count: adCount },
             ],
-            creationInfo.configData.material.config
+            creationInfo.configData.material.config,
           );
 
           // 按全局广告序号轮询取标题
@@ -212,7 +222,8 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
           const landingPageItem = getLandingPage(
             creationInfo.configData.landingPage.config.method,
             creationInfo.configData.landingPage.data,
-            advertiserId
+            advertiserId,
+            globalAdIdx,
           );
 
           // 获取监测链接
@@ -220,49 +231,52 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
             creationInfo.configData.monitoringLink.config.method,
             creationInfo.configData.monitoringLink.data,
             advertiserId,
-            globalAdIdx
+            globalAdIdx,
           );
 
           // 获取 deepLink
           const deepLink = getDeepLink(
             creationInfo.configData.deepLinkList.deepLinkConfig.method,
             creationInfo.configData.deepLinkList.data,
-            advertiserId
+            advertiserId,
           );
 
           //
 
           const promotionData = creationInfo.configData.promotion;
 
-
           // 素材ID
           const materialIdsList: Array<string> = [];
-          materialList.forEach(x => {
+          materialList.forEach((x) => {
             if (x.image) {
-              materialIdsList.push(...x.image.map(img => img.localMaterialId));
+              materialIdsList.push(
+                ...x.image.map((img) => img.localMaterialId),
+              );
             }
             if (x.video) {
-              materialIdsList.push(...x.video.map(img => img.localMaterialId));
+              materialIdsList.push(
+                ...x.video.map((img) => img.localMaterialId),
+              );
             }
           });
 
           const promotion = {
-            exposeEndUrl: "",
-            playBeginUrl: "",
-            playEndUrl: "",
+            exposeEndUrl: '',
+            playBeginUrl: '',
+            playEndUrl: '',
             status: 0,
-            videoBgImgId: "",
-            videoMatIds: "",
+            videoBgImgId: '',
+            videoMatIds: '',
             materialIdsList,
             getName(): string {
               return this.adName;
             },
             // OPPO 广告字段
-            adGroupId: "",
+            adGroupId: '',
             adName: renderProjectTitle(
               promotionData.adName,
               globalAdIdx,
-              creationInfo.project.projectName
+              creationInfo.project.projectName,
             ),
             globalSpecId: promotionData.globalSpecId,
             adSource: promotionData.adSource,
@@ -277,8 +291,8 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
             videoImgId: promotionData.videoImgId,
             imgMatIds: promotionData.imgMatIds,
             clickUrl: monitoringLink.clickLink,
-            pageUrlName: landingPageItem?.name || "",
-            deepLink
+            pageUrlName: landingPageItem?.name || '',
+            deepLink,
           } as OppoPromotion;
           adgroup.promotionList.push(promotion);
         }
@@ -290,19 +304,19 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
 
       const campaign: OppoCampaign = {
         getName(): string {
-          return "";
+          return '';
         },
         // OPPO 计划字段
         planName: renderProjectTitle(
           creationInfo.configData.campaign.planName,
           campaignIdx,
-          creationInfo.project.projectName
+          creationInfo.project.projectName,
         ),
         extensionType: creationInfo.configData.campaign.extensionType,
         dayLimit: creationInfo.configData.campaign.dayLimit,
         dayBudget: creationInfo.configData.campaign.dayBudget,
         deliveryMode: creationInfo.configData.campaign.deliveryMode,
-        adGroupList
+        adGroupList,
       };
 
       tableData.campaignList.push(campaign);
@@ -319,22 +333,22 @@ export function getPreviewTableData(creationInfo: OppoCreation): OppoCreationDat
  */
 export function convertToPreviewData(
   adList: OppoCreationData[],
-  accountInfo: AccountInfo[]
+  accountInfo: AccountInfo[],
 ): AccountTabData[] {
   return adList.map((item) => {
     const account = accountInfo.find(
-      (a) => a.localAdvertiserId === item.advertiserId
+      (a) => a.localAdvertiserId === item.advertiserId,
     );
 
     const flattenedRows = flattenData(item.campaignList);
 
     return {
       advertiserId: item.advertiserId,
-      advertiserName: account?.advertiserName || "",
+      advertiserName: account?.advertiserName || '',
       campaignCount: item.getCampaignCount(),
       adgroupCount: item.getAdGroupCount(),
       promotionCount: item.getAdCount(),
-      flattenedRows
+      flattenedRows,
     };
   });
 }
@@ -369,16 +383,15 @@ function flattenData(campaignList: OppoCampaign[]): any[] {
           // 广告层级字段
           promotionName: promotion.adName,
           pageUrl: adgroup.pageUrl,
-          pageUrlName: promotion.pageUrlName || "",
-          deepLink: promotion.deepLink || "",
+          pageUrlName: promotion.pageUrlName || '',
+          deepLink: promotion.deepLink || '',
           viewMonitorUrl: promotion.exposeUrl,
           clickMonitorUrl: promotion.clickUrl,
           // 创意层级字段
-          displayMaterialInfo: `素材${promotion.materialIdsList.length}个`
+          displayMaterialInfo: `素材${promotion.materialIdsList.length}个`,
         });
       });
     });
   });
   return rows;
 }
-

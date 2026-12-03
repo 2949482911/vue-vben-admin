@@ -6,9 +6,7 @@ import type {
   UnitVideoMaterial,
 } from './bytedance';
 
-import type {
-  AccountTabData,
-} from '#/views/marketing/creation/components/preview_area/previewAreaData';
+import type { AccountTabData } from '#/views/marketing/creation/components/preview_area/previewAreaData';
 import type {
   AccountInfo,
   Material,
@@ -36,7 +34,9 @@ function toLocalIds(values: string[] | undefined): string[] {
 }
 
 /** 获取全域批投预览数据（单层：项目） */
-export function getPreviewTableData(creationInfo: UnitCreation): UnitCreationData[] {
+export function getPreviewTableData(
+  creationInfo: UnitCreation,
+): UnitCreationData[] {
   const adList: UnitCreationData[] = [];
   const projectData = creationInfo.configData.project;
   let globalProjectIndex = 0;
@@ -101,6 +101,7 @@ export function getPreviewTableData(creationInfo: UnitCreation): UnitCreationDat
         creationInfo.configData.landingPage.config.method,
         creationInfo.configData.landingPage.data,
         advertiserId,
+        pIdx,
       );
       const iapUrl =
         landingPageItem?.config?.pageUrlIap ||
@@ -146,7 +147,7 @@ export function getPreviewTableData(creationInfo: UnitCreation): UnitCreationDat
           Object.keys(audienceConfig).length > 0
             ? audienceConfig
             : {
-                ...(projectData.audience || {}),
+                ...projectData.audience,
                 age: projectData.audience?.age || [],
                 district: projectData.audience?.district || 'NONE',
                 gender: projectData.audience?.gender || 'NONE',
@@ -157,7 +158,7 @@ export function getPreviewTableData(creationInfo: UnitCreation): UnitCreationDat
             advertiserId,
             globalProjectIndex,
             projectIndex: pIdx,
-          })?.awemeId || '', 
+          })?.awemeId || '',
         budget: Number(projectData.budget) || 0,
         call_to_action_buttons: productMapping?.action_buttons ?? [],
         delivery_product: projectData.delivery_product || 'ALBUM',

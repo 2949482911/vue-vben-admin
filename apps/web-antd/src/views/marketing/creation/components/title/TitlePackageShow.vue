@@ -1,15 +1,15 @@
 <script setup lang="ts" name="TitlePackageShow">
 // 标题包展示组件 - 展示已选标题包信息
 
-import type {TitlePackageItem} from '#/api/models';
+import type { TitlePackageItem } from '#/api/models';
 
-import {computed} from 'vue';
+import { computed } from 'vue';
 
-import {Space, Tag} from 'ant-design-vue';
+import { Space, Tag } from 'ant-design-vue';
 
-import {RuleMethod} from '#/views/marketing/creation/creation_enums';
+import { RuleMethod } from '#/views/marketing/creation/creation_enums';
 
-const {data, method} = defineProps<{
+const { data, method } = defineProps<{
   data: Map<string, TitlePackageItem[]>;
   method: RuleMethod;
 }>();
@@ -17,19 +17,22 @@ const {data, method} = defineProps<{
 // 获取分配方式标签
 function getMethodLabel(): string {
   switch (method) {
-    case RuleMethod.ALL:
+    case RuleMethod.ALL: {
       return '全账户复用';
-    case RuleMethod.ACCOUNT:
+    }
+    case RuleMethod.ACCOUNT: {
       return '按账户分配';
-    default:
+    }
+    default: {
       return '平均分配';
+    }
   }
 }
 
 // 计算总标题包数量
 const totalCount = computed(() => {
   let total = 0;
-  data.forEach(items => {
+  data.forEach((items) => {
     total += items.length;
   });
   return total;
@@ -37,9 +40,9 @@ const totalCount = computed(() => {
 
 // 获取条目列表
 const entries = computed(() => {
-  const result: Array<{key: string; items: TitlePackageItem[]}> = [];
+  const result: Array<{ key: string; items: TitlePackageItem[] }> = [];
   data.forEach((items, key) => {
-    result.push({key, items});
+    result.push({ key, items });
   });
   return result;
 });
@@ -58,7 +61,11 @@ const entries = computed(() => {
     <template v-for="entry in entries" :key="entry.key">
       <div v-if="entry.items.length > 0" class="package-section">
         <div class="section-label">
-          {{ method === RuleMethod.ALL ? '标题包' : `账户 ${entry.key} 的标题包` }}
+          {{
+            method === RuleMethod.ALL || method === RuleMethod.AVG
+              ? '标题包'
+              : `账户 ${entry.key} 的标题包`
+          }}
         </div>
         <div class="package-tags">
           <Tag v-for="item in entry.items" :key="item.id" color="blue">
@@ -73,8 +80,8 @@ const entries = computed(() => {
 <style scoped lang="scss">
 .method-info {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
 
   .method-label {
     font-weight: 500;
@@ -91,8 +98,8 @@ const entries = computed(() => {
 
 .package-section {
   .section-label {
-    font-weight: 500;
     margin-bottom: 8px;
+    font-weight: 500;
   }
 
   .package-tags {
