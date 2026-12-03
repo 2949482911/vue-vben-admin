@@ -98,9 +98,7 @@ class AiAssetCanvasApi extends BaseApi {
     });
   }
 
-  fetchCanvasAgentTools(
-    canvasId: number | string,
-  ): Promise<CanvasAgentTool[]> {
+  fetchCanvasAgentTools(canvasId: number | string): Promise<CanvasAgentTool[]> {
     return requestClient.get<CanvasAgentTool[]>(
       this.getServiceUrl(`${canvasId}/agent/tools`),
       { skipErrorMessage: true },
@@ -255,6 +253,18 @@ class AiAssetCanvasApi extends BaseApi {
     );
   }
 
+  /** 设置画布级视频模型；传 null 清除显式设置，生成时回退默认模型 */
+  setCanvasVideoModel(
+    canvasId: number | string,
+    videoModelId: null | number | string,
+  ): Promise<CanvasSummary> {
+    return requestClient.post<CanvasSummary>(
+      this.getServiceUrl(`${canvasId}/video-model`),
+      { videoModelId },
+      { skipErrorMessage: true },
+    );
+  }
+
   splitCanvasStoryboard(
     canvasId: number | string,
     data: CanvasSplitStoryboardRequest,
@@ -282,4 +292,3 @@ class AiAssetCanvasApi extends BaseApi {
 export const aiAssetCanvasApi: AiAssetCanvasApi = new AiAssetCanvasApi(
   '/platform/ai_asset/v2/canvas',
 );
-

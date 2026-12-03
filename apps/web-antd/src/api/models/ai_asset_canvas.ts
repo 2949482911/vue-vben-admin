@@ -47,6 +47,8 @@ export interface CanvasSummary {
   viewportY: number;
   zoom: number;
   revision: string;
+  /** 画布级视频模型；null 表示未显式设置，生成时回退默认模型 */
+  videoModelId?: null | string;
 }
 
 export interface CanvasGraphNode {
@@ -369,8 +371,6 @@ export interface CanvasShotSaveRequest {
   videoPrompt?: null | string;
 }
 
-
-
 /** P8-6c 视频节点 / 时间轴 / 合成 */
 export interface CanvasVideoAssetItem {
   durationSeconds?: null | number;
@@ -443,7 +443,6 @@ export interface CanvasTimelineComposeStatus {
   segmentCount?: null | number;
   taskId?: null | number | string;
 }
-
 
 /** POST /canvas/{id}/sync-episode：按当前集幂等补齐画布节点/边 */
 export interface CanvasSyncEpisodeRequest {

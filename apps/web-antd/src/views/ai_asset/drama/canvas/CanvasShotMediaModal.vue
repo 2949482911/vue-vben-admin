@@ -1,28 +1,22 @@
 <script lang="ts" setup name="CanvasShotMediaModal">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { Alert, message, Modal, Select, Switch, Tag } from 'ant-design-vue';
+import { Alert, message, Modal, Switch, Tag } from 'ant-design-vue';
 
-import { aiAssetApi, aiModelApi } from '#/api';
+import { aiAssetApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 
 import { formatApiError, parseApiError } from '../error';
-import {
-  normalizedShotCode,
-  useCanvasShotMedia,
-} from './useCanvasShotMedia';
+import { normalizedShotCode, useCanvasShotMedia } from './useCanvasShotMedia';
 
 const props = defineProps<{
   canvasId?: string;
   nodeLabel: string;
   shotId: string;
   type: 'keyframe' | 'segment-video' | 'video';
+  /** 画布级视频模型；由 CanvasSurface 顶部工具栏统一选择 */
+  videoModelId?: number | string;
+  videoModelLabel?: string;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -36,9 +30,7 @@ const tailFrameLoading = ref(false);
 const tailFrameSource = ref<TailFrameSource>('unknown');
 let tailFrameSeq = 0;
 
-const state = computed(() =>
-  media.shotState(props.canvasId, props.shotId),
-);
+const state = computed(() => media.shotState(props.canvasId, props.shotId));
 const status = computed(() => state.value?.status);
 const needStoryboardConfirm = computed(
   () => status.value?.storyboardConfirmed === false,
@@ -49,19 +41,22 @@ const isVideoGenerate = computed(() => props.type !== 'keyframe');
 // 关键帧弹窗不能展示“不能单镜出视频”，视频弹窗把 segment_mode 当平台提示而非硬阻断。
 const SEGMENT_MODE_CODE = 'segmentmode';
 const KEYFRAME_EXCLUDED_CODES = new Set([
-  SEGMENT_MODE_CODE,
-  'keyframenotapproved',
   'keyframemissing',
+  'keyframenotapproved',
+  SEGMENT_MODE_CODE,
 ]);
 const KEYFRAME_BLOCKING_CODES = new Set(['assetunlocked']);
 const VIDEO_BLOCKING_CODES = new Set([
-  'assetunlocked',
   'assetstale',
+  'assetunlocked',
   'keyframemissing',
   'keyframenotapproved',
 ]);
 
-function blockerCode(blocker: { action?: null | string; code?: null | string }) {
+function blockerCode(blocker: {
+  action?: null | string;
+  code?: null | string;
+}) {
   return normalizedShotCode(blocker.code ?? blocker.action);
 }
 
@@ -91,15 +86,26 @@ const segmentModeHint = computed(() => {
   return blocker?.message || '本段按整段生成';
 });
 const submitBlockedHint = computed(() =>
-  blockingReasons.value.length
+  blockingReasons.value.length > 0
     ? `存在阻断：${blockingReasons.value.map((blocker) => blocker.message).join('；')}`
     : '',
+);
+const hasVideoModel = computed(
+  () =>
+    props.videoModelId !== undefined &&
+    props.videoModelId !== null &&
+    props.videoModelId !== '',
+);
+const videoModelText = computed(
+  () =>
+    props.videoModelLabel ||
+    (hasVideoModel.value ? String(props.videoModelId) : ''),
 );
 const canSubmit = computed(
   () =>
     Boolean(props.canvasId) &&
     !loading.value &&
-    (!isVideoGenerate.value || videoModelId.value !== undefined) &&
+    (!isVideoGenerate.value || hasVideoModel.value) &&
     blockingReasons.value.length === 0,
 );
 const tailFrameLabel = computed(() => {
@@ -114,109 +120,13 @@ const tailFrameLabel = computed(() => {
   }
   return '未知';
 });
-const actionLabel = computed(() =>
-  props.type === 'keyframe'
-    ? '重新出图'
-    : props.type === 'segment-video'
-      ? '生成本段视频'
-      : '生成视频',
-);
-const segmentShotCount = computed(
-  () => status.value?.segmentShotCount ?? 0,
-);
-
-// ==================== 视频模型 ====================
-// 生成视频必须显式传 capability=video 的模型；缺省时后端会回落到项目文本模型（deepseek 等）并报 400。
-const videoModelId = ref<number | string>();
-const videoModels = ref<Array<{ label: string; value: number | string }>>([]);
-const videoModelsLoading = ref(false);
-const videoModelsError = ref('');
-
-function toVideoModelOption(item: {
-  model?: string;
-  modelId: number | string;
-  provider?: string;
-}) {
-  return {
-    label: item.provider
-      ? `${item.model ?? `模型 #${item.modelId}`}（${item.provider}）`
-      : (item.model ?? `模型 #${item.modelId}`),
-    value: item.modelId,
-  };
-}
-
-/** 视频模型候选：Studio 能力注册表优先，空/失败时回落到 capability=video 的模型配置 */
-async function loadVideoModels() {
-  if (!isVideoGenerate.value) {
-    return;
+const actionLabel = computed(() => {
+  if (props.type === 'keyframe') {
+    return '重新出图';
   }
-  videoModelsLoading.value = true;
-  videoModelsError.value = '';
-  let options: Array<{ label: string; value: number | string }> = [];
-  try {
-    const registry = await aiAssetApi.fetchStudioVideoModels();
-    options = (registry ?? [])
-      .filter(
-        (item) =>
-          item.modelId !== undefined &&
-          item.modelId !== null &&
-          item.configured !== false,
-      )
-      .map(toVideoModelOption);
-  } catch {
-    // 注册表未就绪时继续回落模型配置
-  }
-  if (!options.length) {
-    try {
-      const page = await aiModelApi.fetchModelConfigList(
-        { capability: 'video', page: 1, pageSize: 500 },
-        true,
-      );
-      options = (page?.items ?? [])
-        .filter(
-          (item) =>
-            item.capability === 'video' &&
-            item.status !== 9 &&
-            item.id !== undefined &&
-            item.id !== null,
-        )
-        .map((item) =>
-          toVideoModelOption({
-            model: item.model,
-            modelId: item.id,
-            provider: item.provider ?? item.source,
-          }),
-        );
-    } catch (error) {
-      videoModelsError.value = formatApiError(parseApiError(error));
-    }
-  }
-  videoModels.value = options;
-  if (
-    !options.some(
-      (item) => String(item.value) === String(videoModelId.value),
-    )
-  ) {
-    videoModelId.value = pickDefaultVideoModel(options);
-  }
-  videoModelsLoading.value = false;
-}
-
-// 项目默认画风是真人写实，Seedance 对真人关键帧会返回 400（隐私审核），
-// 因此兜底优先 Wan/万相系模型，未命中才取列表首项；不做任何伪造选项。
-const PREFERRED_VIDEO_MODEL_HINTS = ['wan', '万相', 'wanx', '通义'];
-
-function pickDefaultVideoModel(
-  options: Array<{ label: string; value: number | string }>,
-) {
-  const preferred = options.find((item) => {
-    const text = item.label.toLowerCase();
-    return PREFERRED_VIDEO_MODEL_HINTS.some((hint) =>
-      text.includes(hint.toLowerCase()),
-    );
-  });
-  return (preferred ?? options[0])?.value;
-}
+  return props.type === 'segment-video' ? '生成本段视频' : '生成视频';
+});
+const segmentShotCount = computed(() => status.value?.segmentShotCount ?? 0);
 
 /** 预计尾帧来源：只按段列表与下一段首镜状态推算，无法确认时显示未知 */
 async function loadTailFrameSource() {
@@ -309,7 +219,6 @@ watch(
 
 onMounted(() => {
   media.ensureStatus(props.canvasId, props.shotId);
-  void loadVideoModels();
 });
 
 onBeforeUnmount(() => {
@@ -320,8 +229,8 @@ async function submit() {
   if (!canSubmit.value || !props.canvasId) {
     return;
   }
-  if (isVideoGenerate.value && videoModelId.value === undefined) {
-    error.value = '没有可用视频模型，无法提交';
+  if (isVideoGenerate.value && !hasVideoModel.value) {
+    error.value = '画布未设置视频模型，无法提交；请先在画布顶部选择视频模型';
     return;
   }
   loading.value = true;
@@ -329,19 +238,17 @@ async function submit() {
   try {
     await media.triggerGenerate(props.canvasId, props.shotId, props.type, {
       confirmStoryboard: needStoryboardConfirm.value ? true : undefined,
-      modelId: isVideoGenerate.value ? videoModelId.value : undefined,
+      modelId: isVideoGenerate.value ? props.videoModelId : undefined,
       params:
         props.type === 'segment-video'
           ? { chainNextFirstFrame: chainNextFirstFrame.value }
           : undefined,
       takeCount: 1,
     });
-    message.success(
-      `${actionLabel.value}已提交，真实生成中；可在节点查看进度`,
-    );
+    message.success(`${actionLabel.value}已提交，真实生成中；可在节点查看进度`);
     emit('close');
-  } catch (err) {
-    const info = parseApiError(err);
+  } catch (error_) {
+    const info = parseApiError(error_);
     error.value =
       info.notReady || /static resource|接口未就绪/i.test(info.message)
         ? '接口未就绪'
@@ -368,17 +275,15 @@ async function submit() {
     @cancel="emit('close')"
     @ok="submit"
   >
-    <Alert
-      message="将真实调用模型并计费"
-      show-icon
-      type="warning"
-    >
+    <Alert message="将真实调用模型并计费" show-icon type="warning">
       <template #description>
         <template v-if="type === 'segment-video'">
-          将生成本段视频（本段 {{ segmentShotCount || '—' }} 镜），takeCount 1，真实计费；不生成其他段落。
+          将生成本段视频（本段 {{ segmentShotCount || '—' }} 镜），takeCount
+          1，真实计费；不生成其他段落。
         </template>
         <template v-else>
-          本次只为分镜「{{ nodeLabel }}」生成 1 个 take，不批量、不生成其他镜头。
+          本次只为分镜「{{ nodeLabel }}」生成 1 个
+          take，不批量、不生成其他镜头。
         </template>
       </template>
     </Alert>
@@ -394,26 +299,10 @@ async function submit() {
 
     <div v-if="isVideoGenerate" class="canvas-shot-media__model">
       <span>视频模型</span>
-      <Select
-        v-model:value="videoModelId"
-        :disabled="videoModelsLoading || !videoModels.length"
-        :loading="videoModelsLoading"
-        :options="videoModels"
-        class="canvas-shot-media__model-select"
-        placeholder="选择视频模型"
-        size="small"
-      />
-      <span v-if="videoModelsLoading" class="canvas-shot-media__hint">
-        视频模型加载中…
-      </span>
-      <span
-        v-else-if="videoModelsError"
-        class="canvas-shot-media__hint is-error"
-      >
-        {{ videoModelsError }}
-      </span>
-      <span v-else-if="!videoModels.length" class="canvas-shot-media__hint is-error">
-        暂无可用视频模型，无法提交；请先在模型配置中启用 capability=video 的模型
+      <b v-if="hasVideoModel">{{ videoModelText }}</b>
+      <Tag v-if="hasVideoModel" :bordered="false">画布设置</Tag>
+      <span v-else class="canvas-shot-media__hint is-error">
+        画布未设置视频模型，无法提交；请先在画布顶部选择
       </span>
     </div>
 
@@ -422,9 +311,7 @@ async function submit() {
         <span>首尾帧衔接</span>
         <Switch v-model:checked="chainNextFirstFrame" size="small" />
       </div>
-      <div class="canvas-shot-media__hint">
-        尾帧：{{ tailFrameLabel }}
-      </div>
+      <div class="canvas-shot-media__hint">尾帧：{{ tailFrameLabel }}</div>
       <div class="canvas-shot-media__hint">
         关闭后不使用下一段首帧作为尾帧。
       </div>
@@ -433,7 +320,10 @@ async function submit() {
     <div v-if="needStoryboardConfirm" class="canvas-shot-media__hint">
       本集分镜未确认；本次提交会自动携带 confirmStoryboard=true。
     </div>
-    <div v-else-if="status?.storyboardConfirmed" class="canvas-shot-media__hint">
+    <div
+      v-else-if="status?.storyboardConfirmed"
+      class="canvas-shot-media__hint"
+    >
       本集分镜已确认，不会重复确认。
     </div>
 
@@ -462,9 +352,7 @@ async function submit() {
     </div>
 
     <Alert v-if="error" :message="error" show-icon type="error" />
-    <div v-if="loading" class="canvas-shot-media__hint">
-      提交中，请勿关闭…
-    </div>
+    <div v-if="loading" class="canvas-shot-media__hint">提交中，请勿关闭…</div>
   </Modal>
 </template>
 
@@ -519,10 +407,6 @@ async function submit() {
   color: hsl(var(--muted-foreground));
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
-}
-
-.canvas-shot-media__model-select {
-  min-width: 220px;
 }
 
 .canvas-shot-media__blockers {

@@ -1,5 +1,10 @@
 <script lang="ts" setup name="CanvasSurface">
-import type { CanvasNodeKind, CanvasSummary } from '#/api/models/ai_asset_canvas';
+import type { CanvasFlowNode, CanvasShotSceneInfo } from './store';
+
+import type {
+  CanvasNodeKind,
+  CanvasSummary,
+} from '#/api/models/ai_asset_canvas';
 
 import {
   computed,
@@ -29,7 +34,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import { aiAssetApi } from '#/api';
+import { aiAssetApi, aiModelApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 import { aiAssetStoryboardApi } from '#/api/core/ai_asset_storyboard';
 
@@ -45,11 +50,7 @@ import CanvasToolbar from './CanvasToolbar.vue';
 import CanvasVideoActionModal from './CanvasVideoActionModal.vue';
 import CanvasViewportControls from './CanvasViewportControls.vue';
 import CanvasWorkspace from './CanvasWorkspace.vue';
-import {
-  type CanvasFlowNode,
-  type CanvasShotSceneInfo,
-  useCanvasGraphStore,
-} from './store';
+import { useCanvasGraphStore } from './store';
 import { useCanvasShotMedia } from './useCanvasShotMedia';
 
 const props = defineProps<{
@@ -143,6 +144,127 @@ const canvasOptions = computed(() =>
   })),
 );
 
+// ==================== 画布级视频模型 ====================
+// 模型选择收拢到画布顶部：弹窗只读展示并显式传 modelId，避免每个弹窗各选一份。
+const videoModelOptions = ref<Array<{ label: string; value: string }>>([]);
+const videoModelsLoading = ref(false);
+const videoModelsError = ref('');
+const videoModelSaving = ref(false);
+/** 画布显式持久化的模型；undefined 表示未显式设置，不伪造值 */
+const canvasVideoModelId = ref<string>();
+
+// 项目默认画风是真人写实，Seedance 对真人关键帧会返回 400（隐私审核），
+// 因此兜底优先 Wan/万相系模型，未命中才取列表首项；不做任何伪造选项。
+const PREFERRED_VIDEO_MODEL_HINTS = ['wan', '万相', 'wanx', '通义'];
+
+function pickDefaultVideoModel(
+  options: Array<{ label: string; value: string }>,
+) {
+  const preferred = options.find((item) => {
+    const text = item.label.toLowerCase();
+    return PREFERRED_VIDEO_MODEL_HINTS.some((hint) =>
+      text.includes(hint.toLowerCase()),
+    );
+  });
+  return (preferred ?? options[0])?.value;
+}
+
+const effectiveVideoModelId = computed(
+  () =>
+    canvasVideoModelId.value ?? pickDefaultVideoModel(videoModelOptions.value),
+);
+
+const videoModelSelectOptions = computed(() => {
+  const fallback = canvasVideoModelId.value
+    ? undefined
+    : pickDefaultVideoModel(videoModelOptions.value);
+  return videoModelOptions.value.map((item) => ({
+    ...item,
+    // 仅在展示层标注“默认”，不写库
+    label: item.value === fallback ? `${item.label}（默认）` : item.label,
+  }));
+});
+
+const videoModelLabel = computed(() => {
+  const id = effectiveVideoModelId.value;
+  if (!id) {
+    return '';
+  }
+  return (
+    videoModelOptions.value.find((item) => item.value === String(id))?.label ??
+    ''
+  );
+});
+
+function applyCanvasVideoModel(canvas?: CanvasSummary) {
+  canvasVideoModelId.value =
+    canvas?.videoModelId === undefined || canvas?.videoModelId === null
+      ? undefined
+      : String(canvas.videoModelId);
+}
+
+async function loadVideoModels() {
+  videoModelsLoading.value = true;
+  videoModelsError.value = '';
+  try {
+    const page = await aiModelApi.fetchModelConfigList(
+      { capability: 'video', page: 1, pageSize: 500 },
+      true,
+    );
+    videoModelOptions.value = (page?.items ?? [])
+      .filter(
+        (item) =>
+          item.status !== 9 &&
+          item.id !== undefined &&
+          item.id !== null &&
+          Boolean(item.model),
+      )
+      .map((item) => ({
+        label: `${item.model}（${item.provider || item.source || '未标注'}）`,
+        value: String(item.id),
+      }));
+  } catch (error) {
+    videoModelOptions.value = [];
+    videoModelsError.value = errorText(error, '视频模型加载失败');
+  } finally {
+    videoModelsLoading.value = false;
+  }
+}
+
+async function changeCanvasVideoModel(value: unknown) {
+  const canvasId = currentCanvasId.value;
+  if (!canvasId) {
+    return;
+  }
+  const next =
+    value === undefined || value === null || value === ''
+      ? null
+      : String(value);
+  const previous = canvasVideoModelId.value;
+  canvasVideoModelId.value = next ?? undefined;
+  videoModelSaving.value = true;
+  try {
+    const updated = await aiAssetCanvasApi.setCanvasVideoModel(canvasId, next);
+    if (String(currentCanvasId.value) !== String(canvasId)) {
+      return;
+    }
+    const persisted = updated?.videoModelId ?? null;
+    canvasVideoModelId.value = persisted ?? undefined;
+    canvasList.value = canvasList.value.map((item) =>
+      item.id === canvasId ? { ...item, videoModelId: persisted } : item,
+    );
+    const currentCanvas = store.canvas;
+    if (currentCanvas && String(currentCanvas.id) === String(canvasId)) {
+      store.canvas = { ...currentCanvas, videoModelId: persisted };
+    }
+  } catch (error) {
+    canvasVideoModelId.value = previous;
+    message.error(errorText(error, '视频模型保存失败'));
+  } finally {
+    videoModelSaving.value = false;
+  }
+}
+
 const statusText = computed(() => {
   if (store.conflict) {
     return '版本冲突';
@@ -170,7 +292,7 @@ function storeViewportIsDefault() {
 }
 
 async function fitIfViewportDefault() {
-  if (!store.nodes.length || !storeViewportIsDefault()) {
+  if (store.nodes.length === 0 || !storeViewportIsDefault()) {
     return;
   }
   await nextTick();
@@ -222,6 +344,7 @@ async function loadList() {
   if (!props.novelId) {
     canvasList.value = [];
     currentCanvasId.value = undefined;
+    applyCanvasVideoModel(undefined);
     store.resetGraph();
     return;
   }
@@ -229,24 +352,26 @@ async function loadList() {
   listError.value = '';
   try {
     canvasList.value = await aiAssetCanvasApi.fetchCanvasList(props.novelId);
-    if (!canvasList.value.length) {
+    if (canvasList.value.length === 0) {
       currentCanvasId.value = undefined;
+      applyCanvasVideoModel(undefined);
       store.resetGraph();
       return;
     }
-    if (
-      !canvasList.value.some((item) => item.id === currentCanvasId.value)
-    ) {
+    if (!canvasList.value.some((item) => item.id === currentCanvasId.value)) {
       currentCanvasId.value = canvasList.value[0]?.id;
     }
     if (currentCanvasId.value) {
       await store.loadGraph(currentCanvasId.value);
+      applyCanvasVideoModel(
+        canvasList.value.find((item) => item.id === currentCanvasId.value),
+      );
       flowKey.value += 1;
       await nextTick();
       await fitIfViewportDefault();
     }
-  } catch (err) {
-    listError.value = errorText(err, '画布列表加载失败');
+  } catch (error) {
+    listError.value = errorText(error, '画布列表加载失败');
   } finally {
     loadingList.value = false;
   }
@@ -266,27 +391,29 @@ async function createCanvas() {
     store.resetGraph();
     currentCanvasId.value = canvas.id;
     await store.loadGraph(canvas.id);
+    applyCanvasVideoModel(canvas);
     flowKey.value += 1;
     await nextTick();
     await fitIfViewportDefault();
-  } catch (err) {
-    message.error(errorText(err, '新建画布失败'));
+  } catch (error) {
+    message.error(errorText(error, '新建画布失败'));
   }
 }
 
 async function selectCanvas(value: unknown) {
-  const next =
-    typeof value === 'string'
-      ? value
-      : typeof value === 'number'
-        ? String(value)
-        : undefined;
+  let next: string | undefined;
+  if (typeof value === 'string') {
+    next = value;
+  } else if (typeof value === 'number') {
+    next = String(value);
+  }
   if (!next || next === currentCanvasId.value) {
     return;
   }
   store.resetGraph();
   currentCanvasId.value = next;
   await store.loadGraph(next);
+  applyCanvasVideoModel(canvasList.value.find((item) => item.id === next));
   flowKey.value += 1;
   await nextTick();
   await fitIfViewportDefault();
@@ -316,12 +443,13 @@ async function submitRename() {
     canvasList.value = canvasList.value.map((item) =>
       item.id === updated.id ? updated : item,
     );
-    if (store.canvas?.id === updated.id) {
-      store.canvas = { ...store.canvas!, title: updated.title };
+    const currentCanvas = store.canvas;
+    if (currentCanvas && currentCanvas.id === updated.id) {
+      store.canvas = { ...currentCanvas, title: updated.title };
     }
     renameOpen.value = false;
-  } catch (err) {
-    message.error(errorText(err, '重命名失败'));
+  } catch (error) {
+    message.error(errorText(error, '重命名失败'));
   }
 }
 
@@ -342,8 +470,8 @@ function removeCanvas() {
         await aiAssetCanvasApi.deleteCanvas(current.id);
         await loadList();
         message.success('画布已删除');
-      } catch (err) {
-        message.error(errorText(err, '删除画布失败'));
+      } catch (error) {
+        message.error(errorText(error, '删除画布失败'));
       }
     },
   });
@@ -579,11 +707,7 @@ watch(
       return;
     }
     const target = store.nodes.find((node) => node.id === nodeId);
-    if (
-      !target ||
-      target.data.kind !== 'text' ||
-      !target.data.body?.trim()
-    ) {
+    if (!target || target.data.kind !== 'text' || !target.data.body?.trim()) {
       message.warning('请先填写文本节点内容');
       store.clearSplitRequest();
     }
@@ -789,12 +913,14 @@ watch(
   async () => {
     canvasList.value = [];
     currentCanvasId.value = undefined;
+    canvasVideoModelId.value = undefined;
     listError.value = '';
     outlineOpen.value = false;
     workspaceOpen.value = false;
     agentOpen.value = false;
     store.resetGraph();
     await store.loadBlueprints().catch(() => undefined);
+    void loadVideoModels();
     await loadList();
   },
   { immediate: true },
@@ -823,11 +949,18 @@ watch(
         <PlusOutlined />
         新建画布
       </Button>
-      <Button
+      <Select
+        :disabled="!currentCanvasId || !videoModelOptions.length"
+        :loading="videoModelsLoading || videoModelSaving"
+        :options="videoModelSelectOptions"
+        :title="videoModelsError || undefined"
+        :value="effectiveVideoModelId"
+        class="canvas-surface__video-model"
+        placeholder="视频模型"
         size="small"
-        :disabled="!currentCanvasId"
-        @click="openRename"
-      >
+        @change="changeCanvasVideoModel"
+      />
+      <Button size="small" :disabled="!currentCanvasId" @click="openRename">
         重命名
       </Button>
       <Button
@@ -838,11 +971,7 @@ watch(
       >
         <DeleteOutlined />
       </Button>
-      <Button
-        size="small"
-        :disabled="!currentCanvasId"
-        @click="toggleOutline"
-      >
+      <Button size="small" :disabled="!currentCanvasId" @click="toggleOutline">
         <UnorderedListOutlined />
         索引
       </Button>
@@ -885,18 +1014,14 @@ watch(
       </Tag>
       <span class="canvas-surface__spacer"></span>
       <Tag
-        :color="
-          store.conflict ? 'error' : store.dirty ? 'warning' : 'success'
-        "
+        :color="store.conflict ? 'error' : store.dirty ? 'warning' : 'success'"
         :bordered="false"
       >
         {{ statusText }}
       </Tag>
       <Button
         size="small"
-        :disabled="
-          !store.dirty || store.saving || store.conflict
-        "
+        :disabled="!store.dirty || store.saving || store.conflict"
         :loading="store.saving"
         @click="store.saveNow()"
       >
@@ -915,7 +1040,6 @@ watch(
       type="error"
       show-icon
     />
-
 
     <div v-if="!novelId" class="canvas-surface__empty">
       <Empty description="先选择项目，再打开画布" />
@@ -983,6 +1107,8 @@ watch(
       :node-label="mediaActionNode.data.label"
       :shot-id="mediaAction.shotId"
       :type="mediaAction.type"
+      :video-model-id="effectiveVideoModelId"
+      :video-model-label="videoModelLabel"
       @close="mediaAction = undefined"
     />
 
@@ -1058,6 +1184,11 @@ watch(
 
   &__select {
     width: 190px;
+  }
+
+  &__video-model {
+    flex: none;
+    width: 220px;
   }
 
   &__spacer {
