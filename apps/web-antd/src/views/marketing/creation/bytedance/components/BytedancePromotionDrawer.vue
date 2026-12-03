@@ -1,11 +1,16 @@
 <script setup lang="ts" name="BytedancePromotionDrawer">
 import type { BytedancePromotionData } from '#/views/marketing/creation/bytedance/bytedance';
 
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenDrawer, useVbenModal } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import {
+  extractGroupNav,
+  prepareGroupedSchema,
+} from '#/views/marketing/creation/components/form_layout/schema';
 import MaterialSelector from '#/views/marketing/creation/components/material/MaterialSelector.vue';
 
 const { formFields } = defineProps({
@@ -55,6 +60,11 @@ const [Form, formApi] = useVbenForm({
   },
 });
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer<BytedancePromotionData>({
   closeOnClickModal: false,
   class: "w-[70%]",
@@ -80,7 +90,9 @@ const [Drawer, drawerApi] = useVbenDrawer<BytedancePromotionData>({
         return f;
       });
 
-      formApi.setState({ schema: schemaWithProductImage });
+      formApi.setState({
+        schema: prepareGroupedSchema(schemaWithProductImage, '基础信息'),
+      });
       await nextTick();
 
       // native_setting 平铺
@@ -211,7 +223,9 @@ const [Drawer, drawerApi] = useVbenDrawer<BytedancePromotionData>({
 <template>
   <div>
     <Drawer title="广告配置">
-      <Form />
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
 
     <!-- 产品主图素材选择器 -->

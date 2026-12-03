@@ -1,7 +1,6 @@
 <script setup lang="ts" name="StdProjectDrawer">
 import type { DpaProductConfigData, StdProjectData } from '../bytedance';
 
-import type { VbenFormSchema } from '#/adapter/form';
 import type {
   BytedanceDpaProductListItem,
   BytedanceEventManagerOptimizedGoalGetGoal,
@@ -18,12 +17,17 @@ import type { AccountInfo } from '#/views/marketing/creation/creation';
  * - 优化目标/深度优化目标在打开抽屉时远程请求，用 formApi 更新 schema 的 options
  * - onConfirm: 还原嵌套对象，setData(project)
  */
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenDrawer, useVbenModal } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
 import { bytedanceAdvertisementApi } from '#/api/core';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import {
+  extractGroupNav,
+  prepareGroupedSchema,
+} from '#/views/marketing/creation/components/form_layout/schema';
 import MaterialSelector from '#/views/marketing/creation/components/material/MaterialSelector.vue';
 
 const props = defineProps({
@@ -205,8 +209,15 @@ function injectGoalOptions() {
     }
     return f;
   });
-  formApi.setState({ schema: newSchema });
+  formApi.setState({
+    schema: prepareGroupedSchema(newSchema, '基础信息'),
+  });
 }
+
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(props.formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
 
 // ==================== Drawer 逻辑 ====================
 
@@ -219,7 +230,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       const project = drawerApi.getData() as StdProjectData;
 
       // 用 props.formFields 设置 schema
-      formApi.setState({ schema: props.formFields as VbenFormSchema[] });
+      formApi.setState({ schema: groupedSchema.value });
       await nextTick();
 
       // 动态注入产品主图回调
@@ -229,7 +240,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
         }
         return f;
       });
-      formApi.setState({ schema: schemaWithImage });
+      formApi.setState({
+        schema: prepareGroupedSchema(schemaWithImage, '基础信息'),
+      });
       await nextTick();
 
       // 平铺嵌套字段
@@ -384,7 +397,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <template>
   <div>
     <Drawer title="智擎项目配置">
-      <Form />
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
 
     <!-- 产品主图素材选择器 -->

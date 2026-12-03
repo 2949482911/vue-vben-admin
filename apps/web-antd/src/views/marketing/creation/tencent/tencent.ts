@@ -6,8 +6,10 @@ import type {
   ConfigurationConfig,
   Material,
   MaterialData,
+  MethodConfig,
   MonitoringLinkConfigData,
   MonitoringLinkType,
+  PageViewConfigData,
   PlatformCreation,
   ProductData,
   TitlePackageConfigData
@@ -25,6 +27,7 @@ import {renderProjectTitle} from "#/utils/customName";
 import {
   getAudience,
   getFlatTitleList,
+  getLandingPage,
   getMaterial,
   getMonitoringLink,
   getProduct,
@@ -36,7 +39,7 @@ import {RuleMethod} from "#/views/marketing/creation/creation_enums";
 import {ALL_ACCOUNT_KEY, DEFAULT_FLOATING_ZONE_INFO_TYPE, DEFAULT_FLOATING_ZONE_TYPE} from "#/views/marketing/creation/tencent/components/creative_components";
 
 
-export const TENCENT: string = "0.2";
+export const TENCENT: string = "0.7";
 
 export interface TencentCreation extends PlatformCreation<TencentConfigData> {
   configurationConfig: ConfigurationConfig;
@@ -54,6 +57,144 @@ export interface TencentConfigData {
   monitoringLink: MonitoringLinkConfigData;
   /** 商品（商品库），商品销售场景使用 */
   product: ProductData;
+  /** 转化（conversion_id），按账户选择，商品销售场景必填 */
+  conversion: TencentConversionData;
+  /** 落地页（微信小程序），按分配方式选择 */
+  pageView: PageViewConfigData;
+  /** 视频号品牌，与巨量抖音号一致：统一/平均/分账户 */
+  wechatChannelsConfig: TencentWechatChannelsConfigData;
+}
+
+/** 视频号分配方式，语义与巨量抖音号一致 */
+export type TencentWechatChannelsDistributionRule =
+  | "ALL_SAME"
+  | "AVERAGE"
+  | "PER_ACCOUNT";
+
+/** 一个可投放的视频号 */
+export interface TencentWechatChannelMapping {
+  channelId: string;
+  channelName: string;
+}
+
+/**
+ * 视频号配置
+ * Map key：ALL_SAME / AVERAGE 用 '0'（全局池），PER_ACCOUNT 用账户 ID
+ */
+export interface TencentWechatChannelsConfigData {
+  config: { method: TencentWechatChannelsDistributionRule };
+  data: Map<string, TencentWechatChannelMapping[]>;
+}
+
+
+export function createEmptyWechatChannelsConfig(): TencentWechatChannelsConfigData {
+  return {
+    config: { method: "ALL_SAME" },
+    data: new Map()
+  };
+}
+
+
+/** 兼容 Map / 策略组复用时 JSON 反序列化出来的普通对象 */
+export function normalizeWechatChannelsConfig(
+  value?: null | TencentWechatChannelsConfigData
+): TencentWechatChannelsConfigData {
+  if (!value) {
+    return createEmptyWechatChannelsConfig();
+  }
+  const rawMethod = String(value.config?.method || "ALL_SAME");
+  const method: TencentWechatChannelsDistributionRule =
+    rawMethod === "PER_ACCOUNT"
+      ? "PER_ACCOUNT"
+      : rawMethod === "AVERAGE"
+        ? "AVERAGE"
+        : "ALL_SAME";
+  const data =
+    value.data instanceof Map
+      ? value.data
+      : new Map(
+          Object.entries(
+            (value.data as unknown as Record<string, TencentWechatChannelMapping[]>) || {}
+          )
+        );
+  const normalized = new Map<string, TencentWechatChannelMapping[]>();
+  data.forEach((items, key) => {
+    normalized.set(
+      key,
+      (items ?? []).map((item) => ({ ...item }))
+    );
+  });
+  return { config: { method }, data: normalized };
+}
+
+
+export function countWechatChannels(
+  config?: null | TencentWechatChannelsConfigData
+): number {
+  if (!config?.data) {
+    return 0;
+  }
+  let total = 0;
+  normalizeWechatChannelsConfig(config).data.forEach((items) => {
+    total += items.length;
+  });
+  return total;
+}
+
+
+/**
+ * 解析某个动态创意应使用的视频号
+ * - 统一配置：全局池，账户内广告组循环
+ * - 分账户配置：账户池，账户内广告组循环
+ * - 平均分配：全局池，跨账户按广告组顺序循环
+ */
+function resolveWechatChannel(
+  config: null | TencentWechatChannelsConfigData | undefined,
+  advertiserId: string,
+  accountAdGroupIndex: number,
+  globalAdGroupIndex: number
+): null | TencentWechatChannelMapping {
+  if (!config?.data) {
+    return null;
+  }
+  const method = config.config?.method ?? "ALL_SAME";
+  const items =
+    method === "PER_ACCOUNT"
+      ? config.data.get(advertiserId) ?? []
+      : config.data.get("0") ?? [];
+  if (items.length === 0) {
+    return null;
+  }
+  const index =
+    method === "AVERAGE" ? globalAdGroupIndex : accountAdGroupIndex;
+  return items[index % items.length] ?? null;
+}
+
+
+/** 账户已选转化，conversionId 为该账户下 conversions/get 返回的 id */
+export interface TencentConversionSelection {
+  conversionId: number;
+  conversionName: string;
+  /** 转化自带优化目标，生成营销单元时同步写入 optimization_goal */
+  optimizationGoal: string;
+  /** 深度优化目标（转化自带），有值时必须补对应深度出价 */
+  deepBehaviorGoal?: string;
+  deepWorthGoal?: string;
+  deepWorthAdvancedGoal?: string;
+  deepBehaviorAdvancedGoal?: string;
+  /** 深度优化行为出价（分），使用 conversion_id 时对应 deep_conversion_behavior_bid */
+  deepBehaviorBid?: number;
+  /** 深度优化价值 ROI，使用 conversion_id 时对应 deep_conversion_worth_rate */
+  deepWorthRate?: number;
+  /** 强化优化 ROI，使用 conversion_id 时对应 deep_conversion_worth_advanced_rate */
+  deepWorthAdvancedRate?: number;
+  /** 加强优化行为出价（分），使用 conversion_id 时对应 deep_conversion_behavior_advanced_bid */
+  deepBehaviorAdvancedBid?: number;
+}
+
+export interface TencentConversionData {
+  config: MethodConfig;
+  data: Map<string, TencentConversionSelection>;
 }
 
 
@@ -71,6 +212,8 @@ export interface TencentCampaignData {
   first_day_begin_time: string; // 首日开始投放时间
   bid_amount: number;
   optimization_goal: string;
+  /** 转化名称（本地展示用，不提交媒体） */
+  conversion_name?: string;
   time_series: string;
   automatic_site_enabled: boolean;
   site_set: Array<string>;
@@ -82,7 +225,7 @@ export interface TencentCampaignData {
   user_action_sets: Array<TencentUserActionSets>;
   deep_conversion_spec: TencentDeepConversionSpec;
   deep_conversion_spec_switch?: boolean; // oCPA 深度优化配置开关
-  conversion_id: string;
+  conversion_id: number | string;
   deep_conversion_behavior_bid: number;
   deep_conversion_worth_rate: number;
   deep_conversion_worth_advanced_rate: number;
@@ -280,8 +423,6 @@ export interface TencentAdgroupData {
    */
   /** 创意描述文案 */
   description_content?: string;
-  /** 视频号名称（投放含视频号版位时使用） */
-  wechat_channels_username?: string;
   /** 落地页微信小程序 id，与 mini_program_path 同时填写才生成主跳转组件 */
   mini_program_id?: string;
   /** 落地页微信小程序路径 */
@@ -474,6 +615,8 @@ export interface TencentCampaign extends Campaign {
   first_day_begin_time: string; // 首日开始投放时间
   bid_amount: number;
   optimization_goal: string;
+  /** 转化名称（本地展示用，不提交媒体） */
+  conversion_name?: string;
   time_series: string;
   automatic_site_enabled: boolean;
   site_set: Array<string>;
@@ -485,7 +628,7 @@ export interface TencentCampaign extends Campaign {
   user_action_sets: Array<TencentUserActionSets>;
   deep_conversion_spec: TencentDeepConversionSpec;
   deep_conversion_spec_switch?: boolean; // oCPA 深度优化配置开关
-  conversion_id: string;
+  conversion_id: number | string;
   deep_conversion_behavior_bid: number;
   deep_conversion_worth_rate: number;
   deep_conversion_worth_advanced_rate: number;
@@ -557,6 +700,131 @@ export interface TencentAdgroup extends Adgroup {
   creative_components: TencentCreativeComponent;
   program_creative_info_switch: boolean;
   program_creative_info: TencentProgramCreativeInfo;
+  // 商品销售场景的创意内联取值，生成创意组件时使用（不直接提交给媒体）
+  description_content?: string;
+  mini_program_id?: string;
+  mini_program_path?: string;
+}
+
+
+/**
+ * 去掉空数组/空对象/空字符串
+ * 腾讯 targeting 里的 enum 字段不能传空数组（如 excluded_day: [] 会报 18009），
+ * 未配置的定向项直接省略即可
+ */
+function isEmptyValue(value: any): boolean {
+  if (value === null || value === undefined || value === "") {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0;
+  }
+  if (typeof value === "object") {
+    return Object.keys(value).length === 0;
+  }
+  return false;
+}
+
+function pruneEmpty<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => pruneEmpty(item))
+      .filter((item) => !isEmptyValue(item)) as T;
+  }
+  if (value && typeof value === "object") {
+    const result: Record<string, any> = {};
+    Object.entries(value as Record<string, any>).forEach(([key, item]) => {
+      const pruned = pruneEmpty(item);
+      if (!isEmptyValue(pruned)) {
+        result[key] = pruned;
+      }
+    });
+    return result as T;
+  }
+  return value;
+}
+
+/** 定向包配置可能是 JSON 字符串，先解析再清空值 */
+function normalizeTargeting(config: any): any {
+  if (!config) {
+    return {};
+  }
+  let value = config;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return config;
+    }
+  }
+  const normalized = pruneEmpty(value);
+  if (!normalized || typeof normalized !== "object") {
+    return normalized;
+  }
+  // excluded_converted_audience.excluded_dimension 在腾讯是单值 enum，
+  // 本地定向包存的是数组（如 PRODUCT + COMPANY_ACCOUNT），提交会被 18009 拒绝；
+  // 商品销售测试不需要排除已转化人群，整块省略
+  delete normalized.excluded_dimension;
+  delete normalized.excluded_converted_audience;
+  // gender 最多只能传 1 个值；本地包常见 MALE+FEMALE，多值时按不限性别处理
+  if (Array.isArray(normalized.gender) && normalized.gender.length > 1) {
+    delete normalized.gender;
+  }
+  // 商品销售只保留常规定向：地理、性别、年龄；其余历史字段（学历/设备/网络/OS/排除人群等）
+  // 要么已下线，要么需要灰度白名单，全部不传
+  Object.keys(normalized).forEach((key) => {
+    if (!["age", "gender", "geo_location"].includes(key)) {
+      delete normalized[key];
+    }
+  });
+  // gender 最多只能传 1 个值；包里有男女时取女，和已建计划（男）区分
+  if (Array.isArray(normalized.gender) && normalized.gender.length > 0) {
+    normalized.gender = [
+      normalized.gender.includes("FEMALE")
+        ? "FEMALE"
+        : normalized.gender[0]
+    ];
+  }
+  // geo_location 必须同时有 location_types 和至少一个地区/商圈/自定义位置，
+  // 本地定向包常见 location_types:[""] 且地区为空，直接整块去掉按不限地域提交
+  const geoLocation = normalized.geo_location;
+  if (geoLocation) {
+    // auto_location 能力灰度开放，未开白名单会被 31023 拒绝
+    delete geoLocation.geo_location_auto_audience;
+    // 微信流量只允许常住/差旅/常住且近期；历史包里的 VISITED_IN(去过) 会被 32432 拒绝
+    const allowedLocationTypes = ["LIVE_IN", "TRAVEL_IN", "LIVE_AND_RECENTLY"];
+    const locationTypes = Array.isArray(geoLocation.location_types)
+      ? geoLocation.location_types.filter((item: string) => allowedLocationTypes.includes(item))
+      : [];
+    geoLocation.location_types = locationTypes.length > 0 ? locationTypes : ["LIVE_IN"];
+    const hasLocationType = geoLocation.location_types.length > 0;
+    const hasLocationArea =
+      (geoLocation.regions?.length ?? 0) > 0
+      || (geoLocation.business_districts?.length ?? 0) > 0
+      || (geoLocation.custom_locations?.length ?? 0) > 0;
+    if (!hasLocationType || !hasLocationArea) {
+      delete normalized.geo_location;
+    }
+  }
+  return normalized;
+}
+
+
+/**
+ * 取账户已选转化
+ * 兼容 Map / 复用策略组后 JSON 反序列化的普通对象
+ */
+function getConversion(
+  createInfo: TencentCreation,
+  advertiserId: string
+): TencentConversionSelection | undefined {
+  const data = createInfo.configData.conversion?.data;
+  if (!data) {
+    return undefined;
+  }
+  return data instanceof Map
+    ? data.get(advertiserId)
+    : (data as unknown as Record<string, TencentConversionSelection>)[advertiserId];
 }
 
 
@@ -568,10 +836,31 @@ export interface TencentAdgroup extends Adgroup {
  */
 export function getPreviewTableData(createInfo: TencentCreation): Array<TencentCreationData> {
   const adList: Array<TencentCreationData> = [];
+  // 视频号平均分配用：跨账户累计动态创意序号
+  let globalAdGroupSeq = 0;
 
   // 遍历账户
   createInfo.accountInfo.forEach((account, accountIdx) => {
     const advertiserId = account.localAdvertiserId;
+
+    // 当前账户已选转化：conversion_id 账户维度，生成营销单元时同步优化目标
+    const conversion = getConversion(createInfo, advertiserId);
+
+    // 当前账户已选落地页：微信小程序落地页，生成 main_jump_info
+    const landingPage = getLandingPage(
+      createInfo.configData.pageView?.config?.method ?? "",
+      createInfo.configData.pageView?.data ?? new Map(),
+      advertiserId
+    );
+    const landingPageConfig = landingPage?.config ?? {};
+    // 小程序 ID 来自项目，落地页资产只提供地址/路径
+    const miniProgramId = String(createInfo.project.miniProgramId ?? "").trim();
+    const miniProgramPath = String(landingPageConfig.pageUrl ?? "").trim();
+    const adgroupConfig: TencentAdgroupData = {
+      ...createInfo.configData.adgroup,
+      mini_program_id: miniProgramId,
+      mini_program_path: miniProgramPath
+    };
 
     // 当前账户的表格数据
     const tableData: TencentCreationData = {
@@ -650,8 +939,28 @@ export function getPreviewTableData(createInfo: TencentCreation): Array<TencentC
           campaignIdx,
           createInfo.project.projectName
         ),
+        // 转化 id 与优化目标必须一致：选了账户转化就用转化自带的优化目标，
+        // 否则同时传 conversion_id 与不匹配的 optimization_goal 会被媒体拒绝
+        // 转化可选：未选转化时不传 conversion_id，直接用 optimization_goal
+        conversion_id: conversion?.conversionId ?? (null as unknown as number),
+        conversion_name: conversion?.conversionName ?? "",
+        optimization_goal:
+          conversion?.optimizationGoal
+          || createInfo.configData.campaign.optimization_goal,
+        // 转化带深度优化目标时必须补对应深度出价，否则媒体报
+        // "must include at least one of deep_conversion_worth_rate, deep_conversion_spec"
+        deep_conversion_behavior_bid: conversion?.deepBehaviorBid ?? 0,
+        deep_conversion_worth_rate: conversion?.deepWorthRate ?? 0,
+        deep_conversion_worth_advanced_rate: conversion?.deepWorthAdvancedRate ?? 0,
+        deep_conversion_behavior_advanced_bid: conversion?.deepBehaviorAdvancedBid ?? 0,
+        // 智能版位与 site_set 互斥：腾讯只允许传其中一个
+        automatic_site_enabled: createInfo.configData.campaign.automatic_site_enabled,
+        site_set: createInfo.configData.campaign.automatic_site_enabled
+          ? []
+          : createInfo.configData.campaign.site_set,
         // 从定向包的 config 属性获取 targeting（config 可能是 JSON 字符串，需要解析）
-        targeting: audience.config ? audience.config : {},
+        // 空数组/空对象会被腾讯校验拒绝（如 excluded_day: []），这里递归剔除
+        targeting: normalizeTargeting(audience.config),
         // 外投商品：选择器里配了商品就用它覆盖，否则沿用表单里填的
         // marketing_asset_outer_id 是商品库 id（product_catalog_id）
         // marketing_asset_outer_sub_id 才是商品 id（product_outer_id）
@@ -690,6 +999,15 @@ export function getPreviewTableData(createInfo: TencentCreation): Array<TencentC
         // 按全局广告组序号轮询取标题
         const title = flatTitles[globalAdGroupIdx % flatTitles.length] ?? '';
 
+        // 视频号：按统一/平均/分账户规则取当前动态创意使用的品牌
+        const wechatChannel = resolveWechatChannel(
+          createInfo.configData.wechatChannelsConfig,
+          advertiserId,
+          globalAdGroupIdx,
+          globalAdGroupSeq
+        );
+        globalAdGroupSeq += 1;
+
         // 获取监测链接
         const monitoringLink: MonitoringLinkType = getMonitoringLink(
           createInfo.configData.monitoringLink.config.method,
@@ -700,7 +1018,7 @@ export function getPreviewTableData(createInfo: TencentCreation): Array<TencentC
 
         // 构建广告组对象
         const adgroup: TencentAdgroup = {
-          ...createInfo.configData.adgroup,
+          ...adgroupConfig,
           getName(): string {
             return this.dynamic_creative_name;
           },
@@ -714,13 +1032,14 @@ export function getPreviewTableData(createInfo: TencentCreation): Array<TencentC
           click_tracking_url: monitoringLink.clickLink || "",
           // 曝光监测链接
           impression_tracking_url: monitoringLink.exposureLink || "",
-          // 处理创意组件
+          // 处理创意组件：落地页取当前账户选中的落地页资产
           creative_components: buildCreativeComponents(
             materialList,
             globalAdGroupIdx,
             title,
-            createInfo.configData.adgroup,
-            advertiserId
+            adgroupConfig,
+            advertiserId,
+            wechatChannel
           )
         };
         campaign.adGroupList.push(adgroup);
@@ -758,15 +1077,17 @@ function pickComponentValue<T>(
  * @param materialList 素材列表
  * @param index 索引
  * @param title 标题
- * @param config 动态创意配置，用于取场景化的内联组件取值（描述/视频号/小程序落地页）
+ * @param config 动态创意配置，用于取场景化的内联组件取值（描述/小程序落地页）
  * @param advertiserId 当前投放账户 id，用于取分账户匹配的创意组件配置
+ * @param wechatChannel 当前动态创意分配到的视频号
  */
 function buildCreativeComponents(
   materialList: Array<Material>,
   index: number,
   title: string,
   config: TencentAdgroupData,
-  advertiserId: string
+  advertiserId: string,
+  wechatChannel?: null | TencentWechatChannelMapping
 ): TencentCreativeComponent {
   if (!materialList || materialList.length === 0) {
     return createEmptyCreativeComponents();
@@ -826,33 +1147,32 @@ function buildCreativeComponents(
     });
   }
 
-  // 视频号：投放含视频号版位时，品牌形象需要用视频号，否则创意在视频号版位无法播放
-  if (config.wechat_channels_username) {
+  // 视频号：商品销售场景要求使用「新版本品牌形象」，即品牌形象指向视频号主页，
+  // 同时生成 wechat_channels 组件；username 与 account_id 用同一个视频号导出 id
+  const channelUsername = wechatChannel?.channelId?.trim();
+  if (channelUsername) {
     creativeComponent.wechat_channels.push({
       component_id: 0,
       is_deleted: false,
       value: new Map<string, any>([
         ["finder_object_visibility", false],
-        ["username", config.wechat_channels_username]
+        ["username", channelUsername],
+        ["wechat_channels_account_id", channelUsername]
       ]),
       materialIdsList: []
     });
-  }
-
-  // 主跳转（落地页）：页面跳转载体的落地页由创意侧决定，这里按微信小程序生成
-  if (config.mini_program_id && config.mini_program_path) {
-    creativeComponent.main_jump_info.push({
+    creativeComponent.brand.push({
       component_id: 0,
       is_deleted: false,
-      value: new Map([
+      value: new Map<string, any>([
         [
           "jump_info",
           {
-            page_type: "PAGE_TYPE_WECHAT_MINI_PROGRAM",
+            page_type: "PAGE_TYPE_WECHAT_CHANNELS_PROFILE",
             page_spec: {
-              wechat_mini_program_spec: {
-                mini_program_id: config.mini_program_id,
-                mini_program_path: config.mini_program_path
+              wechat_channels_profile_spec: {
+                username: channelUsername,
+                wechat_channels_account_id: channelUsername
               }
             }
           }
@@ -862,11 +1182,37 @@ function buildCreativeComponents(
     });
   }
 
+  // 主跳转（落地页）：dynamic_creatives/add 的 main_jump_info.value 直接是
+  // { page_type, page_spec }，不能再套一层 jump_info
+  if (config.mini_program_id && config.mini_program_path) {
+    creativeComponent.main_jump_info.push({
+      component_id: 0,
+      is_deleted: false,
+      value: new Map<string, any>([
+        [
+          "page_spec",
+          {
+            wechat_mini_program_spec: {
+              mini_program_id: config.mini_program_id,
+              mini_program_path: config.mini_program_path
+            }
+          }
+        ],
+        ["page_type", "PAGE_TYPE_WECHAT_MINI_PROGRAM"]
+      ]),
+      materialIdsList: []
+    });
+  }
+
   // 品牌形象组件：品牌名称走 value，品牌图片走 materialIdsList
   // （后端按 materialIdsList 上传图片，再把返回的 brand_image_id 填进 value）
+  // 新版本品牌形象（视频号）已生成时不再追加旧版品牌组件
   const brand = pickComponentValue(config.brand_config, advertiserId);
   const brandMaterialIds = brand?.materialIdsList ?? [];
-  if (brand?.brand_name || brandMaterialIds.length > 0) {
+  if (
+    !channelUsername
+    && (brand?.brand_name || brandMaterialIds.length > 0)
+  ) {
     const value = new Map<string, any>();
     if (brand?.brand_name) {
       value.set("brand_name", brand.brand_name);

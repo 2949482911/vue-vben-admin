@@ -72,7 +72,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       landingPageItem.value = drawerApi.getData() as LandingPageData;
       if (landingPageItem.value.id) {
         newOrEdit.value = false;
-        const config = landingPageItem.value.config;
+        const config = landingPageItem.value.config as Record<string, any>;
         await formApi.setValues({
           id: landingPageItem.value.id,
           name: landingPageItem.value.name,
@@ -127,6 +127,10 @@ const [Form, formApi] = useVbenForm({
             label: `${$t('ocpx.platform.bytedance')}`,
             value: 'bytedance',
           },
+          {
+            label: '腾讯广告',
+            value: 'tencent',
+          },
         ],
         placeholder: '请选择',
       },
@@ -146,7 +150,7 @@ const [Form, formApi] = useVbenForm({
         triggerFields: ['platform'],
       },
       fieldName: 'pageUrl',
-      label: '详情页地址',
+      label: '落地页地址',
     },
     {
       component: 'Input',

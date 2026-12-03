@@ -35,6 +35,29 @@ import CreateObjectRequestComp from "./create.vue"; // 新增|修改弹窗
 import HistoryList from "./historyList.vue";
 import ImportChildAdvertiser from "./importchildadvertiser.vue";
 
+const ADVERTISER_ROLE_TAG_COLORS: Record<string, string> = {
+  admin: "gold",
+  advertiser: "blue",
+  bm: "orange",
+  bp_admin: "volcano",
+  bp_operator: "cyan",
+  brand: "volcano",
+  child_advertiser: "cyan",
+  child_proxy: "geekblue",
+  mdm: "purple",
+  merchant: "green",
+  operator: "green",
+  personal: "lime",
+  proxy: "purple",
+  star_agent: "magenta",
+  unit: "geekblue",
+  zike: "orange",
+};
+
+function advertiserRoleColor(role?: string) {
+  return ADVERTISER_ROLE_TAG_COLORS[role ?? ""] ?? "default";
+}
+
 const agentData = ref<{ label: string; value: string }[]>([]);
 
 function advertiserTagLabels(row: AdvertiserItem) {
@@ -165,7 +188,6 @@ async function cancelBatchOptions(opType: string) {
  * 注意不能用 row.roleType：后端 role_type 存的是媒体原始角色码
  */
 const advertiserRole = ref<string>("");
-
 function openImportChildDrawer(row: AdvertiserItem) {
   advertiserRole.value = row.advertiserRole;
   importChildApi.setData({ id: row.id });
@@ -761,10 +783,17 @@ async function loadAgentData(platform: string) {
         <Switch :checked="row.putStatue === 1" @click="handlerPutState(row)" />
       </template>
       <template #hourlyState="{ row }">
-        <Switch :checked="row.hourlyState === 1" @click="handlerHourlyState(row)" />
+        <Switch
+          v-if="row.advertiserRole === 'advertiser'"
+          :checked="row.hourlyState === 1"
+          @click="handlerHourlyState(row)"
+        />
+        <span v-else>-</span>
       </template>
       <template #advertiserRole="{ row }">
-        <Tag color="red">{{ row.advertiserRoleName }}</Tag>
+        <Tag :color="advertiserRoleColor(row.advertiserRole)">
+          {{ row.advertiserRoleName }}
+        </Tag>
       </template>
       <template #accessToken="{ row }">
         <div style="display: flex; flex-direction: column; gap: 6px">

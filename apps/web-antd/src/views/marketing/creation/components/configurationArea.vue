@@ -386,6 +386,7 @@ function handleProjectChange(val: SelectValue) {
       icon: selectedProject.icon,
       packageName: selectedProject.packageName,
       appId: selectedProject.appId,
+      miniProgramId: selectedProject.miniProgramId,
       downloadUrl: selectedProject.downloadUrl,
     });
   }

@@ -10,6 +10,7 @@ import { useVbenDrawer } from "@vben/common-ui";
 
 import { Alert, Button, Card } from "ant-design-vue";
 
+import LabelList from "#/components/label-list/LabelList.vue";
 import { RuleMethod } from "#/views/marketing/creation/creation_enums";
 
 import TencentProductDrawer from "./TencentProductDrawer.vue";
@@ -112,11 +113,9 @@ watch(
         <template v-if="totalCount > 0">
           <div v-for="group in previewGroups" :key="group.key" class="product-group">
             <div class="group-title">{{ group.name }}（{{ group.items.length }}）</div>
-            <div class="product-tags">
-              <span v-for="item in group.items" :key="item.product_outer_id" class="product-tag">
-                {{ item.product_name || item.product_outer_id }}
-              </span>
-            </div>
+            <LabelList
+              :labels="group.items.map((item) => item.product_name || item.product_outer_id)"
+            />
           </div>
         </template>
         <Alert v-else type="error" message="请选择商品" show-icon class="empty-alert" />
@@ -198,21 +197,6 @@ watch(
 .group-title {
   margin-bottom: 6px;
   font-size: 13px;
-  font-weight: 600;
-}
-
-.product-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.product-tag {
-  padding: 2px 8px;
-  font-size: 12px;
-  background: rgb(0 0 0 / 4%);
-  border: 1px solid rgb(0 0 0 / 8%);
-  border-radius: 4px;
 }
 
 .empty-alert {

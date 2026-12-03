@@ -40,7 +40,17 @@ const TYPE_LABEL: Record<PlatformAssetType, string> = {
   aweme: '抖音号',
   product: '商品',
   product_library: '商品库',
+  wechat_channels: '视频号',
 };
+
+const PLATFORM_LABEL: Record<string, string> = {
+  bytedance: '巨量引擎',
+  tencent: '腾讯广告',
+};
+
+const platformLabel = computed(
+  () => PLATFORM_LABEL[props.asset?.platform ?? ''] ?? props.asset?.platform ?? '-',
+);
 
 const typeLabel = computed(() =>
   props.asset ? TYPE_LABEL[props.asset.assetType] : '-',
@@ -50,7 +60,8 @@ const thumb = computed(
   () =>
     props.asset?.imageUrl ??
     props.asset?.imagesUrl?.[0] ??
-    props.asset?.backupImages?.[0],
+    props.asset?.backupImages?.[0] ??
+    props.asset?.icon,
 );
 
 function text(value: unknown): string {
@@ -64,10 +75,23 @@ const detailFields = computed(() => {
   const asset = props.asset;
   if (!asset) return [];
   const base = [
-    { label: '媒体平台', value: '巨量引擎' },
+    { label: '媒体平台', value: platformLabel.value },
     { label: '资产类型', value: typeLabel.value },
     { label: '资产 ID', value: asset.assetId },
   ];
+  if (asset.assetType === 'wechat_channels') {
+    return [
+      ...base,
+      { label: '授权状态', value: text(asset.authorizationStatus) },
+      { label: '授权范围', value: text(asset.authorizationScope) },
+      { label: '授权子范围', value: text(asset.authorizationSubScope) },
+      { label: '营销专用', value: asset.adAccount ? '是' : '否' },
+      { label: '可用状态', value: asset.disabled ? '不可用' : '可用' },
+      { label: '禁用原因', value: text(asset.disableMessage) },
+      { label: '创建时间', value: text(asset.createdTime) },
+      { label: '修改时间', value: text(asset.lastModifiedTime) },
+    ];
+  }
   if (asset.assetType === 'aweme') {
     return [
       ...base,
@@ -131,7 +155,7 @@ const detailFields = computed(() => {
             {{ asset.assetName }}
           </Typography.Title>
           <div class="mt-1 text-xs text-muted-foreground">
-            巨量引擎 · {{ typeLabel }} · {{ asset.assetId }}
+            {{ platformLabel }} · {{ typeLabel }} · {{ asset.assetId }}
           </div>
         </div>
       </div>

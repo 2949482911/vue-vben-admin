@@ -4,13 +4,15 @@ import type {
   VivoV2SearchWord,
 } from '#/views/marketing/creation/vivo_v2/vivo_v2';
 
-import { ref } from 'vue';
+import {computed, ref} from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
 import { Button, Input, InputNumber, Select } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 import {
   VIVO_V2_MATCH_TYPE_OPTIONS,
   VIVO_V2_WORD_SOURCE_OPTIONS,
@@ -266,15 +268,20 @@ function toPlanData(values: Record<string, any>): Partial<VivoV2PlanData> {
   };
 }
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnClickModal: false,
-  class: 'w-[40vw]',
+  class: 'w-[70%]',
   closeOnPressEscape: true,
   onOpenChange: async (isOpen: boolean) => {
     if (isOpen) {
       const plan = drawerApi.getData() as Partial<VivoV2PlanData> | undefined;
       formApi.setState({
-        schema: formFields,
+        schema: groupedSchema.value,
       });
 
       // 回显表单数据（嵌套结构平铺后写入）
@@ -320,7 +327,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <template>
   <div>
     <Drawer title="编辑计划信息">
-      <Form>
+      <GroupedFormShell :groups="formGroups">
+        <Form>
         <!-- 搜索提词列表：动态增减行，确认时回写到 searchWordList -->
         <template #searchWordList>
           <div class="flex flex-col gap-2">
@@ -351,6 +359,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           </div>
         </template>
       </Form>
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>

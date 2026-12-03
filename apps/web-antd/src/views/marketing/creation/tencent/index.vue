@@ -2,11 +2,15 @@
 import type {
   TencentAdgroupData,
   TencentCampaignData,
+  TencentConversionData,
+  TencentConversionSelection,
   TencentCreation,
-  TencentCreationData
+  TencentCreationData,
+  TencentWechatChannelsConfigData
 } from "./tencent";
 
 import type { TargetedPackageTypeItem, TitlePackageItem } from "#/api/models";
+import type { PageViewItem } from "#/api/models/assert";
 import type {
   AccountInfo,
   AudienceConfigData,
@@ -14,6 +18,7 @@ import type {
   MaterialData,
   MonitoringLinkConfigData,
   MonitoringLinkType,
+  PageViewConfigData,
   ProductData,
   ProductSelection,
   Project,
@@ -48,11 +53,20 @@ import TencentMiniGameTemplate
 import { TENCENT_MARKETING_TYPE } from "#/views/marketing/creation/tencent/enums";
 
 import ConfigurationConfig from "../components/configurationArea.vue";
-import { createEmptyCreativeComponents, getPreviewTableData, TENCENT } from "./tencent";
+import {
+  countWechatChannels,
+  createEmptyCreativeComponents,
+  createEmptyWechatChannelsConfig,
+  getPreviewTableData,
+  normalizeWechatChannelsConfig,
+  TENCENT
+} from "./tencent";
 
 
 // 腾讯微信小游戏模板
 const TencentMiniGameTemplateRef = ref();
+// 腾讯商品销售模板（暴露表单默认值，切换模板时写入数据对象）
+const TencentProductSalesTemplateRef = ref();
 
 const adList = ref<Array<TencentCreationData>>([]);
 // 策略组
@@ -224,6 +238,23 @@ function updateProduct(productData: ProductData) {
 
 
 /**
+ * 更新落地页
+ */
+function updatePageView(pageView: PageViewConfigData) {
+  creationInfo.value.configData.pageView = pageView;
+}
+
+
+/**
+ * 更新视频号配置（统一/平均/分账户）
+ */
+function updateWechatChannelsConfig(config: TencentWechatChannelsConfigData) {
+  creationInfo.value.configData.wechatChannelsConfig =
+    normalizeWechatChannelsConfig(config);
+}
+
+
+/**
  * 更新推广计划
  */
 function updateCampaign(campaign: TencentCampaignData) {
@@ -262,6 +293,13 @@ function updateTitlePackage(titlePackage: TitlePackageConfigData) {
  * 点击生成预览即开启新一轮配置，清空上个任务进度信息并隐藏「查看任务进度」按钮
  */
 function genPreviewTableData() {
+  if (template.value === "product_sales") {
+    const error = validateProductSales();
+    if (error) {
+      message.error(error);
+      return;
+    }
+  }
   currentTask.value = null;
   taskInProgress.value = false;
   taskResultDrawerApi.close();
@@ -270,9 +308,151 @@ function genPreviewTableData() {
 
 
 /**
+ * 商品销售模板必填校验：商品、创意形式、小程序落地页缺一不可
+ */
+function validateProductSales(): string {
+  const cfg = creationInfo.value.configData;
+  if (!cfg.campaign.adgroup_name?.trim()) {
+    return "请填写营销单元名字";
+  }
+  if (!cfg.campaign.marketing_asset_outer_spec?.marketing_target_type) {
+    return "请选择商品类型";
+  }
+  if (!cfg.campaign.begin_date || !cfg.campaign.end_date) {
+    return "请填写投放日期";
+  }
+  if (!Number(cfg.campaign.bid_amount)) {
+    return "请填写出价";
+  }
+
+  // 转化可选：未选转化时直接使用营销单元的优化目标
+  const missingGoal = creationInfo.value.accountInfo.filter((account) => {
+    const selection = conversionOf(cfg.conversion, account.localAdvertiserId);
+    return !(selection?.optimizationGoal || cfg.campaign.optimization_goal);
+  });
+  if (missingGoal.length > 0) {
+    return `请为账户 [${missingGoal
+      .map((account) => account.advertiserName)
+      .join("、")}] 选择优化目标`;
+  }
+
+  // 转化自带深度优化目标时，必须补对应深度出价，否则 adgroups/add 会被媒体拒绝
+  const missingDeepBid = creationInfo.value.accountInfo.find((account) => {
+    const selection = conversionOf(cfg.conversion, account.localAdvertiserId);
+    if (!selection) {
+      return false;
+    }
+    return (
+      (selection.deepBehaviorGoal && !(selection.deepBehaviorBid! > 0)) ||
+      (selection.deepWorthGoal && !(selection.deepWorthRate! > 0)) ||
+      (selection.deepWorthAdvancedGoal &&
+        !(selection.deepWorthAdvancedRate! > 0)) ||
+      (selection.deepBehaviorAdvancedGoal &&
+        !(selection.deepBehaviorAdvancedBid! > 0))
+    );
+  });
+  if (missingDeepBid) {
+    return `请填写账户 [${missingDeepBid.advertiserName}] 的深度出价（该转化包含深度优化目标）`;
+  }
+
+  const products = valuesOf<ProductSelection>(cfg.product?.data).flatMap(
+    (selection) => selection?.products ?? []
+  );
+  if (products.length === 0) {
+    return "请选择投放商品（商品库 + 商品）";
+  }
+
+  const hasMaterial = valuesOf<Material[]>(cfg.material?.data)
+    .flatMap((groups) => groups ?? [])
+    .some((group) => (group.video?.length ?? 0) + (group.image?.length ?? 0) > 0);
+  if (!hasMaterial) {
+    return "请配置创意组素材";
+  }
+
+  const titles = valuesOf<TitlePackageItem[]>(cfg.titlePackage?.data)
+    .flatMap((items) => items ?? [])
+    .flatMap((item) => (item.titles?.length ? item.titles : [item.title]))
+    .filter(Boolean);
+  if (titles.length === 0) {
+    return "请配置标题包";
+  }
+
+  if (!cfg.adgroup.creative_template_id?.trim()) {
+    return "请填写创意形式 ID";
+  }
+  const landingPages = valuesOf<PageViewItem[]>(cfg.pageView?.data)
+    .flatMap((items) => items ?? []);
+  if (landingPages.length === 0) {
+    return "请选择落地页";
+  }
+  const projectMiniProgramId = String(
+    creationInfo.value.project.miniProgramId ?? ""
+  ).trim();
+  if (!projectMiniProgramId.startsWith("gh_")) {
+    return "项目未配置落地页小程序 ID（gh_ 开头），请先在项目里补充";
+  }
+  const invalidLandingPage = landingPages.find(
+    (page) => !String(page.config?.pageUrl ?? "").trim()
+  );
+  if (invalidLandingPage) {
+    return `落地页 [${invalidLandingPage.name}] 需配置落地页地址`;
+  }
+  // 商品销售含视频号版位，必须使用新版本品牌形象（视频号主页）
+  const wechatConfig = normalizeWechatChannelsConfig(
+    cfg.wechatChannelsConfig
+  );
+  if (wechatConfig.config.method === "PER_ACCOUNT") {
+    const missingChannels = creationInfo.value.accountInfo.filter(
+      (account) =>
+        (wechatConfig.data.get(account.localAdvertiserId)?.length ?? 0) === 0
+    );
+    if (missingChannels.length > 0) {
+      return `请为账户 [${missingChannels
+        .map((account) => account.advertiserName)
+        .join("、")}] 配置视频号品牌`;
+    }
+  } else if (countWechatChannels(wechatConfig) === 0) {
+    return "请配置视频号品牌（含视频号版位的商品销售必须配置新版本品牌形象）";
+  }
+  return "";
+}
+
+
+/** 兼容 Map / 复用策略组后 JSON 反序列化出来的普通对象 */
+function valuesOf<T>(data?: Map<string, T> | null | Record<string, T>): T[] {
+  if (!data) {
+    return [];
+  }
+  return data instanceof Map ? [...data.values()] : Object.values(data);
+}
+
+
+/** 取账户已选转化（兼容 Map / 普通对象） */
+function conversionOf(
+  conversion: TencentConversionData | undefined,
+  accountId: string
+): TencentConversionSelection | undefined {
+  const data = conversion?.data;
+  if (!data) {
+    return undefined;
+  }
+  return data instanceof Map
+    ? data.get(accountId)
+    : (data as unknown as Record<string, TencentConversionSelection>)[accountId];
+}
+
+
+/**
  * 提交审核
  */
 function submitCreateBatch() {
+  if (template.value === "product_sales") {
+    const error = validateProductSales();
+    if (error) {
+      message.error(error);
+      return;
+    }
+  }
   if (adList.value.length === 0) {
     message.error("请先配置预览区数据");
     return;
@@ -485,7 +665,20 @@ async function initCreationInfo() {
           method: RuleMethod.ALL
         },
         data: new Map<string, ProductSelection>()
-      }
+      },
+      conversion: {
+        config: {
+          method: RuleMethod.ACCOUNT
+        },
+        data: new Map<string, TencentConversionSelection>()
+      },
+      pageView: {
+        config: {
+          method: RuleMethod.ALL
+        },
+        data: new Map<string, PageViewItem[]>()
+      },
+      wechatChannelsConfig: createEmptyWechatChannelsConfig()
     },
     configurationConfig: {
       platform: Platform.TENCENT,
@@ -517,14 +710,33 @@ async function initCreationInfo() {
 
 async function updateTemplate(changeVal: string) {
   template.value = changeVal;
+  // 切模板只重置模板内的创编配置：项目/账户/规则/监测链接属于工作台公共配置，
+  // 不保留的话界面上还显示着已选项，但 creationInfo 已被清空，保存出来的策略组会缺项目账户
+  const { accountInfo, monitoringLink, project, ruleInfo } = creationInfo.value;
   await initCreationInfo();
+  creationInfo.value.accountInfo = accountInfo;
+  creationInfo.value.monitoringLink = monitoringLink;
+  creationInfo.value.project = project;
+  creationInfo.value.ruleInfo = ruleInfo;
   // 模板组件是 v-if 挂载的，先等一次渲染，否则下面 ref 还是空的
   await nextTick();
 
-  // 商品销售模板的默认值都写在表单元素上，不再从模板取数据对象
   if (changeVal === "wechat_mini_game") {
     creationInfo.value.configData.campaign = TencentMiniGameTemplateRef.value.campaign;
     creationInfo.value.configData.adgroup = TencentMiniGameTemplateRef.value.adgroup;
+  }
+
+  // 商品销售模板的默认值写在表单元素上，挂载后统一收集一次写入数据对象
+  if (changeVal === "product_sales") {
+    const productSales = TencentProductSalesTemplateRef.value;
+    Object.assign(
+      creationInfo.value.configData.campaign,
+      productSales?.campaignDefaults ?? {}
+    );
+    Object.assign(
+      creationInfo.value.configData.adgroup,
+      productSales?.adgroupDefaults ?? {}
+    );
   }
   creationInfo.value.configurationConfig.template = changeVal;
 }
@@ -566,13 +778,58 @@ function updateReuse(tencentCreation: TencentCreation) {
       config.product.data = new Map(Object.entries(config.product.data || {}));
     }
 
-    // 7. 老策略组没有商品配置，补默认值
+    // 7. 恢复 conversion.data
+    if (config.conversion && !(config.conversion.data instanceof Map)) {
+      config.conversion.data = new Map(Object.entries(config.conversion.data || {}));
+    }
+
+    // 8. 恢复 pageView.data
+    if (config.pageView && !(config.pageView.data instanceof Map)) {
+      config.pageView.data = new Map(Object.entries(config.pageView.data || {}));
+    }
+
+    // 9. 老策略组没有商品/转化/落地页配置，补默认值
     if (!config.product) {
       config.product = {
         config: { method: RuleMethod.ALL },
         data: new Map()
       };
     }
+    if (!config.conversion) {
+      config.conversion = {
+        config: { method: RuleMethod.ACCOUNT },
+        data: new Map()
+      };
+    }
+    if (!config.pageView) {
+      config.pageView = {
+        config: { method: RuleMethod.ALL },
+        data: new Map()
+      };
+    }
+
+    // 视频号：旧策略组只有一个品牌 ID，迁移成统一配置；新数据统一走 creationInfo
+    const legacyChannelId = String(
+      (config.adgroup as any)?.wechat_channels_username ?? ""
+    ).trim();
+    if (!config.wechatChannelsConfig) {
+      config.wechatChannelsConfig = legacyChannelId
+        ? {
+            config: { method: "ALL_SAME" },
+            data: new Map([
+              [
+                "0",
+                [{ channelId: legacyChannelId, channelName: legacyChannelId }]
+              ]
+            ])
+          }
+        : createEmptyWechatChannelsConfig();
+    } else {
+      config.wechatChannelsConfig = normalizeWechatChannelsConfig(
+        config.wechatChannelsConfig
+      );
+    }
+    delete (config.adgroup as any)?.wechat_channels_username;
   }
   creationInfo.value = tencentCreation;
   // 复用后切回策略组里保存的模板，否则工作台还停留在当前模板、模板下拉也回显不上
@@ -773,7 +1030,20 @@ const creationInfo = ref<TencentCreation>({
         method: RuleMethod.ALL
       },
       data: new Map<string, ProductSelection>()
-    }
+    },
+    conversion: {
+      config: {
+        method: RuleMethod.ACCOUNT
+      },
+      data: new Map<string, TencentConversionSelection>()
+    },
+    pageView: {
+      config: {
+        method: RuleMethod.ALL
+      },
+      data: new Map<string, PageViewItem[]>()
+    },
+    wechatChannelsConfig: createEmptyWechatChannelsConfig()
   },
   configurationConfig: {
     platform: Platform.TENCENT,
@@ -872,6 +1142,7 @@ function resetCreationInfo() {
 
       <TencentProductSalesTemplate
         v-else-if="template === 'product_sales'"
+        ref="TencentProductSalesTemplateRef"
         :creation-info="creationInfo"
         @update:title-package="updateTitlePackage"
         @update:update-material="updateMaterial"
@@ -879,6 +1150,8 @@ function resetCreationInfo() {
         @update:adgroup="updateAdgroup"
         @update:audience-package="updateAudiencePackage"
         @update:product="updateProduct"
+        @update:page-view="updatePageView"
+        @update:wechat-channels-config="updateWechatChannelsConfig"
       />
     </template>
 

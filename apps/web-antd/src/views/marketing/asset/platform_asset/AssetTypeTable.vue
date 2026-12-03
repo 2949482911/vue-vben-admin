@@ -115,6 +115,7 @@ function thumbOf(row: PlatformAssetItem) {
     row.imageUrl ??
     row.imagesUrl?.[0] ??
     row.backupImages?.[0] ??
+    row.icon ??
     undefined
   );
 }

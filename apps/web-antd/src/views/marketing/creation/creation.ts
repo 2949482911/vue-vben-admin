@@ -46,6 +46,8 @@ export interface Project {
   icon: string;
   // 媒体APPID
   appId: string
+  // 腾讯落地页小程序原始ID（gh_ 开头）
+  miniProgramId?: string;
   downloadUrl?: string;
 }
 

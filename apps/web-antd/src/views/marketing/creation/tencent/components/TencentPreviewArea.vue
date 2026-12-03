@@ -47,7 +47,9 @@ const tableColumns: PreviewColumn[] = [
       { field: "dailyBudget", title: "日预算", minWidth: 100 },
       { field: "bidAmount", title: "出价", minWidth: 100 },
       { field: "optimizationGoal", title: "优化目标", minWidth: 120 },
-      { field: "configuredStatus", title: "状态", minWidth: 80 }
+      { field: "conversionName", title: "转化", minWidth: 160 },
+      { field: "configuredStatus", title: "状态", minWidth: 80 },
+      { field: "productName", title: "投放商品", minWidth: 160 }
     ]
   },
   {
@@ -57,6 +59,7 @@ const tableColumns: PreviewColumn[] = [
       { field: "creativeTemplateId", title: "创意模板", minWidth: 120 },
       { field: "deliveryMode", title: "投放模式", minWidth: 100 },
       { field: "dynamicCreativeType", title: "动态创意类型", minWidth: 120 },
+      { field: "miniProgram", title: "落地页小程序", minWidth: 200 },
       { field: "impressionTrackingUrl", title: "曝光监测链接", minWidth: 200 },
       { field: "clickTrackingUrl", title: "点击监测链接", minWidth: 200 }
     ]

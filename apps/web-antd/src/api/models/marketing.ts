@@ -958,6 +958,63 @@ export interface TencentProductItem {
   product_select_score?: number;
 }
 
+/** 腾讯转化(conversion_id)查询请求 */
+export interface TencentConversionsRequest {
+  /** 账户 id 列表（本地广告主 id），返回项会带 localAdvertiserId 以便按账户分组 */
+  advertiserId: string[];
+}
+
+/** 腾讯转化，对应 conversions/get 返回项 */
+export interface TencentConversionItem {
+  /** 属于哪个本地广告主（后端按请求账户回填） */
+  localAdvertiserId?: string;
+  conversion_id: number;
+  conversion_name: string;
+  /** 优化目标，adgroups/add 的 optimization_goal 要与之保持一致 */
+  optimization_goal: string;
+  deep_behavior_optimization_goal?: string;
+  deep_worth_optimization_goal?: string;
+  deep_worth_advanced_goal?: string;
+  deep_behavior_advanced_goal?: string;
+  access_type?: string;
+  claim_type?: string;
+  access_status?: string;
+  create_source_type?: string;
+  conversion_scene?: string;
+  site_set_enable?: boolean;
+  is_deleted?: boolean;
+}
+
+/** 腾讯视频号列表查询：多账户取交集 */
+export interface TencentWechatChannelsRequest {
+  /** 本地广告主 id 列表 */
+  advertiserId: string[];
+  /** 视频号使用场景，投视频号版位创意传 WECHAT_CHANNELS_ACCOUNT_SECNE_FEEDS_CREATIVE */
+  scene?: string;
+  /** 视频号名称，模糊匹配 */
+  accountName?: string;
+  /** 互选视频 id，仅 FEEDS_CREATIVE 场景使用 */
+  videoId?: string;
+}
+
+/** 腾讯视频号资产/可投放视频号 */
+export interface TencentWechatChannelItem {
+  wechat_channels_account_id: string;
+  wechat_channels_account_name: string;
+  wechat_channels_account_icon?: string;
+  authorization_type?: string;
+  authorization_scope?: string;
+  authorization_sub_scope?: string;
+  authorization_status?: string;
+  is_blocked?: boolean;
+  is_private?: boolean;
+  is_ad_acct?: boolean;
+  is_disable?: boolean;
+  disable_message?: string;
+  created_time?: number;
+  last_modified_time?: number;
+}
+
 export interface GetSubscribeType extends PageRequestParams {
   name: string;
   type: string;

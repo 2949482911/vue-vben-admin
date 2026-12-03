@@ -51,6 +51,11 @@ const formOptions = {
       },
       fieldName: 'platform',
       label: '平台',
+      dependencies: {
+        // 批创模板已限定媒体时不再展示平台筛选
+        show: () => !props.platform,
+        triggerFields: ['*'],
+      },
     },
     {
       component: 'Input',
@@ -103,6 +108,10 @@ const gridOptions: VxeGridProps = {
     ajax: {
       query: async (_, args) => {
         const params = trimObject(args) as LandingPageQuery & {platformAdvertiserId?: string};
+        // 模板限定媒体时强制按该媒体查询
+        if (props.platform) {
+          params.platform = props.platform;
+        }
         // 按账户分配模式注入当前账户 ID
         if (distributionMethod.value === RuleMethod.ACCOUNT) {
           params.platformAdvertiserId = currentAccountId.value;

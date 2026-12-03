@@ -68,10 +68,14 @@ import type {
   TaskBatchCenterListPageRequest,
   TaskBatchCenterProgressResponse,
   templateListType,
+  TencentConversionItem,
+  TencentConversionsRequest,
   TencentProductCatalogItem,
   TencentProductCatalogsRequest,
   TencentProductItem,
   TencentProductItemsRequest,
+  TencentWechatChannelItem,
+  TencentWechatChannelsRequest,
   TitlePackItem,
   UpdateAdvertiserRequest,
   UpdateDeveloperRequest,
@@ -795,6 +799,14 @@ export const taskCenterApi = new TaskCenterApi("/platform/task_center");
  * 对应后端 TencentAdvertisementApi（@RequestMapping("tencent_advertisement")）
  */
 class TencentAdvertisementApi extends BaseApi {
+  /** 获取转化归因（conversions/get），多账户合并返回，每项带 localAdvertiserId */
+  fetchConversions(params: TencentConversionsRequest) {
+    return requestClient.post<TencentConversionItem[]>(
+      this.getServiceUrl("conversions"),
+      params
+    );
+  }
+
   /** 获取商品库，多账户取交集 */
   fetchProductCatalogs(params: TencentProductCatalogsRequest) {
     return requestClient.post<TencentProductCatalogItem[]>(
@@ -807,6 +819,14 @@ class TencentAdvertisementApi extends BaseApi {
   fetchProductItems(params: TencentProductItemsRequest) {
     return requestClient.post<TencentProductItem[]>(
       this.getServiceUrl("product_items"),
+      params
+    );
+  }
+
+  /** 获取可投放的视频号（wechat_channels_accounts/get），多账户取交集 */
+  fetchWechatChannelsAccounts(params: TencentWechatChannelsRequest) {
+    return requestClient.post<TencentWechatChannelItem[]>(
+      this.getServiceUrl("wechat_channels_accounts"),
       params
     );
   }

@@ -1,13 +1,14 @@
 <script setup lang="ts" name="BytedanceCampaignDrawer">
-import type { VbenFormSchema } from '#/adapter/form';
 import type { BytedanceCampaignData } from '#/views/marketing/creation/bytedance/bytedance';
 import type { AccountInfo } from '#/views/marketing/creation/creation';
 
-import { nextTick } from 'vue';
+import {computed, nextTick} from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 
 const props = defineProps({
   formFields: {
@@ -29,6 +30,11 @@ const [Form, formApi] = useVbenForm({
   },
 });
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(props.formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer<BytedanceCampaignData>({
   closeOnClickModal: false,
   class: "w-[70%]",
@@ -36,7 +42,7 @@ const [Drawer, drawerApi] = useVbenDrawer<BytedanceCampaignData>({
   onOpenChange: async (isOpen: boolean) => {
     if (isOpen) {
       const campaign = drawerApi.getData()!;
-      formApi.setState({ schema: props.formFields as VbenFormSchema[] });
+      formApi.setState({ schema: groupedSchema.value });
       await nextTick();
 
       // 如果 schema 中将 product_setting 隐藏且有 defaultValue，以 schema 为准
@@ -211,7 +217,9 @@ const [Drawer, drawerApi] = useVbenDrawer<BytedanceCampaignData>({
 <template>
   <div>
     <Drawer title="项目配置">
-      <Form />
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
 </div>
 </template>

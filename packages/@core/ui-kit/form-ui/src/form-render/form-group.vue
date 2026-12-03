@@ -62,6 +62,7 @@ function toggleCollapsed() {
 
 <template>
   <div
+    :id="props.schema.name"
     :class="
       cn(
         'form-group col-span-full flex w-full flex-col',

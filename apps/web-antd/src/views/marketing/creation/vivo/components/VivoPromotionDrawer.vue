@@ -1,11 +1,16 @@
 <script setup lang="ts" name="VivoPromotionDrawer">
-import { ref } from "vue";
-import { useVbenDrawer } from "@vben/common-ui";
-import { useVbenForm } from "#/adapter/form";
-import type { VivoCampaignData, VivoPromotionData } from "#/views/marketing/creation/vivo/vivo";
 import type { AccountInfo } from "#/views/marketing/creation/creation";
-import { COMPREHENSIVESEARCH_SELECT } from "#/views/marketing/creation/vivo/projectEnum";
+import type { VivoCampaignData, VivoPromotionData } from "#/views/marketing/creation/vivo/vivo";
+
+import { computed, ref } from "vue";
+
+import { useVbenDrawer } from "@vben/common-ui";
+
+import { useVbenForm } from "#/adapter/form";
 import { adInvestmentApi } from "#/api";
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
+import { COMPREHENSIVESEARCH_SELECT } from "#/views/marketing/creation/vivo/projectEnum";
 
 /**
  * formFields 基础表单字段（从VivoBaseTemplate传入）
@@ -18,7 +23,7 @@ const { formFields, campaign, accountInfo } = defineProps({
     default: () => []
   },
   campaign: {
-    type: Object as () => VivoCampaignData | null,
+    type: Object as () => null | VivoCampaignData,
     default: () => null
   },
   accountInfo: {
@@ -169,6 +174,11 @@ function buildFullSchema() {
   ];
 }
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(buildFullSchema(), "基础信息")
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnClickModal: false,
   closeOnPressEscape: true,
@@ -181,7 +191,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
       // 设置完整 schema（基础字段 + 联动字段）
       formApi.setState({
-        schema: buildFullSchema()
+        schema: groupedSchema.value
       });
 
       // 将 promotion.config 平铺出来，用于表单回显
@@ -253,7 +263,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <template>
   <div>
     <Drawer title="广告">
-      <Form></Form>
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>

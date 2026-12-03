@@ -1,7 +1,13 @@
 <script setup lang="ts" name="VivoCampaignDrawer">
-import { useVbenDrawer } from "@vben/common-ui";
-import { useVbenForm, type VbenFormSchema } from "#/adapter/form";
 import type { VivoCampaignData } from "#/views/marketing/creation/vivo/vivo";
+
+import { computed } from 'vue';
+
+import { useVbenDrawer } from "@vben/common-ui";
+
+import { useVbenForm } from "#/adapter/form";
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 
 const { formFields } = defineProps({
   formFields: {
@@ -22,6 +28,11 @@ const [Form, formApi] = useVbenForm({
   },
 });
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer<
   VivoCampaignData & { _isConfirmed?: boolean; _adTypeChanged?: boolean }
 >({
@@ -32,7 +43,7 @@ const [Drawer, drawerApi] = useVbenDrawer<
     if (isOpen) {
       const campaign = drawerApi.getData();
       formApi.setState({
-        schema: formFields as VbenFormSchema[]
+        schema: groupedSchema.value
       });
 
       // 回显表单数据
@@ -72,7 +83,9 @@ const [Drawer, drawerApi] = useVbenDrawer<
 <template>
   <div>
     <Drawer title="编辑计划信息">
-      <Form></Form>
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>

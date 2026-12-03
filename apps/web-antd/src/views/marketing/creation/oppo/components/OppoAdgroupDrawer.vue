@@ -1,8 +1,13 @@
 <script setup lang="ts" name="OppoAdgroupDrawer">
-import { nextTick } from 'vue';
-import { useVbenDrawer } from '@vben/common-ui';
-import { useVbenForm, type VbenFormSchema } from '#/adapter/form';
 import type { OppoAdgroupData } from '#/views/marketing/creation/oppo/Oppo.types';
+
+import {computed, nextTick} from 'vue';
+
+import { useVbenDrawer } from '@vben/common-ui';
+
+import { useVbenForm } from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 
 const { formFields } = defineProps({
   formFields: {
@@ -20,14 +25,19 @@ const [Form, formApi] = useVbenForm({
   },
 });
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnClickModal: false,
-  class: 'w-[30vw]',
+  class: 'w-[70%]',
   closeOnPressEscape: true,
   onOpenChange: async (isOpen: boolean) => {
     if (isOpen) {
       const adgroup = drawerApi.getData() as OppoAdgroupData;
-      formApi.setState({ schema: formFields as VbenFormSchema[] });
+      formApi.setState({ schema: groupedSchema.value });
       await nextTick();
 
       // adsDpaProductDTO 平铺
@@ -96,7 +106,9 @@ defineExpose({formApi})
 <template>
   <div>
     <Drawer title="广告组配置">
-      <Form></Form>
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>

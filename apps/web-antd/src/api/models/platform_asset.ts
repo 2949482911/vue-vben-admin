@@ -1,6 +1,10 @@
 import type { PageRequestParams } from '#/api/models/core';
 
-export type PlatformAssetType = 'aweme' | 'product' | 'product_library';
+export type PlatformAssetType =
+  | "aweme"
+  | "product"
+  | "product_library"
+  | "wechat_channels";
 
 /** 巨量媒体资产（三类资产字段并集，按 assetType 取用） */
 export interface PlatformAssetItem {
@@ -57,6 +61,24 @@ export interface PlatformAssetItem {
   spuId?: string;
   hasVideo?: boolean;
   reason?: string;
+
+  /* 腾讯视频号 */
+  icon?: string;
+  authorizationType?: string;
+  authorizationScope?: string;
+  authorizationStatus?: string;
+  authorizationSubScope?: string;
+  blocked?: boolean;
+  privateAccount?: boolean;
+  adAccount?: boolean;
+  disabled?: boolean;
+  spamBlock?: boolean;
+  spamSlient?: boolean;
+  disableMessage?: string;
+  createdTime?: number;
+  lastModifiedTime?: number;
+  authorizationBeginTime?: number;
+  authorizationTtl?: number;
 }
 
 export interface PlatformAssetQueryParams extends PageRequestParams {

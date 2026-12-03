@@ -1,12 +1,17 @@
 <script setup lang="ts" name="VivoAdgroupDrawer">
-import { ref } from "vue";
-import { useVbenDrawer } from "@vben/common-ui";
-import { useVbenForm, type VbenFormSchema } from "#/adapter/form";
 import type {
-  VivoAdgroupData,
+  ChannelPackageValue,
   QualificationValue,
-  ChannelPackageValue
+  VivoAdgroupData
 } from "#/views/marketing/creation/vivo/vivo";
+
+import {computed, ref} from "vue";
+
+import { useVbenDrawer } from "@vben/common-ui";
+
+import { useVbenForm } from "#/adapter/form";
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 
 /**
  * 广告组编辑抽屉共享数据类型
@@ -41,6 +46,11 @@ const [Form, formApi] = useVbenForm({
 const localAdvertiserQualification = ref<Map<string, any>>(new Map());
 const localChannelPackage = ref<Map<string, any>>(new Map());
 
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
 const [Drawer, drawerApi] = useVbenDrawer<VivoAdgroupDrawerData>({
   closeOnClickModal: false,
   closeOnPressEscape: true,
@@ -49,7 +59,7 @@ const [Drawer, drawerApi] = useVbenDrawer<VivoAdgroupDrawerData>({
     if (isOpen) {
       const data = drawerApi.getData();
       formApi.setState({
-        schema: formFields as VbenFormSchema[]
+        schema: groupedSchema.value
       });
 
       // 回显表单数据
@@ -104,7 +114,9 @@ const [Drawer, drawerApi] = useVbenDrawer<VivoAdgroupDrawerData>({
 
 <template>
   <Drawer title="编辑广告组信息">
-    <Form></Form>
+    <GroupedFormShell :groups="formGroups">
+      <Form />
+    </GroupedFormShell>
   </Drawer>
 </template>
 

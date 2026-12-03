@@ -16,8 +16,11 @@ const props = withDefaults(defineProps<{
   pageView: null | PageViewConfigData;
   accountInfo: AccountInfo[];
   disabled?: boolean;
+  /** 只展示指定媒体的落地页（如 tencent） */
+  platform?: string;
 }>(), {
-  disabled: false
+  disabled: false,
+  platform: ""
 });
 
 const emit = defineEmits(["update:pageView"]);
@@ -116,7 +119,11 @@ watch(
       </div>
     </Card>
 
-    <PageViewDrawerComp :account-info="accountInfo" @update:page-view="updatePageView" />
+    <PageViewDrawerComp
+      :account-info="accountInfo"
+      :platform="platform"
+      @update:page-view="updatePageView"
+    />
   </div>
 </template>
 

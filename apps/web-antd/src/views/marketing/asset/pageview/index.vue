@@ -66,6 +66,10 @@ const formOptions: VbenFormProps = {
           {
             label: "vivo",
             value: "vivo"
+          },
+          {
+            label: "腾讯广告",
+            value: "tencent"
           }
         ],
         placeholder: "请选择"

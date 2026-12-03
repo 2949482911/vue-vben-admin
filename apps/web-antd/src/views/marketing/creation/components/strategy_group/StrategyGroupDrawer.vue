@@ -250,6 +250,13 @@ function reuseStrategyGroup(row: StrategyGropType) {
     message.warning("策略组配置格式不正确，无法复用");
     return;
   }
+  // 兼容历史配置：模板切换前保存的策略组可能没把工作台项目写进 JSON，用列表行上的项目 id 兜底
+  if (!creation.project?.projectId && row.projectId) {
+    creation.project = {
+      ...(creation.project ?? {}),
+      projectId: String(row.projectId)
+    };
+  }
   emit("update:reuse", creation);
   drawerApi.close();
 }

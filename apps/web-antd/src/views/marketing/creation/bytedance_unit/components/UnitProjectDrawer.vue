@@ -6,9 +6,13 @@ import type { UnitProjectCreateRequest } from '../bytedance';
  *
  * 字段对齐 BytedanceUniProjectCreateRequest：项目名/预算/ROI/变现模式/排期/定向基础项。
  */
+import { computed } from 'vue';
+
 import { useVbenDrawer } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 import TimeSelectionPeriod from '#/views/marketing/creation/components/timeSelectionPeriod/timeSelectionPeriod.vue';
 
 const props = defineProps<{
@@ -26,10 +30,7 @@ const FIELD_ITEM_CLASS = {
   shortSelect: 'w-full max-w-[160px]',
 } as const;
 
-const [Form, formApi] = useVbenForm({
-  commonConfig: { componentProps: { class: 'w-full' } },
-  layout: 'vertical',
-  schema: [
+const projectFormFields = [
     {
       component: 'AdNameGen',
       componentProps: {
@@ -203,9 +204,18 @@ const [Form, formApi] = useVbenForm({
       fieldName: 'going_global_roi_goal',
       label: '出海 ROI',
     },
-  ],
+  ];
+
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(projectFormFields, '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
+
+const [Form, formApi] = useVbenForm({
+  commonConfig: { componentProps: { class: 'w-full' } },
+  schema: groupedSchema.value,
   showDefaultActions: false,
-  wrapperClass: 'grid-cols-1',
+  wrapperClass: 'grid-cols-12',
 });
 
 defineExpose({
@@ -213,7 +223,7 @@ defineExpose({
 });
 
 const [Drawer, drawerApi] = useVbenDrawer({
-  class: 'w-[50%]',
+  class: 'w-[70%]',
   closeOnPressEscape: true,
   onCancel() {
     drawerApi.close();
@@ -293,6 +303,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
 <template>
   <Drawer title="全域项目配置">
-    <Form />
+    <GroupedFormShell :groups="formGroups">
+      <Form />
+    </GroupedFormShell>
   </Drawer>
 </template>

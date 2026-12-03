@@ -1,9 +1,14 @@
 <script setup lang="ts" name="TencentCampaignDrawer">
 import type { TencentCampaignData } from "#/views/marketing/creation/tencent/tencent";
 
+import { computed } from "vue";
+
 import { useVbenDrawer } from "@vben/common-ui";
 
 import { useVbenForm } from "#/adapter/form";
+import GroupedFormShell
+  from "#/views/marketing/creation/components/form_layout/GroupedFormShell.vue";
+import { withSpan } from "#/views/marketing/creation/components/form_layout/schema";
 
 const { formFields } = defineProps({
   formFields: {
@@ -17,31 +22,58 @@ const { formFields } = defineProps({
  * 表单元素加工：
  * 1. Select 统一支持一键清空（实例 form 里也是这么给的）。
  * 2. Switch 例外：ant-design 的 switch 是 inline-block，commonConfig 里的 w-full 会把开关拉满整行。
- * 字段宽度不在这里统一设置，各模板按需在自己的 formItemClass 上单独写（w-[300px]、w-[600px]…）。
+ * 3. componentProps 是函数时（自定义组件懒取账户等）不能展开，原样保留成函数。
  */
 function normalizeFields(fields: any[]): any[] {
-  return fields.map(({ component, componentProps = {}, ...rest }) => {
-    return {
-      ...rest,
-      component,
-      componentProps: {
-        ...(component === "Select" ? { allowClear: true } : {}),
-        ...(component === "Switch" ? { class: "w-auto" } : {}),
-        ...componentProps
-      }
+  return fields.map((field) => {
+    if (field?.type === "group") {
+      return {
+        ...field,
+        children: normalizeFields(field.children ?? [])
+      };
+    }
+
+    const { component, componentProps, ...rest } = field;
+    const extra = {
+      ...(component === "Select" ? { allowClear: true } : {}),
+      ...(component === "Switch" ? { class: "w-auto" } : {})
     };
+    // 平铺字段（老模板）没有分组，同样按单列展示
+    return withSpan(
+      {
+        ...rest,
+        component,
+        componentProps:
+          typeof componentProps === "function"
+            ? (ctx: any) => ({ ...extra, ...componentProps(ctx) })
+            : { ...extra, ...(componentProps ?? {}) }
+      },
+      12,
+      typeof component !== "string"
+    );
   });
 }
+
+const formGroups = computed(() =>
+  formFields
+    .filter(
+      (field: any) =>
+        field?.type === "group" && field.name && typeof field.title === "string"
+    )
+    .map((field: any) => ({ id: field.name, title: field.title }))
+);
 
 
 const [Form, formApi] = useVbenForm({
   showDefaultActions: false,
-  // 竖版布局：一行一个字段
-  wrapperClass: "grid-cols-1",
+  // 分组占满一行，组内由 GroupedFormShell / 各分组 wrapperClass 控制 12 栅格
+  wrapperClass: "grid-cols-12",
   commonConfig: {
     // 控件铺满所属表单项，否则 antd 的 Select 只有内容宽度、下拉选项显示不全；
-    // 字段宽度由各模板的 formItemClass 逐个决定，不在这里统一限制
-    componentProps: { class: "w-full" }
+    // 标签统一 128px 不换行。auto 会被隐藏长标签撑大，反而挤压控件
+    componentProps: { class: "w-full" },
+    labelClass: "whitespace-nowrap pr-3",
+    labelWidth: 128
   },
 });
 
@@ -134,6 +166,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
     const isValidate = await formApi.validate();
     if (!isValidate.valid) return;
     const currentValues = await formApi.getValues();
+
+    // 转化是自定义表单控件（自身回写 conversion），不进入 campaign 数据
+    delete currentValues.conversion_selector;
 
     // 将平铺的属性还原到对象属性中
     const campaign = {
@@ -251,18 +286,11 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <template>
   <div>
     <Drawer title="营销单元">
-      <Form />
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>
 
-<style scoped lang="scss">
-.switch-item {
-  width: auto !important;
-  flex: none !important;
-  :deep(.ant-form-item-control-input) {
-    width: auto !important;
-    max-width: 60px !important;
-  }
-}
-</style>
+<style scoped lang="scss"></style>

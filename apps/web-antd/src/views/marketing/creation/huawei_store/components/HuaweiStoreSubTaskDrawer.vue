@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import {useVbenDrawer} from '@vben/common-ui';
-import {useVbenForm, type VbenFormSchema} from '#/adapter/form';
 import type {HuaWeiStoreAdgroupData} from "#/views/marketing/creation/huawei_store/huawei_store";
+
+import { computed } from 'vue';
+
+import {useVbenDrawer} from '@vben/common-ui';
+
+import {useVbenForm} from '#/adapter/form';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import { extractGroupNav, prepareGroupedSchema } from '#/views/marketing/creation/components/form_layout/schema';
 
 const {formFields} = defineProps({
   formFields: {
@@ -9,6 +15,11 @@ const {formFields} = defineProps({
     default: () => []
   }
 });
+
+const groupedSchema = computed(() =>
+  prepareGroupedSchema(formFields as any[], '基础信息'),
+);
+const formGroups = computed(() => extractGroupNav(groupedSchema.value));
 
 const [Drawer, drawerApi] = useVbenDrawer({
   class: "w-[70%]",
@@ -18,7 +29,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     if (isOpen) {
       const adgroup = drawerApi.getData() as HuaWeiStoreAdgroupData;
       formApi.setState({
-        schema: formFields as VbenFormSchema[],
+        schema: groupedSchema.value,
       })
       await formApi.setValues(adgroup);
     }
@@ -56,7 +67,9 @@ const [Form, formApi] = useVbenForm({
 <template>
   <div>
     <Drawer title="子任务">
-      <Form></Form>
+      <GroupedFormShell :groups="formGroups">
+        <Form />
+      </GroupedFormShell>
     </Drawer>
   </div>
 </template>

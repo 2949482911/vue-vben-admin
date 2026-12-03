@@ -62,12 +62,19 @@ function flattenData(campaignList: TencentCampaign[]): any[] {
         bidAmount: campaign.bid_amount,
         optimizationGoal: getOptimizationGoalLabel(campaign.optimization_goal),
         configuredStatus: getConfiguredStatusLabel(campaign.configured_status),
+        conversionName: campaign.conversion_name || "",
+        productName: campaign.marketing_asset_outer_spec?.marketing_asset_outer_name
+          || campaign.marketing_asset_outer_spec?.marketing_asset_outer_sub_id
+          || "",
 
         // 广告组层级字段
         adgroupName: adgroup.dynamic_creative_name,
         creativeTemplateId: adgroup.creative_template_id,
         deliveryMode: getCreativeDeliveryModeLabel(adgroup.delivery_mode),
         dynamicCreativeType: getDynamicCreativeTypeLabel(adgroup.dynamic_creative_type),
+        miniProgram: adgroup.mini_program_id && adgroup.mini_program_path
+          ? `${adgroup.mini_program_id} ${adgroup.mini_program_path}`
+          : "",
         impressionTrackingUrl: adgroup.impression_tracking_url,
         clickTrackingUrl: adgroup.click_tracking_url,
 
