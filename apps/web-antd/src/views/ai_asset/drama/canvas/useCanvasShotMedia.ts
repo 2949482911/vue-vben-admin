@@ -28,13 +28,6 @@ export type ShotGenerateType = 'keyframe' | 'segment-video' | 'video';
 const POLL_INTERVAL = 5000;
 const FORCE_POLL_MS = 180_000;
 
-// 方舟对真人素材的隐私审核拒绝：Seedance 在提交阶段直接 400，take 不计费。
-const REAL_PERSON_BLOCK_RE =
-  /InputImageSensitiveContentDetected|PrivacyInformation|SensitiveContent|真人.*(?:审核|检测|隐私)/i;
-
-/** 本次会话内出现过真人素材审核失败；用于画布顶部对 Seedance 预警 */
-const realPersonFailure = ref(false);
-
 const states = reactive<Record<string, ShotMediaState>>({});
 const clock = ref(Date.now());
 const pausedKeys = new Set<string>();
@@ -50,29 +43,6 @@ function stateFor(canvasId: number | string, shotId: number | string) {
     states[key] = { approved: false, loading: false };
   }
   return states[key];
-}
-
-/** 扫描 take 的供应商原始错误，命中真人隐私审核则置位会话级预警 */
-function scanRealPersonFailure(status?: CanvasShotStatus) {
-  const takes = [
-    ...(status?.keyframeTakes ?? []),
-    ...(status?.segmentTakes ?? []),
-    ...(status?.videoTakes ?? []),
-  ];
-  if (takes.some((take) => REAL_PERSON_BLOCK_RE.test(take.errorMsg ?? ''))) {
-    realPersonFailure.value = true;
-  }
-}
-
-/** 提交阶段（接口直接 400）也记入会话级预警，避免切换模型后丢失 */
-export function noteGenerationFailure(message?: string) {
-  if (message && REAL_PERSON_BLOCK_RE.test(message)) {
-    realPersonFailure.value = true;
-  }
-}
-
-export function resetRealPersonFailure() {
-  realPersonFailure.value = false;
 }
 
 export function normalizedShotCode(value?: null | string) {
@@ -236,7 +206,6 @@ async function refresh(
       canvasId,
       shotId,
     );
-    scanRealPersonFailure(state.status);
     state.error = undefined;
     if (isGenerating(state.status) && !state.startedAt) {
       state.startedAt = Date.now();
@@ -440,10 +409,7 @@ export function useCanvasShotMedia() {
     approveKeyframe,
     elapsedSeconds,
     ensureStatus,
-    noteGenerationFailure,
-    realPersonFailure,
     refresh,
-    resetRealPersonFailure,
     saveShot,
     selectTake,
     setStatus,

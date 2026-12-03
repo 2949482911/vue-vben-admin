@@ -7,17 +7,13 @@ import { aiAssetApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 
 import { formatApiError, parseApiError } from '../error';
-import {
-  normalizedShotCode,
-  noteGenerationFailure,
-  useCanvasShotMedia,
-} from './useCanvasShotMedia';
+import { normalizedShotCode, useCanvasShotMedia } from './useCanvasShotMedia';
 
 const props = defineProps<{
   canvasId?: string;
   nodeLabel: string;
-  /** 项目画风为真人/写实，或近期关键帧触发过真人隐私审核 */
-  realPersonRisk?: boolean;
+  /** 项目画风为真人/写实：Seedance 会被供应商隐私审核拒绝 */
+  realPersonStyle?: boolean;
   shotId: string;
   type: 'keyframe' | 'segment-video' | 'video';
   /** 画布级视频模型；由 CanvasSurface 顶部工具栏统一选择 */
@@ -113,7 +109,7 @@ const modelIsSeedance = computed(() =>
 const showSeedanceWarning = computed(
   () =>
     isVideoGenerate.value &&
-    props.realPersonRisk === true &&
+    props.realPersonStyle === true &&
     modelIsSeedance.value,
 );
 /** 上次生成失败原因来自 take 的供应商原始错误，重开弹窗/切换模型不丢 */
@@ -128,6 +124,12 @@ const currentTakes = computed(() => {
 });
 const lastTakeFailure = computed(
   () => currentTakes.value.find((take) => take.errorMsg)?.errorMsg ?? '',
+);
+// 方舟真人素材隐私审核拒绝：引导切画风/重出关键帧，而不是只报“生成失败”
+const REAL_PERSON_BLOCK_RE =
+  /InputImageSensitiveContentDetected|PrivacyInformation|SensitiveContent|真人.*(?:审核|检测|隐私)/i;
+const showRealPersonGuide = computed(() =>
+  REAL_PERSON_BLOCK_RE.test(`${error.value} ${lastTakeFailure.value}`),
 );
 const canSubmit = computed(
   () =>
@@ -280,7 +282,6 @@ async function submit() {
     emit('close');
   } catch (error_) {
     const info = parseApiError(error_);
-    noteGenerationFailure(info.message);
     error.value =
       info.notReady || /static resource|接口未就绪/i.test(info.message)
         ? '接口未就绪'
@@ -340,14 +341,15 @@ async function submit() {
 
     <Alert
       v-if="showSeedanceWarning"
-      message="Seedance 不适用于真人素材"
+      message="Seedance 不支持真人写实关键帧"
       show-icon
       type="warning"
     >
       <template #description>
-        当前项目为真人/写实画风，或近期关键帧触发过真人隐私审核；提交会被供应商以
+        当前项目画风为真人/live-action，请切换非真人画风（如
+        cg-3d、动漫）后重试；否则提交会被供应商以
         InputImageSensitiveContentDetected.PrivacyInformation 拒绝（take
-        不计费）。建议在画布顶部切换 Wan。
+        不计费）。
       </template>
     </Alert>
 
@@ -407,6 +409,9 @@ async function submit() {
       </template>
     </Alert>
     <Alert v-if="error" :message="error" show-icon type="error" />
+    <div v-if="showRealPersonGuide" class="canvas-shot-media__hint is-error">
+      真人素材被供应商拒绝：请切换非真人画风并重出关键帧后重试。
+    </div>
     <div v-if="loading" class="canvas-shot-media__hint">提交中，请勿关闭…</div>
   </Modal>
 </template>

@@ -202,28 +202,33 @@ const styleImpliesRealPerson = computed(() => {
   return LIVE_ACTION_RE.test(text);
 });
 
-const realPersonRisk = computed(
-  () => styleImpliesRealPerson.value || shotMedia.realPersonFailure.value,
-);
-
-// 项目默认画风是真人写实，Seedance 对真人关键帧会返回 400（隐私审核），
-// 因此兜底优先 Wan/万相系模型，未命中才取列表首项；不做任何伪造选项。
-const PREFERRED_VIDEO_MODEL_HINTS = ['wan', '万相', 'wanx', '通义'];
+// Seedance 是目标视频模型，Wan 仅作备选；按 hint 顺序取第一个命中项。
+// 真人写实画风下 Seedance 必被方舟隐私审核 400，因此该场景下过滤后回退 Wan。
+const PREFERRED_VIDEO_MODEL_HINTS = [
+  'doubao-seedance-2-5-flash-261115',
+  'seedance',
+  'wan',
+  '万相',
+  'wanx',
+  '通义',
+];
 
 function pickDefaultVideoModel(options: VideoModelOption[]) {
-  const preferred = options.find((item) => {
-    const text = item.label.toLowerCase();
-    return PREFERRED_VIDEO_MODEL_HINTS.some((hint) =>
-      text.includes(hint.toLowerCase()),
+  for (const hint of PREFERRED_VIDEO_MODEL_HINTS) {
+    const hit = options.find((item) =>
+      item.label.toLowerCase().includes(hint.toLowerCase()),
     );
-  });
-  return (preferred ?? options[0])?.value;
+    if (hit) {
+      return hit.value;
+    }
+  }
+  return options[0]?.value;
 }
 
-/** 默认模型跳过真人风险下不可用的 Seedance，避免一打开就落到被禁选项 */
+/** 真人画风下跳过不可用的 Seedance，默认落到 Wan 备选 */
 const defaultVideoModelId = computed(() =>
   pickDefaultVideoModel(
-    realPersonRisk.value
+    styleImpliesRealPerson.value
       ? videoModelOptions.value.filter((item) => !/seedance/i.test(item.model))
       : videoModelOptions.value,
   ),
@@ -239,13 +244,14 @@ const videoModelSelectOptions = computed(() => {
     : defaultVideoModelId.value;
   return videoModelOptions.value.map((item) => {
     const seedance = /seedance/i.test(`${item.model} ${item.label}`);
-    const unsafe = seedance && realPersonRisk.value;
+    // 仅真人/写实画风禁用 Seedance；cg-3d、动漫等默认放行
+    const unsafe = seedance && styleImpliesRealPerson.value;
     return {
       ...item,
       disabled: unsafe,
-      // “默认”只在展示层标注，不写库；“真人素材不可用”为预警标签
+      // “默认”只在展示层标注，不写库；“不支持真人写实”为预警标签
       label: `${item.label}${item.value === fallback ? '（默认）' : ''}${
-        unsafe ? '（真人素材不可用）' : ''
+        unsafe ? '（不支持真人写实）' : ''
       }`,
     };
   });
@@ -265,9 +271,9 @@ const videoModelSelectTitle = computed(() => {
   if (videoModelNotice.value) {
     parts.push(videoModelNotice.value);
   }
-  if (realPersonRisk.value) {
+  if (styleImpliesRealPerson.value) {
     parts.push(
-      '当前为真人/写实画风或近期关键帧触发过真人隐私审核：Seedance 会被方舟以 InputImageSensitiveContentDetected.PrivacyInformation 拒绝，请选择 Wan。',
+      'Seedance 不支持真人写实关键帧，请切换非真人画风后重试（真人关键帧会被 InputImageSensitiveContentDetected.PrivacyInformation 拒绝）。',
     );
   }
   return parts.join('\n') || undefined;
@@ -1024,7 +1030,6 @@ watch(
     agentOpen.value = false;
     store.resetGraph();
     await store.loadBlueprints().catch(() => undefined);
-    shotMedia.resetRealPersonFailure();
     void loadProjectStyle();
     void loadVideoModels();
     await loadList();
@@ -1213,7 +1218,7 @@ watch(
       :node-label="mediaActionNode.data.label"
       :shot-id="mediaAction.shotId"
       :type="mediaAction.type"
-      :real-person-risk="realPersonRisk"
+      :real-person-style="styleImpliesRealPerson"
       :video-model-id="effectiveVideoModelId"
       :video-model-label="videoModelLabel"
       @close="mediaAction = undefined"

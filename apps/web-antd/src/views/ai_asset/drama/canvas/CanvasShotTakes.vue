@@ -39,6 +39,14 @@ function isSelected(take: CanvasShotTake) {
 function canSelect(take: CanvasShotTake) {
   return Boolean(takeId(take)) && Boolean(take.url) && !isFailed(take);
 }
+
+// 方舟真人素材隐私审核拒绝：原始错误之外给出可执行的下一步
+const REAL_PERSON_BLOCK_RE =
+  /InputImageSensitiveContentDetected|PrivacyInformation|SensitiveContent|真人.*(?:审核|检测|隐私)/i;
+
+function isRealPersonBlocked(take: CanvasShotTake) {
+  return REAL_PERSON_BLOCK_RE.test(take.errorMsg ?? '');
+}
 </script>
 
 <template>
@@ -75,6 +83,9 @@ function canSelect(take: CanvasShotTake) {
         </div>
         <div v-else-if="isFailed(take)" class="canvas-shot-takes__error">
           生成失败（供应商未返回错误详情）
+        </div>
+        <div v-if="isRealPersonBlocked(take)" class="canvas-shot-takes__guide">
+          请切换非真人画风并重出关键帧后重试
         </div>
         <Button
           v-else
@@ -157,6 +168,16 @@ function canSelect(take: CanvasShotTake) {
   &__error-label {
     display: block;
     font-weight: 600;
+  }
+
+  &__guide {
+    padding: 3px 4px;
+    font-size: 10px;
+    line-height: 1.4;
+    color: hsl(var(--destructive));
+    background: hsl(var(--accent));
+    border: 1px solid hsl(var(--border));
+    border-radius: 4px;
   }
 }
 </style>
