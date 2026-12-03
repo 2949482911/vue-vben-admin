@@ -5,6 +5,7 @@ import type {
   CanvasNodeKind,
   CanvasSummary,
 } from '#/api/models/ai_asset_canvas';
+import type { ProjectVisualStyleView } from '#/api/models/ai_asset_project';
 
 import {
   computed,
@@ -36,6 +37,7 @@ import {
 
 import { aiAssetApi, aiModelApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
+import { aiAssetProjectApi } from '#/api/core/ai_asset_project';
 import { aiAssetStoryboardApi } from '#/api/core/ai_asset_storyboard';
 
 import { formatApiError, parseApiError } from '../error';
@@ -146,20 +148,69 @@ const canvasOptions = computed(() =>
 
 // ==================== 画布级视频模型 ====================
 // 模型选择收拢到画布顶部：弹窗只读展示并显式传 modelId，避免每个弹窗各选一份。
-const videoModelOptions = ref<Array<{ label: string; value: string }>>([]);
+interface VideoModelOption {
+  label: string;
+  model: string;
+  value: string;
+}
+
+const videoModelOptions = ref<VideoModelOption[]>([]);
 const videoModelsLoading = ref(false);
 const videoModelsError = ref('');
 const videoModelSaving = ref(false);
+/** 后端配置里的无效模型名（如 Seedance_2.5），仅隐藏不送模 */
+const invalidVideoModels = ref<string[]>([]);
 /** 画布显式持久化的模型；undefined 表示未显式设置，不伪造值 */
 const canvasVideoModelId = ref<string>();
+
+const projectStyleView = ref<ProjectVisualStyleView>();
+
+const LIVE_ACTION_RE = /live[-_ ]?action|photoreal|realistic|真人|写实/i;
+const INVALID_VIDEO_MODEL_NAMES = new Set([
+  'seedance2.5',
+  'seedance-2.5',
+  'seedance_2.5',
+]);
+
+async function loadProjectStyle() {
+  projectStyleView.value = undefined;
+  if (!props.novelId) {
+    return;
+  }
+  try {
+    projectStyleView.value = await aiAssetProjectApi.fetchProjectVisualStyle(
+      props.novelId,
+    );
+  } catch {
+    // 画风接口未就绪时不误伤，保持现有模型候选
+  }
+}
+
+/** 显式 current 优先，其次 effectiveStyle；后端明确无任何画风时按默认 live-action */
+const styleImpliesRealPerson = computed(() => {
+  const view = projectStyleView.value;
+  if (!view) {
+    return false;
+  }
+  const style = view.current ?? view.effectiveStyle;
+  if (!style) {
+    return true;
+  }
+  const text = style.custom
+    ? `${style.label ?? ''} ${style.prompt ?? ''}`
+    : `${style.code ?? ''} ${style.label ?? ''}`;
+  return LIVE_ACTION_RE.test(text);
+});
+
+const realPersonRisk = computed(
+  () => styleImpliesRealPerson.value || shotMedia.realPersonFailure.value,
+);
 
 // 项目默认画风是真人写实，Seedance 对真人关键帧会返回 400（隐私审核），
 // 因此兜底优先 Wan/万相系模型，未命中才取列表首项；不做任何伪造选项。
 const PREFERRED_VIDEO_MODEL_HINTS = ['wan', '万相', 'wanx', '通义'];
 
-function pickDefaultVideoModel(
-  options: Array<{ label: string; value: string }>,
-) {
+function pickDefaultVideoModel(options: VideoModelOption[]) {
   const preferred = options.find((item) => {
     const text = item.label.toLowerCase();
     return PREFERRED_VIDEO_MODEL_HINTS.some((hint) =>
@@ -169,20 +220,57 @@ function pickDefaultVideoModel(
   return (preferred ?? options[0])?.value;
 }
 
+/** 默认模型跳过真人风险下不可用的 Seedance，避免一打开就落到被禁选项 */
+const defaultVideoModelId = computed(() =>
+  pickDefaultVideoModel(
+    realPersonRisk.value
+      ? videoModelOptions.value.filter((item) => !/seedance/i.test(item.model))
+      : videoModelOptions.value,
+  ),
+);
+
 const effectiveVideoModelId = computed(
-  () =>
-    canvasVideoModelId.value ?? pickDefaultVideoModel(videoModelOptions.value),
+  () => canvasVideoModelId.value ?? defaultVideoModelId.value,
 );
 
 const videoModelSelectOptions = computed(() => {
   const fallback = canvasVideoModelId.value
     ? undefined
-    : pickDefaultVideoModel(videoModelOptions.value);
-  return videoModelOptions.value.map((item) => ({
-    ...item,
-    // 仅在展示层标注“默认”，不写库
-    label: item.value === fallback ? `${item.label}（默认）` : item.label,
-  }));
+    : defaultVideoModelId.value;
+  return videoModelOptions.value.map((item) => {
+    const seedance = /seedance/i.test(`${item.model} ${item.label}`);
+    const unsafe = seedance && realPersonRisk.value;
+    return {
+      ...item,
+      disabled: unsafe,
+      // “默认”只在展示层标注，不写库；“真人素材不可用”为预警标签
+      label: `${item.label}${item.value === fallback ? '（默认）' : ''}${
+        unsafe ? '（真人素材不可用）' : ''
+      }`,
+    };
+  });
+});
+
+const videoModelNotice = computed(() =>
+  invalidVideoModels.value.length > 0
+    ? `已隐藏无效视频模型配置：${invalidVideoModels.value.join('、')}（请后端修正 model 名）`
+    : '',
+);
+
+const videoModelSelectTitle = computed(() => {
+  const parts: string[] = [];
+  if (videoModelsError.value) {
+    parts.push(videoModelsError.value);
+  }
+  if (videoModelNotice.value) {
+    parts.push(videoModelNotice.value);
+  }
+  if (realPersonRisk.value) {
+    parts.push(
+      '当前为真人/写实画风或近期关键帧触发过真人隐私审核：Seedance 会被方舟以 InputImageSensitiveContentDetected.PrivacyInformation 拒绝，请选择 Wan。',
+    );
+  }
+  return parts.join('\n') || undefined;
 });
 
 const videoModelLabel = computed(() => {
@@ -211,6 +299,7 @@ async function loadVideoModels() {
       { capability: 'video', page: 1, pageSize: 500 },
       true,
     );
+    const hidden: string[] = [];
     videoModelOptions.value = (page?.items ?? [])
       .filter(
         (item) =>
@@ -219,12 +308,23 @@ async function loadVideoModels() {
           item.id !== null &&
           Boolean(item.model),
       )
+      .filter((item) => {
+        const name = (item.model ?? '').trim();
+        if (INVALID_VIDEO_MODEL_NAMES.has(name.toLowerCase())) {
+          hidden.push(name);
+          return false;
+        }
+        return true;
+      })
       .map((item) => ({
         label: `${item.model}（${item.provider || item.source || '未标注'}）`,
+        model: item.model ?? '',
         value: String(item.id),
       }));
+    invalidVideoModels.value = hidden;
   } catch (error) {
     videoModelOptions.value = [];
+    invalidVideoModels.value = [];
     videoModelsError.value = errorText(error, '视频模型加载失败');
   } finally {
     videoModelsLoading.value = false;
@@ -248,7 +348,11 @@ async function changeCanvasVideoModel(value: unknown) {
     if (String(currentCanvasId.value) !== String(canvasId)) {
       return;
     }
-    const persisted = updated?.videoModelId ?? null;
+    // 后端返回体缺字段时保留本次选择，避免已保存却回退默认
+    const persisted =
+      updated && updated.videoModelId !== undefined
+        ? updated.videoModelId
+        : next;
     canvasVideoModelId.value = persisted ?? undefined;
     canvasList.value = canvasList.value.map((item) =>
       item.id === canvasId ? { ...item, videoModelId: persisted } : item,
@@ -920,6 +1024,8 @@ watch(
     agentOpen.value = false;
     store.resetGraph();
     await store.loadBlueprints().catch(() => undefined);
+    shotMedia.resetRealPersonFailure();
+    void loadProjectStyle();
     void loadVideoModels();
     await loadList();
   },
@@ -953,7 +1059,7 @@ watch(
         :disabled="!currentCanvasId || !videoModelOptions.length"
         :loading="videoModelsLoading || videoModelSaving"
         :options="videoModelSelectOptions"
-        :title="videoModelsError || undefined"
+        :title="videoModelSelectTitle"
         :value="effectiveVideoModelId"
         class="canvas-surface__video-model"
         placeholder="视频模型"
@@ -1107,6 +1213,7 @@ watch(
       :node-label="mediaActionNode.data.label"
       :shot-id="mediaAction.shotId"
       :type="mediaAction.type"
+      :real-person-risk="realPersonRisk"
       :video-model-id="effectiveVideoModelId"
       :video-model-label="videoModelLabel"
       @close="mediaAction = undefined"

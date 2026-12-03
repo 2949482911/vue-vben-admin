@@ -19,6 +19,7 @@ import {
   Image,
   Input,
   message,
+  Modal,
   Popconfirm,
   Radio,
   Spin,
@@ -62,9 +63,7 @@ const saving = ref(false);
 const saveError = ref('');
 
 const hasCustom = computed(() => customPrompt.value.trim().length > 0);
-const canSave = computed(
-  () => Boolean(selectedCode.value) || hasCustom.value,
-);
+const canSave = computed(() => Boolean(selectedCode.value) || hasCustom.value);
 
 /** 未显式设置时展示实际生效的默认画风；不写入 current，只作提示 */
 const effectiveHint = computed(() => {
@@ -106,7 +105,7 @@ const saveDisabledReason = computed(() => {
   if (canSave.value) {
     return '';
   }
-  if (view.value && !view.value.presets.length) {
+  if (view.value && view.value.presets.length === 0) {
     return '暂无可用画风：请先补系统字典 ai_visual_style，或在下方填写自定义提示词';
   }
   return '请选择预设或填写自定义提示词';
@@ -214,25 +213,42 @@ function beforeReferenceUpload(file: File) {
   return false;
 }
 
+/** 保存画风会触发后端失效关键帧/段视频选中，先让用户明确确认 */
+function confirmStyleChange(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      cancelText: '取消',
+      content:
+        '保存后将清空所有分镜的关键帧/段视频选中与媒体指针，需要重新生成。',
+      okText: '继续保存',
+      onCancel: () => resolve(false),
+      onOk: () => resolve(true),
+      title: '确认切换项目画风？',
+    });
+  });
+}
+
 async function save() {
   if (!props.novelId || saveDisabledReason.value) {
+    return;
+  }
+  if (!(await confirmStyleChange())) {
     return;
   }
   saving.value = true;
   saveError.value = '';
   try {
-    if (selectedCode.value) {
-      await aiAssetProjectApi.saveProjectVisualStyle(props.novelId, {
-        code: selectedCode.value,
-        styleReferenceMaterialId: referenceMaterialId.value,
-      });
-    } else {
-      await aiAssetProjectApi.saveProjectVisualStyle(props.novelId, {
-        negativePrompt: customNegative.value.trim() || undefined,
-        prompt: customPrompt.value.trim(),
-        styleReferenceMaterialId: referenceMaterialId.value,
-      });
-    }
+    const payload = selectedCode.value
+      ? {
+          code: selectedCode.value,
+          styleReferenceMaterialId: referenceMaterialId.value,
+        }
+      : {
+          negativePrompt: customNegative.value.trim() || undefined,
+          prompt: customPrompt.value.trim(),
+          styleReferenceMaterialId: referenceMaterialId.value,
+        };
+    await aiAssetProjectApi.saveProjectVisualStyle(props.novelId, payload);
     await reloadAndNotify();
     message.success('项目画风已保存');
   } catch (error) {
@@ -367,10 +383,7 @@ watch(
                   :disabled="referenceUploading"
                   :show-upload-list="false"
                 >
-                  <Button
-                    :loading="referenceUploading"
-                    size="small"
-                  >
+                  <Button :loading="referenceUploading" size="small">
                     <template #icon><UploadOutlined /></template>
                     更换样图
                   </Button>
@@ -413,12 +426,7 @@ watch(
             </div>
           </section>
 
-          <Alert
-            v-if="saveError"
-            :message="saveError"
-            type="error"
-            show-icon
-          />
+          <Alert v-if="saveError" :message="saveError" type="error" show-icon />
         </template>
       </div>
     </Spin>
@@ -428,14 +436,12 @@ watch(
       <Popconfirm
         :disabled="notReady || Boolean(loadError) || saving"
         cancel-text="取消"
+        description="将清空所有分镜的关键帧/段视频选中与媒体指针，需要重新生成。"
         ok-text="清除"
         title="清除项目画风？"
         @confirm="clearStyle"
       >
-        <Button
-          danger
-          :disabled="notReady || Boolean(loadError) || saving"
-        >
+        <Button danger :disabled="notReady || Boolean(loadError) || saving">
           清除风格
         </Button>
       </Popconfirm>

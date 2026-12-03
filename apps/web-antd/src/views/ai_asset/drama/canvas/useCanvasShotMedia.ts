@@ -2,6 +2,7 @@ import type { DramaApiError } from '../error';
 
 import type {
   CanvasShotGenerateRequest,
+  CanvasShotGenerateResult,
   CanvasShotSaveRequest,
   CanvasShotStatus,
 } from '#/api/models/ai_asset_canvas';
@@ -27,6 +28,13 @@ export type ShotGenerateType = 'keyframe' | 'segment-video' | 'video';
 const POLL_INTERVAL = 5000;
 const FORCE_POLL_MS = 180_000;
 
+// 方舟对真人素材的隐私审核拒绝：Seedance 在提交阶段直接 400，take 不计费。
+const REAL_PERSON_BLOCK_RE =
+  /InputImageSensitiveContentDetected|PrivacyInformation|SensitiveContent|真人.*(?:审核|检测|隐私)/i;
+
+/** 本次会话内出现过真人素材审核失败；用于画布顶部对 Seedance 预警 */
+const realPersonFailure = ref(false);
+
 const states = reactive<Record<string, ShotMediaState>>({});
 const clock = ref(Date.now());
 const pausedKeys = new Set<string>();
@@ -44,10 +52,31 @@ function stateFor(canvasId: number | string, shotId: number | string) {
   return states[key];
 }
 
+/** 扫描 take 的供应商原始错误，命中真人隐私审核则置位会话级预警 */
+function scanRealPersonFailure(status?: CanvasShotStatus) {
+  const takes = [
+    ...(status?.keyframeTakes ?? []),
+    ...(status?.segmentTakes ?? []),
+    ...(status?.videoTakes ?? []),
+  ];
+  if (takes.some((take) => REAL_PERSON_BLOCK_RE.test(take.errorMsg ?? ''))) {
+    realPersonFailure.value = true;
+  }
+}
+
+/** 提交阶段（接口直接 400）也记入会话级预警，避免切换模型后丢失 */
+export function noteGenerationFailure(message?: string) {
+  if (message && REAL_PERSON_BLOCK_RE.test(message)) {
+    realPersonFailure.value = true;
+  }
+}
+
+export function resetRealPersonFailure() {
+  realPersonFailure.value = false;
+}
+
 export function normalizedShotCode(value?: null | string) {
-  return String(value ?? '')
-    .replaceAll(/[-_\s]/g, '')
-    .toLowerCase();
+  return (value ?? '').replaceAll(/[-_\s]/g, '').toLowerCase();
 }
 
 export function isShotGenerating(status?: CanvasShotStatus) {
@@ -80,12 +109,17 @@ export function otherBlockerReason(status?: CanvasShotStatus) {
   return (status?.blockers ?? [])
     .filter((blocker) => blocker !== segmentBlocker)
     .map((blocker) =>
-      blocker.action ? `${blocker.message}（${blocker.action}）` : blocker.message,
+      blocker.action
+        ? `${blocker.message}（${blocker.action}）`
+        : blocker.message,
     )
     .join('；');
 }
 
-export function shotTakeId(take: { id?: number | string; takeId?: number | string }) {
+export function shotTakeId(take: {
+  id?: number | string;
+  takeId?: number | string;
+}) {
   return take.takeId ?? take.id;
 }
 
@@ -99,7 +133,9 @@ export function segmentVideoBlockReason(status?: CanvasShotStatus) {
         normalizedShotCode(blocker.code) !== 'keyframenotapproved',
     )
     .map((blocker) =>
-      blocker.action ? `${blocker.message}（${blocker.action}）` : blocker.message,
+      blocker.action
+        ? `${blocker.message}（${blocker.action}）`
+        : blocker.message,
     )
     .join('；');
 }
@@ -160,11 +196,9 @@ function ensureClock() {
 }
 
 function maybeStopClock() {
-  if (!Object.values(states).some((state) => state.timer)) {
-    if (clockTimer) {
-      clearInterval(clockTimer);
-      clockTimer = undefined;
-    }
+  if (!Object.values(states).some((state) => state.timer) && clockTimer) {
+    clearInterval(clockTimer);
+    clockTimer = undefined;
   }
 }
 
@@ -202,6 +236,7 @@ async function refresh(
       canvasId,
       shotId,
     );
+    scanRealPersonFailure(state.status);
     state.error = undefined;
     if (isGenerating(state.status) && !state.startedAt) {
       state.startedAt = Date.now();
@@ -247,24 +282,26 @@ async function triggerGenerate(
   state.error = undefined;
   state.forceUntil = Date.now() + FORCE_POLL_MS;
   state.startedAt = Date.now();
-  const result =
-    type === 'keyframe'
-      ? await aiAssetCanvasApi.generateCanvasShotKeyframe(
-          canvasId,
-          shotId,
-          payload,
-        )
-      : type === 'segment-video'
-        ? await aiAssetCanvasApi.generateCanvasSegmentVideo(
-            canvasId,
-            shotId,
-            payload,
-          )
-        : await aiAssetCanvasApi.generateCanvasShotVideo(
-            canvasId,
-            shotId,
-            payload,
-          );
+  let result: CanvasShotGenerateResult;
+  if (type === 'keyframe') {
+    result = await aiAssetCanvasApi.generateCanvasShotKeyframe(
+      canvasId,
+      shotId,
+      payload,
+    );
+  } else if (type === 'segment-video') {
+    result = await aiAssetCanvasApi.generateCanvasSegmentVideo(
+      canvasId,
+      shotId,
+      payload,
+    );
+  } else {
+    result = await aiAssetCanvasApi.generateCanvasShotVideo(
+      canvasId,
+      shotId,
+      payload,
+    );
+  }
   await refresh(canvasId, shotId);
   startPolling(canvasId, shotId);
   return result;
@@ -341,10 +378,7 @@ function setStatus(
   state.error = undefined;
 }
 
-function shotState(
-  canvasId?: number | string,
-  shotId?: number | string,
-) {
+function shotState(canvasId?: number | string, shotId?: number | string) {
   if (!canvasId || shotId === undefined || shotId === null || shotId === '') {
     return undefined;
   }
@@ -406,7 +440,10 @@ export function useCanvasShotMedia() {
     approveKeyframe,
     elapsedSeconds,
     ensureStatus,
+    noteGenerationFailure,
+    realPersonFailure,
     refresh,
+    resetRealPersonFailure,
     saveShot,
     selectTake,
     setStatus,

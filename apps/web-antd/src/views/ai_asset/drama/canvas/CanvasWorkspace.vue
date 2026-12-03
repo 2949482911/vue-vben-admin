@@ -113,13 +113,15 @@ const needsEntities = computed(() =>
 const needsEntityLibrary = computed(
   () => needsEntities.value || (!node.value && props.focusMode === 'entity'),
 );
-const effectiveMaterialType = computed<MaterialType | undefined>(() =>
-  mediaKind.value
-    ? mediaKind.value
-    : !node.value && props.focusMode === 'material'
-      ? libraryType.value
-      : undefined,
-);
+const effectiveMaterialType = computed<MaterialType | undefined>(() => {
+  if (mediaKind.value) {
+    return mediaKind.value;
+  }
+  if (!node.value && props.focusMode === 'material') {
+    return libraryType.value;
+  }
+  return undefined;
+});
 const bindingTitle = computed(() => {
   if (mediaKind.value) {
     return '绑定素材';
@@ -175,30 +177,23 @@ const shotMediaState = computed(() =>
 const shotStatus = computed(() => shotMediaState.value?.status);
 const shotGenerating = computed(() => isShotGenerating(shotStatus.value));
 const shotElapsed = computed(() =>
-  shotId.value
-    ? shotMedia.elapsedSeconds(store.canvas?.id, shotId.value)
-    : 0,
+  shotId.value ? shotMedia.elapsedSeconds(store.canvas?.id, shotId.value) : 0,
 );
 const shotMediaError = computed(() =>
-  shotMediaState.value?.error
-    ? formatApiError(shotMediaState.value.error)
-    : '',
+  shotMediaState.value?.error ? formatApiError(shotMediaState.value.error) : '',
 );
 const keyframeTakeSelected = computed(() =>
   Boolean(shotStatus.value?.keyframeTakes?.some((take) => take.isSelected)),
 );
-const keyframeApproved = computed(
-  () => Boolean(shotMediaState.value?.approved || keyframeTakeSelected.value),
+const keyframeApproved = computed(() =>
+  Boolean(shotMediaState.value?.approved || keyframeTakeSelected.value),
 );
 const canApproveKeyframe = computed(
-  () =>
-    canApproveShotKeyframe(shotStatus.value) && !keyframeApproved.value,
+  () => canApproveShotKeyframe(shotStatus.value) && !keyframeApproved.value,
 );
 const segmentBlocker = computed(() => segmentModeBlocker(shotStatus.value));
 const segmentMode = computed(() => Boolean(segmentBlocker.value));
-const otherBlockReason = computed(() =>
-  otherBlockerReason(shotStatus.value),
-);
+const otherBlockReason = computed(() => otherBlockerReason(shotStatus.value));
 const videoBlockReason = computed(() =>
   segmentMode.value
     ? segmentVideoBlockReason(shotStatus.value)
@@ -206,6 +201,11 @@ const videoBlockReason = computed(() =>
 );
 const segmentShotCount = computed(
   () => shotStatus.value?.segmentShotCount ?? 0,
+);
+const keyframeActionLabel = computed(() =>
+  shotStatus.value?.keyframeUrl || shotStatus.value?.keyframeThumbnailUrl
+    ? '重出关键帧'
+    : '生成关键帧',
 );
 const shotBlockers = computed(() => shotStatus.value?.blockers ?? []);
 const selectingTakeId = ref('');
@@ -261,10 +261,13 @@ const entityOptions = computed<EntityOption[]>(() => {
   }
   return [
     ...(graph.characters ?? []).map((item) => ({
-      hasImage: Boolean(item.hasImage || item.avatarUrl || item.materialThumbnailUrl),
+      hasImage: Boolean(
+        item.hasImage || item.avatarUrl || item.materialThumbnailUrl,
+      ),
       id: item.id,
       name: item.name,
-      refUrl: item.avatarUrl || item.materialThumbnailUrl || item.materialUrl || '',
+      refUrl:
+        item.avatarUrl || item.materialThumbnailUrl || item.materialUrl || '',
       type: 'character' as const,
       typeLabel: ENTITY_TYPE_LABELS.character,
     })),
@@ -397,7 +400,7 @@ async function bindMaterial(material: MaterialItem) {
     assetId: String(material.id),
     referenceIds: [material.id],
     details: {
-      ...(node.value?.data.details ?? {}),
+      ...node.value?.data.details,
       materialId: material.id,
       materialName: material.name ?? '',
       materialType: material.materialType ?? mediaKind.value,
@@ -421,7 +424,7 @@ async function applyEntity(entity: EntityOption) {
   }
   await persist({
     details: {
-      ...(node.value?.data.details ?? {}),
+      ...node.value?.data.details,
       entityId: entity.id,
       entityName: entity.name,
       entityType: entity.type,
@@ -538,7 +541,10 @@ onBeforeUnmount(() => {
           <div v-if="materialLoading" class="canvas-workspace__hint">
             素材加载中…
           </div>
-          <div v-else-if="materialError" class="canvas-workspace__hint is-error">
+          <div
+            v-else-if="materialError"
+            class="canvas-workspace__hint is-error"
+          >
             {{ materialError }}
           </div>
           <Empty
@@ -573,7 +579,11 @@ onBeforeUnmount(() => {
                   {{ materialStatusText(material.status) }} · #{{ material.id }}
                 </span>
               </span>
-              <Tag v-if="isBoundMaterial(material)" :bordered="false" color="blue">
+              <Tag
+                v-if="isBoundMaterial(material)"
+                :bordered="false"
+                color="blue"
+              >
                 已绑定
               </Tag>
             </button>
@@ -592,7 +602,9 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <template v-else-if="needsEntities || (!node && focusMode === 'entity')">
+        <template
+          v-else-if="needsEntities || (!node && focusMode === 'entity')"
+        >
           <div v-if="entityLoading" class="canvas-workspace__hint">
             项目实体加载中…
           </div>
@@ -600,12 +612,12 @@ onBeforeUnmount(() => {
             {{ entityError }}
           </div>
           <template v-else>
-            <div
-              v-if="appliedEntityName"
-              class="canvas-workspace__applied"
-            >
+            <div v-if="appliedEntityName" class="canvas-workspace__applied">
               已应用：{{ appliedEntityName }}（{{ appliedEntityType }}）
-              <Tag :bordered="false" :color="appliedEntityHasImage ? 'blue' : 'default'">
+              <Tag
+                :bordered="false"
+                :color="appliedEntityHasImage ? 'blue' : 'default'"
+              >
                 {{ appliedEntityHasImage ? '有参考图' : '无参考图' }}
               </Tag>
             </div>
@@ -640,12 +652,19 @@ onBeforeUnmount(() => {
                   {{ entity.name.slice(0, 1) }}
                 </span>
                 <span class="canvas-workspace__item-main">
-                  <span class="canvas-workspace__item-name">{{ entity.name }}</span>
+                  <span class="canvas-workspace__item-name">{{
+                    entity.name
+                  }}</span>
                   <span class="canvas-workspace__item-meta">
-                    {{ entity.typeLabel }} · {{ entity.hasImage ? '有参考图' : '无参考图' }}
+                    {{ entity.typeLabel }} ·
+                    {{ entity.hasImage ? '有参考图' : '无参考图' }}
                   </span>
                 </span>
-                <Tag v-if="isAppliedEntity(entity)" :bordered="false" color="blue">
+                <Tag
+                  v-if="isAppliedEntity(entity)"
+                  :bordered="false"
+                  color="blue"
+                >
                   已应用
                 </Tag>
               </button>
@@ -658,7 +677,9 @@ onBeforeUnmount(() => {
 
         <template v-else-if="node && nodeKind === 'text'">
           <div class="canvas-workspace__readonly">
-            <div><span>body</span><b>{{ node.data.body || '—' }}</b></div>
+            <div>
+              <span>body</span><b>{{ node.data.body || '—' }}</b>
+            </div>
           </div>
           <Button
             :disabled="!store.episodeId || !node.data.body?.trim()"
@@ -681,9 +702,15 @@ onBeforeUnmount(() => {
 
         <template v-else-if="node && nodeKind === 'shot'">
           <div class="canvas-workspace__readonly">
-            <div><span>label</span><b>{{ node.data.label }}</b></div>
-            <div><span>body</span><b>{{ node.data.body || '—' }}</b></div>
-            <div><span>status</span><b>{{ node.data.nodeStatus || 'ready' }}</b></div>
+            <div>
+              <span>label</span><b>{{ node.data.label }}</b>
+            </div>
+            <div>
+              <span>body</span><b>{{ node.data.body || '—' }}</b>
+            </div>
+            <div>
+              <span>status</span><b>{{ node.data.nodeStatus || 'ready' }}</b>
+            </div>
           </div>
           <template v-if="shotId">
             <div class="canvas-workspace__shot-status">
@@ -699,11 +726,7 @@ onBeforeUnmount(() => {
               >
                 分镜确认 {{ shotStatus.storyboardStatus }}
               </Tag>
-              <Tag
-                v-if="shotGenerating"
-                :bordered="false"
-                color="processing"
-              >
+              <Tag v-if="shotGenerating" :bordered="false" color="processing">
                 生成中{{ shotElapsed ? ` · ${shotElapsed}s` : '' }}
               </Tag>
               <Tag v-if="keyframeApproved" :bordered="false" color="success">
@@ -756,14 +779,19 @@ onBeforeUnmount(() => {
             </ul>
             <CanvasShotTakes
               :selecting-take-id="selectingTakeId"
-              :selected-url="shotStatus?.keyframeUrl || shotStatus?.keyframeThumbnailUrl"
+              :selected-url="
+                shotStatus?.keyframeUrl || shotStatus?.keyframeThumbnailUrl
+              "
               :takes="shotStatus?.keyframeTakes"
               kind="keyframe"
               @select="selectTake($event, 'keyframe')"
             />
             <CanvasShotTakes
               :selecting-take-id="selectingTakeId"
-              :selected-url="shotStatus?.segmentVideoUrl || shotStatus?.segmentVideoThumbnailUrl"
+              :selected-url="
+                shotStatus?.segmentVideoUrl ||
+                shotStatus?.segmentVideoThumbnailUrl
+              "
               :takes="shotStatus?.segmentTakes"
               kind="segment-video"
               @select="selectTake($event, 'segment-video')"
@@ -774,13 +802,18 @@ onBeforeUnmount(() => {
                 size="small"
                 @click="requestShotAction('keyframe')"
               >
-                重新出图
+                {{ keyframeActionLabel }}
               </Button>
               <Button
                 :disabled="Boolean(videoBlockReason) || shotGenerating"
-                :title="videoBlockReason || (segmentMode ? '生成本段视频' : '生成真实视频')"
+                :title="
+                  videoBlockReason ||
+                  (segmentMode ? '生成本段视频' : '生成真实视频')
+                "
                 size="small"
-                @click="requestShotAction(segmentMode ? 'segment-video' : 'video')"
+                @click="
+                  requestShotAction(segmentMode ? 'segment-video' : 'video')
+                "
               >
                 {{ segmentMode ? '生成本段' : '生成视频' }}
               </Button>

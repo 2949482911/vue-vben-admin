@@ -7,11 +7,17 @@ import { aiAssetApi } from '#/api';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 
 import { formatApiError, parseApiError } from '../error';
-import { normalizedShotCode, useCanvasShotMedia } from './useCanvasShotMedia';
+import {
+  normalizedShotCode,
+  noteGenerationFailure,
+  useCanvasShotMedia,
+} from './useCanvasShotMedia';
 
 const props = defineProps<{
   canvasId?: string;
   nodeLabel: string;
+  /** 项目画风为真人/写实，或近期关键帧触发过真人隐私审核 */
+  realPersonRisk?: boolean;
   shotId: string;
   type: 'keyframe' | 'segment-video' | 'video';
   /** 画布级视频模型；由 CanvasSurface 顶部工具栏统一选择 */
@@ -101,6 +107,28 @@ const videoModelText = computed(
     props.videoModelLabel ||
     (hasVideoModel.value ? String(props.videoModelId) : ''),
 );
+const modelIsSeedance = computed(() =>
+  /seedance/i.test(`${props.videoModelLabel ?? ''}`),
+);
+const showSeedanceWarning = computed(
+  () =>
+    isVideoGenerate.value &&
+    props.realPersonRisk === true &&
+    modelIsSeedance.value,
+);
+/** 上次生成失败原因来自 take 的供应商原始错误，重开弹窗/切换模型不丢 */
+const currentTakes = computed(() => {
+  if (props.type === 'keyframe') {
+    return status.value?.keyframeTakes ?? [];
+  }
+  if (props.type === 'segment-video') {
+    return status.value?.segmentTakes ?? [];
+  }
+  return status.value?.videoTakes ?? [];
+});
+const lastTakeFailure = computed(
+  () => currentTakes.value.find((take) => take.errorMsg)?.errorMsg ?? '',
+);
 const canSubmit = computed(
   () =>
     Boolean(props.canvasId) &&
@@ -122,7 +150,10 @@ const tailFrameLabel = computed(() => {
 });
 const actionLabel = computed(() => {
   if (props.type === 'keyframe') {
-    return '重新出图';
+    const hasKeyframe = Boolean(
+      status.value?.keyframeUrl || status.value?.keyframeThumbnailUrl,
+    );
+    return hasKeyframe ? '重出关键帧' : '生成关键帧';
   }
   return props.type === 'segment-video' ? '生成本段视频' : '生成视频';
 });
@@ -249,6 +280,7 @@ async function submit() {
     emit('close');
   } catch (error_) {
     const info = parseApiError(error_);
+    noteGenerationFailure(info.message);
     error.value =
       info.notReady || /static resource|接口未就绪/i.test(info.message)
         ? '接口未就绪'
@@ -306,6 +338,19 @@ async function submit() {
       </span>
     </div>
 
+    <Alert
+      v-if="showSeedanceWarning"
+      message="Seedance 不适用于真人素材"
+      show-icon
+      type="warning"
+    >
+      <template #description>
+        当前项目为真人/写实画风，或近期关键帧触发过真人隐私审核；提交会被供应商以
+        InputImageSensitiveContentDetected.PrivacyInformation 拒绝（take
+        不计费）。建议在画布顶部切换 Wan。
+      </template>
+    </Alert>
+
     <div v-if="type === 'segment-video'" class="canvas-shot-media__chain">
       <div class="canvas-shot-media__chain-row">
         <span>首尾帧衔接</span>
@@ -351,6 +396,16 @@ async function submit() {
       {{ submitBlockedHint }}
     </div>
 
+    <Alert
+      v-if="lastTakeFailure && !error"
+      :message="`上次生成失败：${lastTakeFailure}`"
+      show-icon
+      type="error"
+    >
+      <template #description>
+        供应商原始错误已保留；切换视频模型不会清除该记录，重试前请先处理原因。
+      </template>
+    </Alert>
     <Alert v-if="error" :message="error" show-icon type="error" />
     <div v-if="loading" class="canvas-shot-media__hint">提交中，请勿关闭…</div>
   </Modal>

@@ -65,12 +65,22 @@ function canSelect(take: CanvasShotTake) {
             已选用
           </Tag>
         </div>
-        <div v-if="take.errorMsg" class="canvas-shot-takes__error">
+        <div
+          v-if="take.errorMsg"
+          class="canvas-shot-takes__error"
+          :title="take.errorMsg"
+        >
+          <span class="canvas-shot-takes__error-label">供应商错误</span>
           {{ take.errorMsg }}
+        </div>
+        <div v-else-if="isFailed(take)" class="canvas-shot-takes__error">
+          生成失败（供应商未返回错误详情）
         </div>
         <Button
           v-else
-          :disabled="!canSelect(take) || Boolean(selectingTakeId) || isSelected(take)"
+          :disabled="
+            !canSelect(take) || Boolean(selectingTakeId) || isSelected(take)
+          "
           :loading="selectingTakeId === String(takeId(take))"
           size="small"
           title="将标记为通过并选用（一次操作）"
@@ -135,9 +145,18 @@ function canSelect(take: CanvasShotTake) {
   }
 
   &__error {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 6;
     font-size: 10px;
     color: hsl(var(--destructive));
     word-break: break-all;
+    -webkit-box-orient: vertical;
+  }
+
+  &__error-label {
+    display: block;
+    font-weight: 600;
   }
 }
 </style>

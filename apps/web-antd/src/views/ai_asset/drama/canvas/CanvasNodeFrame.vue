@@ -88,8 +88,7 @@ const shotInfo = computed(() => {
       typeof details.durationSeconds === 'number'
         ? details.durationSeconds
         : undefined,
-    sceneName:
-      typeof details.sceneName === 'string' ? details.sceneName : '',
+    sceneName: typeof details.sceneName === 'string' ? details.sceneName : '',
     shotId: String(shotId),
   };
 });
@@ -116,25 +115,20 @@ const shotElapsed = computed(() =>
     : 0,
 );
 const shotMediaError = computed(() =>
-  shotMediaState.value?.error
-    ? formatApiError(shotMediaState.value.error)
-    : '',
+  shotMediaState.value?.error ? formatApiError(shotMediaState.value.error) : '',
 );
 const keyframeTakeSelected = computed(() =>
   Boolean(shotStatus.value?.keyframeTakes?.some((take) => take.isSelected)),
 );
-const keyframeApproved = computed(
-  () => Boolean(shotMediaState.value?.approved || keyframeTakeSelected.value),
+const keyframeApproved = computed(() =>
+  Boolean(shotMediaState.value?.approved || keyframeTakeSelected.value),
 );
 const canApproveKeyframe = computed(
-  () =>
-    canApproveShotKeyframe(shotStatus.value) && !keyframeApproved.value,
+  () => canApproveShotKeyframe(shotStatus.value) && !keyframeApproved.value,
 );
 const segmentBlocker = computed(() => segmentModeBlocker(shotStatus.value));
 const segmentMode = computed(() => Boolean(segmentBlocker.value));
-const otherBlockReason = computed(() =>
-  otherBlockerReason(shotStatus.value),
-);
+const otherBlockReason = computed(() => otherBlockerReason(shotStatus.value));
 const videoBlockReason = computed(() =>
   segmentMode.value
     ? segmentVideoBlockReason(shotStatus.value)
@@ -142,6 +136,11 @@ const videoBlockReason = computed(() =>
 );
 const segmentShotCount = computed(
   () => shotStatus.value?.segmentShotCount ?? 0,
+);
+const keyframeActionLabel = computed(() =>
+  shotStatus.value?.keyframeUrl || shotStatus.value?.keyframeThumbnailUrl
+    ? '重出关键帧'
+    : '生成关键帧',
 );
 const selectingTakeId = ref('');
 
@@ -211,9 +210,12 @@ const canOutputVideo = computed(() =>
 const shotSceneInfo = computed(() =>
   shotInfo.value ? store.shotSceneInfo[shotInfo.value.shotId] : undefined,
 );
-const shotSceneName = computed(() => shotSceneInfo.value?.assetName || '待关联');
+const shotSceneName = computed(
+  () => shotSceneInfo.value?.assetName || '待关联',
+);
 const shotSceneScript = computed(() => {
-  const script = shotSceneInfo.value?.scriptName || shotInfo.value?.sceneName || '';
+  const script =
+    shotSceneInfo.value?.scriptName || shotInfo.value?.sceneName || '';
   return script && script !== shotSceneName.value ? script : '';
 });
 const shotCamera = computed(() => detailText('camera') || '待关联');
@@ -266,9 +268,7 @@ const videoSourceLabel = computed(() => {
     const segmentSeq = videoDetails.value.segmentSeq ?? '—';
     const shotSeq =
       videoDetails.value.shotSeq ?? videoDetails.value.shotId ?? '';
-    return shotSeq
-      ? `段${segmentSeq} · 分镜${shotSeq}`
-      : `段${segmentSeq}`;
+    return shotSeq ? `段${segmentSeq} · 分镜${shotSeq}` : `段${segmentSeq}`;
   }
   if (sourceType === 'upload') {
     return '上传素材';
@@ -310,9 +310,7 @@ async function addToTimeline() {
 
 const timelineItems = computed(() => {
   const value = props.data.details?.items;
-  return Array.isArray(value)
-    ? (value as Array<Record<string, unknown>>)
-    : [];
+  return Array.isArray(value) ? (value as Array<Record<string, unknown>>) : [];
 });
 const timelineRows = computed(() =>
   timelineItems.value.map((item) => {
@@ -335,8 +333,7 @@ const timelineTotal = computed(() =>
   ),
 );
 const timelineCompose = computed(() =>
-  props.data.details?.compose &&
-  typeof props.data.details.compose === 'object'
+  props.data.details?.compose && typeof props.data.details.compose === 'object'
     ? (props.data.details.compose as Record<string, unknown>)
     : undefined,
 );
@@ -456,7 +453,10 @@ function bodyText() {
 <template>
   <article
     class="canvas-node"
-    :class="[`canvas-node--${data.kind}`, { 'is-selected': selected, 'is-reserved': isReserved }]"
+    :class="[
+      `canvas-node--${data.kind}`,
+      { 'is-selected': selected, 'is-reserved': isReserved },
+    ]"
   >
     <Handle
       v-for="(port, index) in blueprint?.inputs ?? []"
@@ -493,7 +493,9 @@ function bodyText() {
         />
       </template>
       <template v-else>
-        <span class="canvas-node__label" @dblclick="beginEdit">{{ data.label }}</span>
+        <span class="canvas-node__label" @dblclick="beginEdit">{{
+          data.label
+        }}</span>
         <button
           class="canvas-node__icon"
           type="button"
@@ -516,7 +518,12 @@ function bodyText() {
 
     <div class="canvas-node__body">
       <textarea
-        v-if="data.kind === 'text' || data.kind === 'prompt' || data.kind === 'storyboard' || data.kind === 'workflow'"
+        v-if="
+          data.kind === 'text' ||
+          data.kind === 'prompt' ||
+          data.kind === 'storyboard' ||
+          data.kind === 'workflow'
+        "
         v-model="bodyDraft"
         class="canvas-node__textarea nodrag"
         placeholder="输入文本 / 脚本 / 提示词"
@@ -552,7 +559,11 @@ function bodyText() {
             preload="metadata"
           ></video>
           <div class="canvas-node__shot-hint">
-            本段视频{{ shotStatus.segmentShotCount ? `（${shotStatus.segmentShotCount} 镜）` : '' }}
+            本段视频{{
+              shotStatus.segmentShotCount
+                ? `（${shotStatus.segmentShotCount} 镜）`
+                : ''
+            }}
           </div>
         </div>
         <div v-else-if="shotStatus?.videoUrl" class="canvas-node__shot-media">
@@ -575,11 +586,15 @@ function bodyText() {
           />
         </div>
         <div
-          v-else-if="shotStatus?.keyframeThumbnailUrl || shotStatus?.keyframeUrl"
+          v-else-if="
+            shotStatus?.keyframeThumbnailUrl || shotStatus?.keyframeUrl
+          "
           class="canvas-node__shot-media"
         >
           <img
-            :src="shotStatus.keyframeThumbnailUrl || shotStatus.keyframeUrl || ''"
+            :src="
+              shotStatus.keyframeThumbnailUrl || shotStatus.keyframeUrl || ''
+            "
             alt=""
             class="canvas-node__shot-image"
           />
@@ -588,10 +603,9 @@ function bodyText() {
           {{ shotSummary || '已绑定分镜，暂无摘要' }}
         </div>
         <div class="canvas-node__shot-tags">
-          <span
-            v-for="name in shotInfo.characters"
-            :key="name"
-          >{{ name }}</span>
+          <span v-for="name in shotInfo.characters" :key="name">{{
+            name
+          }}</span>
           <button
             class="canvas-node__shot-chip"
             :title="shotSceneScript ? `脚本场景：${shotSceneScript}` : ''"
@@ -600,10 +614,18 @@ function bodyText() {
           >
             场景 · {{ shotSceneName }}
           </button>
-          <button class="canvas-node__shot-chip" type="button" @click.stop="openShotEditor">
+          <button
+            class="canvas-node__shot-chip"
+            type="button"
+            @click.stop="openShotEditor"
+          >
             机位 · {{ shotCamera }}
           </button>
-          <button class="canvas-node__shot-chip" type="button" @click.stop="openShotEditor">
+          <button
+            class="canvas-node__shot-chip"
+            type="button"
+            @click.stop="openShotEditor"
+          >
             景别 · {{ shotTypeLabel }}
           </button>
           <span
@@ -615,14 +637,18 @@ function bodyText() {
         </div>
         <CanvasShotTakes
           :selecting-take-id="selectingTakeId"
-          :selected-url="shotStatus?.keyframeUrl || shotStatus?.keyframeThumbnailUrl"
+          :selected-url="
+            shotStatus?.keyframeUrl || shotStatus?.keyframeThumbnailUrl
+          "
           :takes="shotStatus?.keyframeTakes"
           kind="keyframe"
           @select="selectTake($event, 'keyframe')"
         />
         <CanvasShotTakes
           :selecting-take-id="selectingTakeId"
-          :selected-url="shotStatus?.segmentVideoUrl || shotStatus?.segmentVideoThumbnailUrl"
+          :selected-url="
+            shotStatus?.segmentVideoUrl || shotStatus?.segmentVideoThumbnailUrl
+          "
           :takes="shotStatus?.segmentTakes"
           kind="segment-video"
           @select="selectTake($event, 'segment-video')"
@@ -633,13 +659,18 @@ function bodyText() {
             type="button"
             @click.stop="requestShotAction('keyframe')"
           >
-            重新出图
+            {{ keyframeActionLabel }}
           </button>
           <button
             :disabled="Boolean(videoBlockReason) || shotGenerating"
-            :title="videoBlockReason || (segmentMode ? '生成本段视频' : '生成真实视频')"
+            :title="
+              videoBlockReason ||
+              (segmentMode ? '生成本段视频' : '生成真实视频')
+            "
             type="button"
-            @click.stop="requestShotAction(segmentMode ? 'segment-video' : 'video')"
+            @click.stop="
+              requestShotAction(segmentMode ? 'segment-video' : 'video')
+            "
           >
             {{ segmentMode ? '生成本段' : '生成视频' }}
           </button>
@@ -718,7 +749,11 @@ function bodyText() {
             >
               ↓
             </button>
-            <button type="button" title="删除" @click.stop="removeTimeline(index)">
+            <button
+              type="button"
+              title="删除"
+              @click.stop="removeTimeline(index)"
+            >
               ×
             </button>
           </div>
@@ -738,7 +773,10 @@ function bodyText() {
           </button>
         </div>
         <a
-          v-if="typeof timelineCompose?.finalUrl === 'string' && timelineCompose.finalUrl"
+          v-if="
+            typeof timelineCompose?.finalUrl === 'string' &&
+            timelineCompose.finalUrl
+          "
           :href="timelineCompose.finalUrl"
           target="_blank"
           rel="noopener"
@@ -775,7 +813,9 @@ function bodyText() {
           </button>
           <button
             :disabled="!canAddTimeline"
-            :title="canAddTimeline ? '加入剪辑条' : '仅已绑定的段视频可加入剪辑条'"
+            :title="
+              canAddTimeline ? '加入剪辑条' : '仅已绑定的段视频可加入剪辑条'
+            "
             type="button"
             @click.stop="addToTimeline"
           >
@@ -825,7 +865,9 @@ function bodyText() {
 
   &.is-selected {
     border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 2px hsl(var(--primary) / 18%), 0 8px 24px hsl(var(--foreground) / 8%);
+    box-shadow:
+      0 0 0 2px hsl(var(--primary) / 18%),
+      0 8px 24px hsl(var(--foreground) / 8%);
   }
 
   &.is-reserved {
