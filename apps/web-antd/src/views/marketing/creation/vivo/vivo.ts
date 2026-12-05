@@ -628,7 +628,6 @@ export function getVivoTableData(
             account.localAdvertiserId,
           );
 
-          // @ts-expect-error
           const landingPage: PageViewItem = getLandingPage(
             creationInfo.configData.landingPage.config.method,
             creationInfo.configData.landingPage.data,
@@ -697,7 +696,6 @@ export function getVivoTableData(
             deepLink,
             videoAttribution:
               creationInfo.configData.promotion.videoAttribution,
-            // @ts-expect-error
             pageUrl: landingPage.config?.pageUrl || '',
             pageUrlName: landingPage?.name || '',
             h5Code: creationInfo.configData.promotion.h5Code,

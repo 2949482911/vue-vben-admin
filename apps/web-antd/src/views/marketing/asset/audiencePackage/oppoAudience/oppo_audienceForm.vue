@@ -1,7 +1,12 @@
 <script lang="ts" setup>
 import type { AdOppoConfig } from '../audiencePackageType';
 
-import type { IndustryTag, PhoneSeriesItem, UnionAppsTag, WeatherShowListType } from '#/api/models';
+import type {
+  IndustryTag,
+  PhoneSeriesItem,
+  UnionAppsTag,
+  WeatherShowListType,
+} from '#/api/models';
 
 import { computed, ref, watch } from 'vue';
 
@@ -10,6 +15,8 @@ import { useVbenForm } from '@vben/common-ui';
 import { CheckboxGroup, RadioButton, RadioGroup, Select } from 'ant-design-vue';
 
 import { oppo_advertisementApi } from '#/api';
+import { prepareAudienceSchema } from '#/views/marketing/asset/audiencePackage/audienceForm';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
 
 import TreeSelector from '../TreeSelector.vue';
 import { oppoTagData } from './oppoTagData';
@@ -101,14 +108,20 @@ const getTagOptions = (key: string) => {
  * @param configKey oppoConfig 对象内部对应的属性名
  * @param fieldName 可选：Vben Form 对应的字段名（如果是纯自定义 Slot 没在 Schema 注册则不传）
  */
-const handleTargetingChange = (val: any, configKey: string, fieldName?: string) => {
+const handleTargetingChange = (
+  val: any,
+  configKey: string,
+  fieldName?: string,
+) => {
   // 判断是否切换为了“不限” (兼容 '0', 0, 999)
   if (val === '0' || val === 0 || val === '999') {
     // 1. 清空自定义的大存储对象 oppoConfig 内部的值
     if (configKey && (oppoConfig.value as any)[configKey] !== undefined) {
       // 根据原数据类型，优雅地回归初始状态
       const originVal = (oppoConfig.value as any)[configKey];
-      (oppoConfig.value as any)[configKey] = Array.isArray(originVal) ? [] : undefined;
+      (oppoConfig.value as any)[configKey] = Array.isArray(originVal)
+        ? []
+        : undefined;
     }
 
     // 2. 同步清空 Vben Form 内部收集的表单值
@@ -142,12 +155,17 @@ async function getModelList(advertiserId: string) {
   await formApi.updateSchema([
     { fieldName: 'mobileModel', componentProps: { options: modelData.value } },
   ]);
-  weatherShowListData.value = res[0].weatherShowList?.map((item: WeatherShowListType) => ({
-    label: item.weatherName,
-    value: item.weatherCode,
-  }));
+  weatherShowListData.value = res[0].weatherShowList?.map(
+    (item: WeatherShowListType) => ({
+      label: item.weatherName,
+      value: item.weatherCode,
+    }),
+  );
   await formApi.updateSchema([
-    { fieldName: 'weatherCode', componentProps: { options: weatherShowListData.value } },
+    {
+      fieldName: 'weatherCode',
+      componentProps: { options: weatherShowListData.value },
+    },
   ]);
 }
 
@@ -161,25 +179,46 @@ async function getInstallAppList(advertiserId: string) {
     value: item.id,
   }));
   await formApi.updateSchema([
-    { fieldName: 'installAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'installAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'preInstallAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'preInstallAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'unPreInstallAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'unPreInstallAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'notInstallAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'notInstallAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'yesterdayInstalledApp', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'yesterdayInstalledApp',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'installedNeverActiveAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'installedNeverActiveAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
   await formApi.updateSchema([
-    { fieldName: 'neverInstallAppList', componentProps: { options: appInstall.value } },
+    {
+      fieldName: 'neverInstallAppList',
+      componentProps: { options: appInstall.value },
+    },
   ]);
 }
 
@@ -193,7 +232,10 @@ async function getInterestTag(advertiserId: string) {
     value: item.id,
   }));
   await formApi.updateSchema([
-    { fieldName: 'interestTagsV2', componentProps: { options: industryTagData.value } },
+    {
+      fieldName: 'interestTagsV2',
+      componentProps: { options: industryTagData.value },
+    },
   ]);
 }
 
@@ -236,17 +278,24 @@ async function submitOppoConfig() {
     delStatus: oppoConfig.value.delStatus,
     region: arrayToString(oppoConfig.value.region),
     mobileModel: arrayToString(formValue.mobileModel),
-    sex: oppoConfig.value.sex !== 0 ? oppoConfig.value.sex : undefined,
-    ageNew: ageType.value === '1' ? arrayToString(oppoConfig.value.ageNew) : '999',
-    network: networkType.value === '0' ? '' : arrayToString(oppoConfig.value.network),
+    sex: oppoConfig.value.sex === 0 ? undefined : oppoConfig.value.sex,
+    ageNew:
+      ageType.value === '1' ? arrayToString(oppoConfig.value.ageNew) : '999',
+    network:
+      networkType.value === '0' ? '' : arrayToString(oppoConfig.value.network),
     installAppList: arrayToString(formValue.installAppList),
     preInstallAppList: arrayToString(formValue.preInstallAppList),
     unPreInstallAppList: arrayToString(formValue.unPreInstallAppList),
     notInstallAppList: arrayToString(formValue.notInstallAppList),
     permanentRegion: arrayToString(oppoConfig.value.permanentRegion),
-    appActive: appActiveType.value === '0' ? '999' : arrayToString(oppoConfig.value.appActive),
+    appActive:
+      appActiveType.value === '0'
+        ? '999'
+        : arrayToString(oppoConfig.value.appActive),
     appNotActive:
-      appNotActiveType.value === '0' ? '999' : arrayToString(oppoConfig.value.appNotActive),
+      appNotActiveType.value === '0'
+        ? '999'
+        : arrayToString(oppoConfig.value.appNotActive),
     interestTagsV2: arrayToString(formValue.interestTagsV2),
     unionAppId: arrayToString(formValue.unionAppId),
     unionAppIdRe: arrayToString(formValue.unionAppIdRe),
@@ -261,7 +310,9 @@ async function submitOppoConfig() {
     imeiType: oppoConfig.value.imeiType,
     yesterdayInstalledApp: arrayToString(formValue.yesterdayInstalledApp),
     weatherCode: arrayToString(formValue.weatherCode),
-    installedNeverActiveAppList: arrayToString(formValue.installedNeverActiveAppList),
+    installedNeverActiveAppList: arrayToString(
+      formValue.installedNeverActiveAppList,
+    ),
     filterConvertedAd: formValue.filterConvertedAd,
     appUninstallDays: formValue.appUninstallDays,
     neverInstallAppList: arrayToString(formValue.neverInstallAppList),
@@ -388,14 +439,21 @@ async function echoOppoConfig(params: AdOppoConfig) {
   regionType.value = regionArr.length > 0 ? '1' : '0';
   permanentRegionType.value = permanentRegionArr.length > 0 ? '1' : '0';
   // ageNew：'999' 或空视为不限
-  ageType.value = !config.ageNew || config.ageNew === '999' || config.ageNew === 999 ? '999' : '1';
+  ageType.value =
+    !config.ageNew || config.ageNew === '999' || config.ageNew === 999
+      ? '999'
+      : '1';
   // network：空字符串或无值视为不限
   networkType.value = networkArr.length > 0 ? '1' : '0';
   // appActive / appNotActive：'999' 视为不限
   appActiveType.value =
-    !config.appActive || config.appActive === '999' || config.appActive === 999 ? '0' : '1';
+    !config.appActive || config.appActive === '999' || config.appActive === 999
+      ? '0'
+      : '1';
   appNotActiveType.value =
-    !config.appNotActive || config.appNotActive === '999' || config.appNotActive === 999
+    !config.appNotActive ||
+    config.appNotActive === '999' ||
+    config.appNotActive === 999
       ? '0'
       : '1';
 
@@ -461,444 +519,471 @@ const [Form, formApi] = useVbenForm({
     labelWidth: 120,
   },
   layout: 'horizontal',
-  schema: [
-    {
-      component: 'Slot',
-      fieldName: 'region',
-      componentProps: {
-        showSearch: true,
-        allowClear: true,
-      },
-      label: '地域',
-      defaultValue: [],
-    },
-    {
-      component: 'Select',
-      fieldName: 'mobileModel',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        placeholder: '请选择',
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
+  schema: prepareAudienceSchema(
+    [
+      {
+        component: 'Slot',
+        fieldName: 'region',
+        componentProps: {
+          showSearch: true,
+          allowClear: true,
         },
-        options: [],
+        label: '地域',
+        defaultValue: [],
       },
-      label: '机型',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'sex',
-      label: '性别',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'ageList',
-      label: '年龄',
-      rules: computed(() => {
-        return ageType.value === '1' ? 'required' : '';
-      }) as any,
-    },
-    {
-      component: 'Slot',
-      fieldName: 'networkList',
-      label: '网络',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'installAppList',
-      label: '应用已安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'preInstallAppList',
-      label: '应用预安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'unPreInstallAppList',
-      label: '应用非预安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'notInstallAppList',
-      label: '应用未安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'yesterdayInstalledApp',
-      label: '前一天已安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'installedNeverActiveAppList',
-      label: '应用已安装未激活',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'neverInstallAppList',
-      label: '应用从未安装',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'permanentRegion',
-      componentProps: {
-        showSearch: true,
-        allowClear: true,
-      },
-      label: '常驻地',
-      defaultValue: [],
-    },
-    {
-      component: 'Slot',
-      fieldName: 'appActive',
-      label: '应用活跃',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'appNotActive',
-      label: '应用非活跃',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'interestTagsV2',
-      label: '兴趣标签',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'unionAppId',
-      label: '联盟AppId',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'unionAppIdRe',
-      label: '联盟App反向',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'immutable',
-      label: '定向行为',
-      rules: 'required',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'type',
-      label: '定向类型',
-      rules: 'required',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-      },
-      fieldName: 'audience',
-      label: '人群定向',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-      },
-      defaultValue: 0,
-      fieldName: 'pTargetId',
-      label: '引用人群定向',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-      },
-      defaultValue: 0,
-      fieldName: 'oppAudienceId',
-      label: '排除人群包ID',
-    },
-    {
-      component: 'InputNumber',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-        min: 0,
-        max: 365,
-        precision: 0,
-      },
-      fieldName: 'appActiveDays',
-      label: '应用活跃天数',
-    },
-    {
-      component: 'InputNumber',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-        min: 0,
-        max: 365,
-        precision: 0,
-      },
-      fieldName: 'appNotActiveDays',
-      label: '应用非活跃天数',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-      },
-      fieldName: 'audienceCount',
-      label: '人群包受众数量',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'imeiType',
-      label: 'imei类型',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        mode: 'multiple',
-        allowClear: true,
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
-        },
-        options: [],
-        placeholder: '请选择',
-      },
-      fieldName: 'weatherCode',
-      label: '天气',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        showSearch: true,
-        allowClear: true,
-        options: [
-          {
-            value: 1,
-            label: '广告',
+      {
+        component: 'Select',
+        fieldName: 'mobileModel',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          placeholder: '请选择',
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-          {
-            value: 2,
-            label: '广告组',
-          },
-          {
-            value: 3,
-            label: '广告计划',
-          },
-          {
-            value: 4,
-            label: '广告主',
-          },
-        ],
-        placeholder: '请选择',
+          options: [],
+        },
+        label: '机型',
       },
-      fieldName: 'filterConvertedAd',
-      label: '屏蔽已转化用户',
-    },
-    {
-      component: 'InputNumber',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-        min: 0,
-        max: 365,
-        precision: 0,
+      {
+        component: 'Slot',
+        fieldName: 'sex',
+        label: '性别',
       },
-      fieldName: 'appUninstallDays',
-      label: '应用未安装天数',
-    },
-    {
-      component: 'Slot',
-      fieldName: 'promoteAppInstall',
-      label: '推广应用安装',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: [
-          {
-            value: 1,
-            label: '与',
+      {
+        component: 'Slot',
+        fieldName: 'ageList',
+        label: '年龄',
+        rules: computed(() => {
+          return ageType.value === '1' ? 'required' : '';
+        }) as any,
+      },
+      {
+        component: 'Slot',
+        fieldName: 'networkList',
+        label: '网络',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-          {
-            value: 0,
-            label: '或',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'installAppList',
+        label: '应用已安装',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-        ],
-        placeholder: '请选择',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'preInstallAppList',
+        label: '应用预安装',
       },
-      defaultValue: 0,
-      fieldName: 'appActiveAndOr',
-      label: '应用活跃标签',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: [
-          {
-            value: 1,
-            label: '与',
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-          {
-            value: 0,
-            label: '或',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'unPreInstallAppList',
+        label: '应用非预安装',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-        ],
-        placeholder: '请选择',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'notInstallAppList',
+        label: '应用未安装',
       },
-      defaultValue: 0,
-      fieldName: 'appNotActiveAndOr',
-      label: '应用非活跃标签',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-      },
-      fieldName: 'historyNeverActiveAppList',
-      label: '未激活标签应用',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: [
-          {
-            value: 1,
-            label: '与',
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-          {
-            value: 0,
-            label: '或',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'yesterdayInstalledApp',
+        label: '前一天已安装',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
           },
-        ],
-        placeholder: '请选择',
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'installedNeverActiveAppList',
+        label: '应用已安装未激活',
       },
-      defaultValue: 0,
-      fieldName: 'historyNeverActiveAndOr',
-      label: '历史从未激活标签',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
+          },
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'neverInstallAppList',
+        label: '应用从未安装',
       },
-      fieldName: 'audienceIds',
-      label: '多选的正向人群包',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
+      {
+        component: 'Slot',
+        fieldName: 'permanentRegion',
+        componentProps: {
+          showSearch: true,
+          allowClear: true,
+        },
+        label: '常驻地',
+        defaultValue: [],
       },
-      fieldName: 'oppAudienceIds',
-      label: '多选的排除人群包',
-    },
-  ],
+      {
+        component: 'Slot',
+        fieldName: 'appActive',
+        label: '应用活跃',
+      },
+      {
+        component: 'Slot',
+        fieldName: 'appNotActive',
+        label: '应用非活跃',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
+          },
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'interestTagsV2',
+        label: '兴趣标签',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
+          },
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'unionAppId',
+        label: '联盟AppId',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
+          },
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'unionAppIdRe',
+        label: '联盟App反向',
+      },
+      {
+        component: 'Slot',
+        fieldName: 'immutable',
+        label: '定向行为',
+        rules: 'required',
+      },
+      {
+        component: 'Slot',
+        fieldName: 'type',
+        label: '定向类型',
+        rules: 'required',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+        },
+        fieldName: 'audience',
+        label: '人群定向',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+        },
+        defaultValue: 0,
+        fieldName: 'pTargetId',
+        label: '引用人群定向',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+        },
+        defaultValue: 0,
+        fieldName: 'oppAudienceId',
+        label: '排除人群包ID',
+      },
+      {
+        component: 'InputNumber',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+          min: 0,
+          max: 365,
+          precision: 0,
+        },
+        fieldName: 'appActiveDays',
+        label: '应用活跃天数',
+      },
+      {
+        component: 'InputNumber',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+          min: 0,
+          max: 365,
+          precision: 0,
+        },
+        fieldName: 'appNotActiveDays',
+        label: '应用非活跃天数',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+        },
+        fieldName: 'audienceCount',
+        label: '人群包受众数量',
+      },
+      {
+        component: 'Slot',
+        fieldName: 'imeiType',
+        label: 'imei类型',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          mode: 'multiple',
+          allowClear: true,
+          filterOption: (inputValue: string, option: { label: string }) => {
+            return option.label
+              .toLowerCase()
+              .includes(inputValue.toLowerCase());
+          },
+          options: [],
+          placeholder: '请选择',
+        },
+        fieldName: 'weatherCode',
+        label: '天气',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          showSearch: true,
+          allowClear: true,
+          options: [
+            {
+              value: 1,
+              label: '广告',
+            },
+            {
+              value: 2,
+              label: '广告组',
+            },
+            {
+              value: 3,
+              label: '广告计划',
+            },
+            {
+              value: 4,
+              label: '广告主',
+            },
+          ],
+          placeholder: '请选择',
+        },
+        fieldName: 'filterConvertedAd',
+        label: '屏蔽已转化用户',
+      },
+      {
+        component: 'InputNumber',
+        componentProps: {
+          allowClear: true,
+          placeholder: '请输入',
+          min: 0,
+          max: 365,
+          precision: 0,
+        },
+        fieldName: 'appUninstallDays',
+        label: '应用未安装天数',
+      },
+      {
+        component: 'Slot',
+        fieldName: 'promoteAppInstall',
+        label: '推广应用安装',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          allowClear: true,
+          options: [
+            {
+              value: 1,
+              label: '与',
+            },
+            {
+              value: 0,
+              label: '或',
+            },
+          ],
+          placeholder: '请选择',
+        },
+        defaultValue: 0,
+        fieldName: 'appActiveAndOr',
+        label: '应用活跃标签',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          allowClear: true,
+          options: [
+            {
+              value: 1,
+              label: '与',
+            },
+            {
+              value: 0,
+              label: '或',
+            },
+          ],
+          placeholder: '请选择',
+        },
+        defaultValue: 0,
+        fieldName: 'appNotActiveAndOr',
+        label: '应用非活跃标签',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+        },
+        fieldName: 'historyNeverActiveAppList',
+        label: '未激活标签应用',
+      },
+      {
+        component: 'Select',
+        componentProps: {
+          allowClear: true,
+          options: [
+            {
+              value: 1,
+              label: '与',
+            },
+            {
+              value: 0,
+              label: '或',
+            },
+          ],
+          placeholder: '请选择',
+        },
+        defaultValue: 0,
+        fieldName: 'historyNeverActiveAndOr',
+        label: '历史从未激活标签',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+        },
+        fieldName: 'audienceIds',
+        label: '多选的正向人群包',
+      },
+      {
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+        },
+        fieldName: 'oppAudienceIds',
+        label: '多选的排除人群包',
+      },
+    ],
+    '基础信息',
+  ),
 });
 
 defineExpose({ submitOppoConfig, popUpOppoCancel, echoOppoConfig });
@@ -906,186 +991,231 @@ defineExpose({ submitOppoConfig, popUpOppoCancel, echoOppoConfig });
 
 <template>
   <div>
-    <Form>
-      <template #delStatus>
-        <div>
-          <RadioGroup v-model:value="oppoConfig.delStatus" button-style="solid">
-            <RadioButton :value="0">正常</RadioButton>
-            <RadioButton :value="1">删除</RadioButton>
-          </RadioGroup>
-        </div>
-      </template>
-      <template #region>
-        <div>
-          <RadioGroup
-            v-model:value="regionType"
-            button-style="solid"
-            @change="(e) => handleTargetingChange(e.target.value, 'region', 'region')"
-          >
-            <RadioButton value="0">不限</RadioButton>
-            <RadioButton value="1">设置</RadioButton>
-          </RadioGroup>
-          <TreeSelector
-            v-if="regionType === '1'"
-            v-model:value="oppoConfig.region"
-            :field-names="{
-              children: 'children',
-              title: 'name',
-              key: 'code',
-            }"
-            :tree-data="regionData"
-            placeholder="搜索省份、城市"
-          />
-        </div>
-      </template>
-      <template #sex>
-        <RadioGroup v-model:value="oppoConfig.sex" button-style="solid">
-          <RadioButton :value="0">不限</RadioButton>
-          <RadioButton :value="1">女</RadioButton>
-          <RadioButton :value="2">男</RadioButton>
-        </RadioGroup>
-      </template>
-      <template #ageList>
-        <div class="flex flex-col gap-2">
-          <RadioGroup
-            v-model:value="ageType"
-            button-style="solid"
-            @change="(e) => handleTargetingChange(e.target.value, 'ageNew', 'ageList')"
-          >
-            <RadioButton value="999">不限</RadioButton>
-            <RadioButton value="1">按年龄</RadioButton>
-          </RadioGroup>
-          <CheckboxGroup
-            v-if="ageType === '1'"
-            v-model:value="oppoConfig.ageNew"
-            :options="ageNewOptions"
-          />
-        </div>
-      </template>
-      <template #networkList>
-        <div class="flex flex-col gap-2">
-          <RadioGroup
-            v-model:value="networkType"
-            button-style="solid"
-            @change="(e) => handleTargetingChange(e.target.value, 'network', 'networkList')"
-          >
-            <RadioButton value="0">不限</RadioButton>
-            <RadioButton value="1">设置</RadioButton>
-          </RadioGroup>
-          <CheckboxGroup
-            v-if="networkType === '1'"
-            v-model:value="oppoConfig.network"
-            :options="networkOptions"
-          />
-        </div>
-      </template>
-      <template #permanentRegion>
-        <div>
-          <RadioGroup
-            v-model:value="permanentRegionType"
-            button-style="solid"
-            @change="
-              (e) => handleTargetingChange(e.target.value, 'permanentRegion', 'permanentRegion')
-            "
-          >
-            <RadioButton value="0">不限</RadioButton>
-            <RadioButton value="1">设置</RadioButton>
-          </RadioGroup>
-          <TreeSelector
-            v-if="permanentRegionType === '1'"
-            v-model:value="oppoConfig.permanentRegion"
-            :field-names="{
-              children: 'children',
-              title: 'name',
-              key: 'code',
-            }"
-            :tree-data="regionData"
-            placeholder="搜索省份、城市"
-          />
-        </div>
-      </template>
-      <template #appActive>
-        <div class="flex flex-col gap-2">
-          <RadioGroup
-            v-model:value="appActiveType"
-            button-style="solid"
-            @change="(e) => handleTargetingChange(e.target.value, 'appActive', 'appActive')"
-          >
-            <RadioButton value="0">不限</RadioButton>
-            <RadioButton value="1">设置</RadioButton>
-          </RadioGroup>
-          <Select
-            v-if="appActiveType === '1'"
-            v-model:value="oppoConfig.appActive"
-            mode="multiple"
-            style="width: 100%"
-            allow-clear
-            show-search
-            option-filter-prop="label"
-            :options="appInstall"
-          />
-        </div>
-      </template>
-      <template #appNotActive>
-        <div class="flex flex-col gap-2">
-          <RadioGroup
-            v-model:value="appNotActiveType"
-            button-style="solid"
-            @change="(e) => handleTargetingChange(e.target.value, 'appNotActive', 'appNotActive')"
-          >
-            <RadioButton value="0">不限</RadioButton>
-            <RadioButton value="1">设置</RadioButton>
-          </RadioGroup>
-          <Select
-            v-if="appNotActiveType === '1'"
-            v-model:value="oppoConfig.appNotActive"
-            mode="multiple"
-            allow-clear
-            show-search
-            option-filter-prop="label"
-            :options="appInstall"
-          />
-        </div>
-      </template>
-      <template #immutable>
-        <div>
-          <RadioGroup v-model:value="oppoConfig.immutable" button-style="solid">
-            <RadioButton :value="0">另存为的定向</RadioButton>
-            <RadioButton :value="1">创建不可编辑定向</RadioButton>
-          </RadioGroup>
-        </div>
-      </template>
-      <template #type>
-        <div>
-          <RadioGroup v-model:value="oppoConfig.type" button-style="solid">
+    <GroupedFormShell>
+      <Form>
+        <template #delStatus>
+          <div>
+            <RadioGroup
+              v-model:value="oppoConfig.delStatus"
+              button-style="solid"
+            >
+              <RadioButton :value="0">正常</RadioButton>
+              <RadioButton :value="1">删除</RadioButton>
+            </RadioGroup>
+          </div>
+        </template>
+        <template #region>
+          <div>
+            <RadioGroup
+              v-model:value="regionType"
+              button-style="solid"
+              @change="
+                (e) => handleTargetingChange(e.target.value, 'region', 'region')
+              "
+            >
+              <RadioButton value="0">不限</RadioButton>
+              <RadioButton value="1">设置</RadioButton>
+            </RadioGroup>
+            <TreeSelector
+              v-if="regionType === '1'"
+              v-model:value="oppoConfig.region"
+              :field-names="{
+                children: 'children',
+                title: 'name',
+                key: 'code',
+              }"
+              :tree-data="regionData"
+              placeholder="搜索省份、城市"
+            />
+          </div>
+        </template>
+        <template #sex>
+          <RadioGroup v-model:value="oppoConfig.sex" button-style="solid">
             <RadioButton :value="0">不限</RadioButton>
-            <RadioButton :value="1">普通定向包</RadioButton>
-            <RadioButton :value="2">IMEI人群定向包</RadioButton>
-            <RadioButton :value="6">电话包</RadioButton>
-            <RadioButton :value="11">OAID</RadioButton>
+            <RadioButton :value="1">女</RadioButton>
+            <RadioButton :value="2">男</RadioButton>
           </RadioGroup>
-        </div>
-      </template>
-      <template #imeiType>
-        <div>
-          <RadioGroup v-model:value="oppoConfig.imeiType" button-style="solid">
-            <RadioButton :value="0">imei明文</RadioButton>
-            <RadioButton :value="1">IMEI-MD5</RadioButton>
-            <RadioButton :value="2">手机号码</RadioButton>
-            <RadioButton :value="6">OAID明文</RadioButton>
-            <RadioButton :value="11">OAID-MD5</RadioButton>
-          </RadioGroup>
-        </div>
-      </template>
-      <template #promoteAppInstall>
-        <div>
-          <RadioGroup v-model:value="oppoConfig.promoteAppInstall" button-style="solid">
-            <RadioButton value="999">不限</RadioButton>
-            <RadioButton value="1">已安装该应用</RadioButton>
-          </RadioGroup>
-        </div>
-      </template>
-    </Form>
+        </template>
+        <template #ageList>
+          <div class="flex flex-col gap-2">
+            <RadioGroup
+              v-model:value="ageType"
+              button-style="solid"
+              @change="
+                (e) =>
+                  handleTargetingChange(e.target.value, 'ageNew', 'ageList')
+              "
+            >
+              <RadioButton value="999">不限</RadioButton>
+              <RadioButton value="1">按年龄</RadioButton>
+            </RadioGroup>
+            <CheckboxGroup
+              v-if="ageType === '1'"
+              v-model:value="oppoConfig.ageNew"
+              :options="ageNewOptions"
+            />
+          </div>
+        </template>
+        <template #networkList>
+          <div class="flex flex-col gap-2">
+            <RadioGroup
+              v-model:value="networkType"
+              button-style="solid"
+              @change="
+                (e) =>
+                  handleTargetingChange(
+                    e.target.value,
+                    'network',
+                    'networkList',
+                  )
+              "
+            >
+              <RadioButton value="0">不限</RadioButton>
+              <RadioButton value="1">设置</RadioButton>
+            </RadioGroup>
+            <CheckboxGroup
+              v-if="networkType === '1'"
+              v-model:value="oppoConfig.network"
+              :options="networkOptions"
+            />
+          </div>
+        </template>
+        <template #permanentRegion>
+          <div>
+            <RadioGroup
+              v-model:value="permanentRegionType"
+              button-style="solid"
+              @change="
+                (e) =>
+                  handleTargetingChange(
+                    e.target.value,
+                    'permanentRegion',
+                    'permanentRegion',
+                  )
+              "
+            >
+              <RadioButton value="0">不限</RadioButton>
+              <RadioButton value="1">设置</RadioButton>
+            </RadioGroup>
+            <TreeSelector
+              v-if="permanentRegionType === '1'"
+              v-model:value="oppoConfig.permanentRegion"
+              :field-names="{
+                children: 'children',
+                title: 'name',
+                key: 'code',
+              }"
+              :tree-data="regionData"
+              placeholder="搜索省份、城市"
+            />
+          </div>
+        </template>
+        <template #appActive>
+          <div class="flex flex-col gap-2">
+            <RadioGroup
+              v-model:value="appActiveType"
+              button-style="solid"
+              @change="
+                (e) =>
+                  handleTargetingChange(
+                    e.target.value,
+                    'appActive',
+                    'appActive',
+                  )
+              "
+            >
+              <RadioButton value="0">不限</RadioButton>
+              <RadioButton value="1">设置</RadioButton>
+            </RadioGroup>
+            <Select
+              v-if="appActiveType === '1'"
+              v-model:value="oppoConfig.appActive"
+              mode="multiple"
+              style="width: 100%"
+              allow-clear
+              show-search
+              option-filter-prop="label"
+              :options="appInstall"
+            />
+          </div>
+        </template>
+        <template #appNotActive>
+          <div class="flex flex-col gap-2">
+            <RadioGroup
+              v-model:value="appNotActiveType"
+              button-style="solid"
+              @change="
+                (e) =>
+                  handleTargetingChange(
+                    e.target.value,
+                    'appNotActive',
+                    'appNotActive',
+                  )
+              "
+            >
+              <RadioButton value="0">不限</RadioButton>
+              <RadioButton value="1">设置</RadioButton>
+            </RadioGroup>
+            <Select
+              v-if="appNotActiveType === '1'"
+              v-model:value="oppoConfig.appNotActive"
+              mode="multiple"
+              allow-clear
+              show-search
+              option-filter-prop="label"
+              :options="appInstall"
+            />
+          </div>
+        </template>
+        <template #immutable>
+          <div>
+            <RadioGroup
+              v-model:value="oppoConfig.immutable"
+              button-style="solid"
+            >
+              <RadioButton :value="0">另存为的定向</RadioButton>
+              <RadioButton :value="1">创建不可编辑定向</RadioButton>
+            </RadioGroup>
+          </div>
+        </template>
+        <template #type>
+          <div>
+            <RadioGroup v-model:value="oppoConfig.type" button-style="solid">
+              <RadioButton :value="0">不限</RadioButton>
+              <RadioButton :value="1">普通定向包</RadioButton>
+              <RadioButton :value="2">IMEI人群定向包</RadioButton>
+              <RadioButton :value="6">电话包</RadioButton>
+              <RadioButton :value="11">OAID</RadioButton>
+            </RadioGroup>
+          </div>
+        </template>
+        <template #imeiType>
+          <div>
+            <RadioGroup
+              v-model:value="oppoConfig.imeiType"
+              button-style="solid"
+            >
+              <RadioButton :value="0">imei明文</RadioButton>
+              <RadioButton :value="1">IMEI-MD5</RadioButton>
+              <RadioButton :value="2">手机号码</RadioButton>
+              <RadioButton :value="6">OAID明文</RadioButton>
+              <RadioButton :value="11">OAID-MD5</RadioButton>
+            </RadioGroup>
+          </div>
+        </template>
+        <template #promoteAppInstall>
+          <div>
+            <RadioGroup
+              v-model:value="oppoConfig.promoteAppInstall"
+              button-style="solid"
+            >
+              <RadioButton value="999">不限</RadioButton>
+              <RadioButton value="1">已安装该应用</RadioButton>
+            </RadioGroup>
+          </div>
+        </template>
+      </Form>
+    </GroupedFormShell>
   </div>
 </template>
 

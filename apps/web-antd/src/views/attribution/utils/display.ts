@@ -1,0 +1,88 @@
+import type {
+  AttributionCallbackStatus,
+  AttributionModel,
+} from '#/api/models/attribution';
+
+export const ATTRIBUTION_MODEL_OPTIONS: Array<{
+  label: string;
+  value: AttributionModel;
+}> = [
+  { label: 'LAST_CLICK', value: 'LAST_CLICK' },
+  { label: 'FIRST_CLICK', value: 'FIRST_CLICK' },
+  { label: 'TIME_DECAY', value: 'TIME_DECAY' },
+];
+
+export const CALLBACK_STATUS_OPTIONS: Array<{
+  color: string;
+  label: string;
+  value: AttributionCallbackStatus;
+}> = [
+  { color: 'default', label: '待回传', value: 0 },
+  { color: 'green', label: '成功', value: 1 },
+  { color: 'red', label: '失败', value: 2 },
+  { color: 'orange', label: '超窗', value: 3 },
+];
+
+export const MATCH_TYPE_OPTIONS = [
+  { label: 'ID_MATCH', value: 'ID_MATCH' },
+  { label: 'IP_MATCH', value: 'IP_MATCH' },
+  { label: 'NO_MATCH', value: 'NO_MATCH' },
+];
+
+export const UNMATCHED_REASON_OPTIONS = [
+  { label: '无点击记录', value: 'NO_CLICK' },
+  { label: '超出归因窗口', value: 'OUT_OF_WINDOW' },
+  { label: '多候选无法判定', value: 'MULTI_CANDIDATE' },
+  { label: '设备/ID 缺失', value: 'ID_MISSING' },
+  { label: '非法事件', value: 'INVALID' },
+  { label: '迟到丢弃', value: 'LATE_DROPPED' },
+];
+
+export function callbackStatusMeta(status?: number) {
+  return (
+    CALLBACK_STATUS_OPTIONS.find((item) => item.value === status) ?? {
+      color: 'default',
+      label: '—',
+      value: 0,
+    }
+  );
+}
+
+export function configVersionLabel(
+  version?: null | string,
+  name?: null | string,
+) {
+  return version || name || '—';
+}
+
+export function displayId(value?: null | string) {
+  return value || '—';
+}
+
+export function reasonLabel(reason?: string) {
+  return (
+    UNMATCHED_REASON_OPTIONS.find((item) => item.value === reason)?.label ??
+    reason ??
+    '—'
+  );
+}
+
+export function attributionResultMeta(record: {
+  matchType?: null | string;
+  unmatchedReason?: null | string;
+}) {
+  if (record.matchType === 'NO_MATCH') {
+    return {
+      color: 'red',
+      label: '未归因',
+      sub: reasonLabel(record.unmatchedReason || undefined) || 'NO_MATCH',
+    };
+  }
+  if (record.matchType === 'ID_MATCH') {
+    return { color: 'green', label: '归因成功', sub: 'ID_MATCH' };
+  }
+  if (record.matchType === 'IP_MATCH') {
+    return { color: 'cyan', label: '归因成功', sub: 'IP_MATCH' };
+  }
+  return { color: 'default', label: '待归因', sub: '—' };
+}

@@ -1,5 +1,4 @@
-import type { BaseItem, PageRequestParams } from "#/api/models/core";
-
+import type { BaseItem, PageRequestParams } from '#/api/models/core';
 
 export interface EventConfigPageRequest extends PageRequestParams {
   eventName?: string;
@@ -13,6 +12,7 @@ export interface EventConfigPageRequest extends PageRequestParams {
   callbackEventType?: string;
   isAttributionEvent?: boolean;
   isSystem?: boolean;
+  status?: number;
 }
 
 /**
@@ -37,10 +37,32 @@ export interface EventConfigItem extends BaseItem {
   attributionWindowOverride: number;
   isSystem: boolean;
   sortOrder: number;
-  attributeIds: Array<number>;
-  attributes: Array<EventAttributeItem>;
+  version: number;
+  boundStrategyCount: number;
+  boundStrategyNames: string[];
+  attributeIds: string[];
+  attributes: EventAttributeItem[];
 }
 
+export interface EventConfigImpact {
+  eventId: string;
+  boundStrategyCount: number;
+  projectCount: number;
+}
+
+export interface EventConfigBindingItem {
+  id: string;
+  projectId: string;
+  projectName: string;
+  name: string;
+  env: AttributionEnv;
+  accessType: AttributionAccessType;
+  sdkEnabled: boolean;
+}
+
+export interface UpdateEventBindingsRequest {
+  sdkAppIds: string[];
+}
 
 export interface EventAttributePageRequest extends PageRequestParams {
   name: string;
@@ -65,7 +87,6 @@ export interface EventAttributeItem extends BaseItem {
   isSystem: boolean;
 }
 
-
 /**
  * 创建事件
  */
@@ -77,8 +98,8 @@ export interface CreateEventConfigRequest {
   eventValueType: string;
   eventValueRequired: boolean;
   eventCountEnabled: boolean;
-  // 关联的属性值ID列表
-  attributeIds: Array<number>;
+  // 关联的属性值ID列表（ID 统一字符串传递）
+  attributeIds: string[];
   isCallbackEvent: boolean;
   callbackEventType: string;
   callbackPriority: number;
@@ -87,26 +108,9 @@ export interface CreateEventConfigRequest {
   description: string;
 }
 
-
 export interface UpdateEventConfigRequest extends CreateEventConfigRequest {
   id: string;
 }
-
-
-/**
- * 事件属性
- */
-export interface EventAttributeItem extends BaseItem {
-  name: string;
-  displayName: string;
-  type: string;
-  category: string;
-  isRequired: boolean;
-  defaultValue: string;
-  validationRegex: string;
-  isSystem: boolean;
-}
-
 
 export interface CreateEventAttributeRequest {
   name: string;
@@ -121,11 +125,9 @@ export interface CreateEventAttributeRequest {
   validationRegex: string;
 }
 
-
 export interface UpdateEventAttributeRequest extends CreateEventAttributeRequest {
   id: string;
 }
-
 
 /**
  * 归因配置表
@@ -135,7 +137,6 @@ export interface AttributionConfigPageRequest extends PageRequestParams {
   attributionModel?: string;
   isDefault?: boolean;
 }
-
 
 export interface AttributionConfigItem extends BaseItem {
   name: string;
@@ -148,8 +149,8 @@ export interface AttributionConfigItem extends BaseItem {
   callbackWindow: number;
   isDefault: boolean;
   description: string;
+  version: number;
 }
-
 
 export interface CreateAttributionConfigRequest {
   name: string;
@@ -162,65 +163,262 @@ export interface CreateAttributionConfigRequest {
   isDefault: boolean;
 }
 
-
 export interface UpdateAttributionConfigRequest extends CreateAttributionConfigRequest {
   id: string;
 }
-
 
 /**
  * sdk config
  */
 export interface SdkAppConfigListPageRequest extends PageRequestParams {
-  projectId: string;
+  projectId?: string;
+  env?: AttributionEnv;
+  accessType?: AttributionAccessType;
+  status?: number;
 }
-
 
 export interface SdkAppConfigItem extends BaseItem {
   projectId: string;
   projectName: string;
   projectType: string;
   packageName: string;
+  name: string;
+  env: AttributionEnv;
+  accessType: AttributionAccessType;
   sdkKey: string;
   sdkEnabled: boolean;
+  appSecretConfigured: boolean;
+  appSecretUpdatedAt?: null | string;
   attributionConfigId: string;
   attributionConfigName: string;
-  enabledEventIds: Array<number>;
-  eventConfigItems: Array<EventConfigItem>;
-  trackingLinkItems: Array<TrackingLinkItem>;
+  enabledEventIds: string[];
+  eventConfigItems: EventConfigItem[];
+  trackingLinkItems: TrackingLinkItem[];
 }
 
-export interface CreateTrackingLinkRequest {
+export interface SdkTrackingLinkRequest {
+  id?: string;
   name: string;
   channel: string;
-  sdkAppConfigId: string;
   platform: string;
-  extraParams: any;
+  extraParams: Array<Record<string, any>>;
   callbackUrl: string;
   remark: string;
 }
 
-export interface UpdateTrackingLinkRequest extends CreateTrackingLinkRequest {
-  id: string;
-}
-
-
 export interface TrackingLinkItem extends BaseItem {
   name: string;
   channel: string;
-
+  platform: string;
+  extraParams: Array<Record<string, any>>;
+  callbackUrl: string;
+  remark: string;
+  code?: null | string;
+  sdkAppConfigId?: string;
+  trackingUrl?: null | string;
+  exposureUrl?: null | string;
+  projectId?: string;
+  projectName?: string;
+  attributionConfigId?: string;
+  attributionConfigName?: string;
 }
 
 export interface CreateSdkAppRequest {
   projectId: string;
+  name: string;
+  env: AttributionEnv;
+  accessType: AttributionAccessType;
+  sdkEnabled: boolean;
   attributionConfigId: string;
-  enabledEventIds: Array<string>;
-  trackingLinks: Array<UpdateTrackingLinkRequest>;
+  enabledEventIds: string[];
+  /** 更新时不传=不改，传空数组=清空，传列表=全量替换 */
+  trackingLinks?: SdkTrackingLinkRequest[];
 }
-
 
 export interface UpdateSdkAppRequest extends CreateSdkAppRequest {
   id: string;
 }
 
+/* ==================== 归因查询（MVP-1） ==================== */
 
+export type AttributionModel = 'FIRST_CLICK' | 'LAST_CLICK' | 'TIME_DECAY';
+export type AttributionMatchType = 'ID_MATCH' | 'IP_MATCH' | 'NO_MATCH';
+export type AttributionEnv = 'prod' | 'test';
+export type AttributionAccessType =
+  | 'app'
+  | 'landing_page'
+  | 'mini_program'
+  | 'server';
+
+/** 回传状态：0 待回传 / 1 成功 / 2 失败 / 3 超窗 */
+export type AttributionCallbackStatus = 0 | 1 | 2 | 3;
+
+export interface AttributionProjectOption {
+  id: string;
+  name: string;
+  attributionEnabled: boolean;
+}
+
+export interface AttributionResultQuery extends PageRequestParams {
+  projectId: string;
+  eventName?: string;
+  campaignId?: string;
+  adgroupId?: string;
+  materialId?: string;
+  attributionModel?: AttributionModel;
+  matchType?: AttributionMatchType;
+  callbackStatus?: AttributionCallbackStatus;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionResultItem {
+  eventId: string;
+  eventName: string;
+  eventType: string;
+  eventTime: string;
+  eventValue?: null | number;
+  projectId: string;
+  sdkAppId?: null | string;
+  campaignId?: null | string;
+  adgroupId?: null | string;
+  promotionId?: null | string;
+  creativeId?: null | string;
+  materialId?: null | string;
+  clickId?: null | string;
+  matchType: AttributionMatchType;
+  matchDeviceId?: null | string;
+  confidence?: null | number;
+  attributionType?: null | string;
+  attributionScore?: null | number;
+  attributionModel: AttributionModel;
+  configVersion?: null | string;
+  configName?: null | string;
+  callbackStatus: AttributionCallbackStatus;
+  callbackTime?: null | string;
+  unmatchedReason?: null | string;
+  isCurrent?: boolean;
+  createTime?: null | string;
+}
+
+export interface AttributionResultSummary {
+  eventCount: number;
+  attributedCount: number;
+  unmatchedCount: number;
+  callbackSuccessCount: number;
+  matchRate: number;
+  eventValue: number;
+  callbackSuccessRate: number;
+}
+
+export interface AttributionClickInfo {
+  clickId: string;
+  mediaClickId?: null | string;
+  linkCode?: null | string;
+  platform?: null | string;
+  channel?: null | string;
+  deviceMasked?: null | string;
+  clickTime: string;
+  campaignId?: null | string;
+  adgroupId?: null | string;
+  promotionId?: null | string;
+  creativeId?: null | string;
+  materialId?: null | string;
+}
+
+export interface AttributionMatchTrace {
+  candidateCount: number;
+  matchedClickId?: null | string;
+  matchType: AttributionMatchType;
+  matchDeviceId?: null | string;
+  confidence?: null | number;
+  reason?: null | string;
+}
+
+export interface AttributionResultConfig {
+  configId?: null | string;
+  configName?: null | string;
+  configVersion?: null | string;
+  clickWindow?: null | number;
+  ipWindow?: null | number;
+  callbackWindow?: null | number;
+  attributionModel?: AttributionModel | null;
+  model?: AttributionModel | null;
+}
+
+export interface AttributionCallbackLog {
+  id: string;
+  eventId: string;
+  platform: string;
+  eventName: string;
+  status: AttributionCallbackStatus;
+  retryCount: number;
+  maxRetry: number;
+  nextRetryTime?: null | string;
+  httpStatus?: null | number;
+  code?: null | number | string;
+  message?: null | string;
+  requestId?: null | string;
+  callbackTime: string;
+}
+
+export interface AttributionResultDetail {
+  event: AttributionResultItem;
+  click?: AttributionClickInfo | null;
+  matchTrace: AttributionMatchTrace;
+  config?: AttributionResultConfig | null;
+  callbackLogs: AttributionCallbackLog[];
+}
+
+export interface AttributionUnmatchedQuery extends PageRequestParams {
+  projectId: string;
+  eventName?: string;
+  campaignId?: string;
+  adgroupId?: string;
+  materialId?: string;
+  attributionModel?: AttributionModel;
+  matchType?: AttributionMatchType;
+  callbackStatus?: AttributionCallbackStatus;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionUnmatchedItem {
+  eventId: string;
+  eventName: string;
+  eventType?: string;
+  eventTime: string;
+  projectId: string;
+  reason:
+    | 'ID_MISSING'
+    | 'INVALID'
+    | 'LATE_DROPPED'
+    | 'MULTI_CANDIDATE'
+    | 'NO_CLICK'
+    | 'OUT_OF_WINDOW';
+  candidateCount: number;
+  deviceMasked?: null | string;
+}
+
+export interface AttributionUnmatchedSummary {
+  reasonCounts: Record<string, number>;
+  total: number;
+}
+
+export interface AttributionCallbackQuery extends PageRequestParams {
+  projectId: string;
+  platform?: string;
+  eventName?: string;
+  status?: AttributionCallbackStatus;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionCallbackSummary {
+  total: number;
+  success: number;
+  failed: number;
+  pending: number;
+  outOfWindow: number;
+  successRate: number;
+}

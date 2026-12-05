@@ -180,9 +180,17 @@
   "attribution": {
     "title": "Attribution",
     "event": "Event",
-    "properties": "Properties",
-    "attribution_config": "Attribution Config",
-    "sdk_config": "Sdk Config"
+    "properties": "Property Configuration",
+    "attribution_config": "Attribution Configuration",
+    "sdk_config": "Sdk Configuration",
+    "config": "Configuration",
+    "data": "Data",
+    "event_config": "Event Configuration",
+    "event_center": "Event Center",
+    "attribution_rejected": "Attribution Rejected",
+    "attribution_result": "Attribution Result",
+    "attribution_unmatched": "Attribution Unmatched",
+    "attribution_callback": "Attribution Callback"
   },
   "ai_asset": {
     "title": "Ai Asset Workspace",

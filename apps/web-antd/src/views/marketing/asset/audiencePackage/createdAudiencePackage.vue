@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import type { AdBytedanceConfig, AdOppoConfig, AdVivoConfig } from './audiencePackageType';
+import type {
+  AdBytedanceConfig,
+  AdOppoConfig,
+  AdVivoConfig,
+} from './audiencePackageType';
 
 import { computed, ref } from 'vue';
 
@@ -8,9 +12,14 @@ import { useVbenDrawer, useVbenForm } from '@vben/common-ui';
 import { message } from 'ant-design-vue';
 
 import { advertiserApi, targetedPackageApi } from '#/api';
-import {Platform} from "#/constants/enums";
+import { Platform } from '#/constants/enums';
 import { trimObject } from '#/utils/trim';
 import { useAccountLabelOptions } from '#/views/marketing/account/label/useAccountLabelOptions';
+import GroupedFormShell from '#/views/marketing/creation/components/form_layout/GroupedFormShell.vue';
+import {
+  defineFormGroup,
+  withSpan,
+} from '#/views/marketing/creation/components/form_layout/schema';
 
 import { AUDIENCE_PLATFORM_OPTIONS } from './audiencePackageType';
 import BytedanceAudienceForm from './bytedance/bytedance_audienceForm.vue';
@@ -90,8 +99,8 @@ const [titlePackageDrawer, drawerApi] = useVbenDrawer({
       await popUpCancel();
       await drawerApi.close();
       emit('pageReload');
-    } catch (err) {
-      console.error('保存失败:', err);
+    } catch (error) {
+      console.error('保存失败:', error);
     }
   },
   async onOpened() {
@@ -156,11 +165,11 @@ async function loadAdvertiserOptions(platform?: string) {
   platformConfig.value = platform;
   advertiserOption.value = [];
   const res = await advertiserApi.fetchAdvertiserList({
-    advertiserRole: "" as any,
+    advertiserRole: '' as any,
     platform,
     putStatue: 1,
     page: 1,
-    pageSize: 100000
+    pageSize: 100_000,
   });
 
   advertiserOption.value = res.items.map((item) => ({
@@ -176,73 +185,96 @@ const [Form, formApi] = useVbenForm({
     componentProps: {
       class: 'w-full',
     },
+    labelClass: 'whitespace-nowrap pr-3',
+    labelWidth: 112,
   },
   layout: 'horizontal',
+  wrapperClass: 'grid-cols-12',
   schema: [
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: AUDIENCE_PLATFORM_OPTIONS,
-        placeholder: '请选择',
-        onChange: async (val: string) => {
-          await loadAdvertiserOptions(val);
+    defineFormGroup('audience-basic', '基础信息', [
+      withSpan(
+        {
+          component: 'RadioGroup',
+          componentProps: {
+            buttonStyle: 'solid',
+            optionType: 'button',
+            options: AUDIENCE_PLATFORM_OPTIONS,
+            onChange: async (event: any) => {
+              await loadAdvertiserOptions(event.target.value);
+            },
+          },
+          fieldName: 'platform',
+          label: '平台',
+          rules: 'required',
         },
-      },
-      fieldName: 'platform',
-      label: '平台',
-      rules: 'required',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        showSearch: true,
-        placeholder: '请选择',
-        options: advertiserOption,
-        onChange: (_val: string, item: DeveloperOption) => {
-          platformAdId.value = item.id;
-          localAdId.value = item.id;
+        12,
+      ),
+      withSpan(
+        {
+          component: 'Select',
+          componentProps: {
+            allowClear: true,
+            showSearch: true,
+            placeholder: '请选择',
+            options: advertiserOption,
+            onChange: (_val: string, item: DeveloperOption) => {
+              platformAdId.value = item.id;
+              localAdId.value = item.id;
+            },
+            filterOption: (inputValue: string, option: { label: string }) => {
+              return option.label
+                .toLowerCase()
+                .includes(inputValue.toLowerCase());
+            },
+          },
+          fieldName: 'platformAdvertiserId',
+          label: '广告主名称',
         },
-        filterOption: (inputValue: string, option: { label: string }) => {
-          return option.label.toLowerCase().includes(inputValue.toLowerCase());
+        12,
+      ),
+      withSpan(
+        {
+          component: 'Input',
+          componentProps: {
+            allowClear: true,
+            placeholder: '请输入',
+          },
+          fieldName: 'name',
+          label: '定向包名称',
+          rules: 'required',
         },
-      },
-      fieldName: 'platformAdvertiserId',
-      label: '广告主名称',
-      rules: 'required',
-    },
-    {
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: '请输入',
-      },
-      fieldName: 'name',
-      label: '定向包名称',
-      rules: 'required',
-    },
-    {
-      component: 'Select',
-      componentProps: () => ({
-        allowClear: true,
-        mode: 'multiple',
-        optionFilterProp: 'label',
-        options: labelOptions.value,
-        placeholder: '请选择标签（可多选）',
-        showSearch: true,
-      }),
-      fieldName: 'labelIds',
-      label: '标签',
-    },
-    {
-      component: 'Textarea',
-      fieldName: 'remark',
-      label: '定向包描述',
-      rules: computed(() => {
-        return platformConfig.value === 'oppo' ? 'required' : '';
-      }) as any,
-    },
+        12,
+      ),
+    ]),
+    defineFormGroup('audience-extra', '标签与备注', [
+      withSpan(
+        {
+          component: 'Select',
+          componentProps: () => ({
+            allowClear: true,
+            mode: 'multiple',
+            optionFilterProp: 'label',
+            options: labelOptions.value,
+            placeholder: '请选择标签（可多选）',
+            showSearch: true,
+          }),
+          fieldName: 'labelIds',
+          label: '标签',
+        },
+        12,
+      ),
+      withSpan(
+        {
+          component: 'Textarea',
+          fieldName: 'remark',
+          label: '定向包描述',
+          rules: computed(() => {
+            return platformConfig.value === 'oppo' ? 'required' : '';
+          }) as any,
+        },
+        12,
+      ),
+    ]),
   ],
 });
 </script>
@@ -252,13 +284,36 @@ const [Form, formApi] = useVbenForm({
     <titlePackageDrawer
       :title="props.displayValue?.id ? '修改定向包' : '添加定向包'"
     >
-      <Form />
-      <Vivo_audienceForm v-if="platformConfig === Platform.VIVO" ref="vivoAudienceRef" />
-      <VivoV2AudienceForm v-if="platformConfig === Platform.VIVO_NEW" ref="vivoV2AudienceRef" />
-      <Oppo_audienceForm v-if="platformConfig === Platform.OPPO" ref="oppoAudienceRef" :advertiser-id="platformAdId" />
-      <HuaWeiStoreAudienceForm v-if="platformConfig === Platform.HUAWEI_STORE" ref="huaWeiStoreAudienceRef" :advertiser-id="platformAdId" />
-      <TencentAudienceForm v-if="platformConfig === Platform.TENCENT" ref="tencentAudienceRef" :advertiser-id="platformAdId" />
-      <BytedanceAudienceForm v-if="platformConfig === Platform.BYTEDANCE" ref="bytedanceAudienceRef" />
+      <GroupedFormShell>
+        <Form />
+      </GroupedFormShell>
+      <Vivo_audienceForm
+        v-if="platformConfig === Platform.VIVO"
+        ref="vivoAudienceRef"
+      />
+      <VivoV2AudienceForm
+        v-if="platformConfig === Platform.VIVO_NEW"
+        ref="vivoV2AudienceRef"
+      />
+      <Oppo_audienceForm
+        v-if="platformConfig === Platform.OPPO"
+        ref="oppoAudienceRef"
+        :advertiser-id="platformAdId"
+      />
+      <HuaWeiStoreAudienceForm
+        v-if="platformConfig === Platform.HUAWEI_STORE"
+        ref="huaWeiStoreAudienceRef"
+        :advertiser-id="platformAdId"
+      />
+      <TencentAudienceForm
+        v-if="platformConfig === Platform.TENCENT"
+        ref="tencentAudienceRef"
+        :advertiser-id="platformAdId"
+      />
+      <BytedanceAudienceForm
+        v-if="platformConfig === Platform.BYTEDANCE"
+        ref="bytedanceAudienceRef"
+      />
     </titlePackageDrawer>
   </div>
 </template>

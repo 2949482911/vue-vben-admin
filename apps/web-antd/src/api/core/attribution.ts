@@ -1,131 +1,262 @@
-import type { ProjectItem } from "#/api/models";
+import type { ProjectItem } from '#/api/models';
 import type {
   AttributionConfigItem,
   AttributionConfigPageRequest,
+  AttributionResultDetail,
+  AttributionResultItem,
+  AttributionResultQuery,
+  AttributionResultSummary,
+  AttributionUnmatchedItem,
+  AttributionUnmatchedQuery,
+  AttributionUnmatchedSummary,
   CreateAttributionConfigRequest,
   CreateEventAttributeRequest,
   CreateEventConfigRequest,
   CreateSdkAppRequest,
   EventAttributeItem,
   EventAttributePageRequest,
+  EventConfigBindingItem,
+  EventConfigImpact,
   EventConfigItem,
   EventConfigPageRequest,
   SdkAppConfigItem,
   SdkAppConfigListPageRequest,
   UpdateAttributionConfigRequest,
+  UpdateEventAttributeRequest,
+  UpdateEventBindingsRequest,
   UpdateEventConfigRequest,
-  UpdateSdkAppRequest
-} from "#/api/models/attribution";
-import type { BatchOptions } from "#/api/models/core";
+  UpdateSdkAppRequest,
+} from '#/api/models/attribution';
+import type { BatchOptions, PageResult } from '#/api/models/core';
 
-import { BaseApi } from "#/api/core/baseapi";
-import { requestClient } from "#/api/request";
-
+import { BaseApi } from '#/api/core/baseapi';
+import { requestClient } from '#/api/request';
 
 /**
  * 事件配置
  */
 class EventConfigApi extends BaseApi {
   fetchBatchOptions(data: BatchOptions) {
-    return requestClient.post(this.getServiceUrl("event_config/batch_options"), data);
+    return requestClient.post(
+      this.getServiceUrl('event_config/batch_options'),
+      data,
+    );
   }
 
   fetchCreateEventConfigRequest(data: CreateEventConfigRequest) {
-    return requestClient.post(this.getServiceUrl("event_config/create"), data);
+    return requestClient.post(this.getServiceUrl('event_config/create'), data);
+  }
+
+  fetchDisableEvent(eventId: string) {
+    return requestClient.post<EventConfigImpact>(
+      this.getServiceUrl(`event_config/${encodeURIComponent(eventId)}/disable`),
+    );
+  }
+
+  fetchEnableEvent(eventId: string) {
+    return requestClient.post<EventConfigImpact>(
+      this.getServiceUrl(`event_config/${encodeURIComponent(eventId)}/enable`),
+    );
+  }
+
+  fetchEventBindings(eventId: string) {
+    return requestClient.get<EventConfigBindingItem[]>(
+      this.getServiceUrl(
+        `event_config/${encodeURIComponent(eventId)}/bindings`,
+      ),
+    );
+  }
+
+  fetchEventImpact(eventId: string) {
+    return requestClient.get<EventConfigImpact>(
+      this.getServiceUrl(`event_config/${encodeURIComponent(eventId)}/impact`),
+    );
   }
 
   fetchGetEventConfigList(params: EventConfigPageRequest) {
-    return requestClient.get<EventConfigItem[]>(this.getServiceUrl("event_config/list"), {
-      params
-    });
+    return requestClient.get<EventConfigItem[]>(
+      this.getServiceUrl('event_config/list'),
+      {
+        params,
+      },
+    );
+  }
+
+  fetchUpdateEventBindings(eventId: string, data: UpdateEventBindingsRequest) {
+    return requestClient.put(
+      this.getServiceUrl(
+        `event_config/${encodeURIComponent(eventId)}/bindings`,
+      ),
+      data,
+    );
   }
 
   fetchUpdateEventConfigRequest(data: UpdateEventConfigRequest) {
-    return requestClient.post(this.getServiceUrl("event_config/update"), data);
+    return requestClient.post(this.getServiceUrl('event_config/update'), data);
   }
-
 }
 
-export const eventConfigApi: EventConfigApi = new EventConfigApi("/platform/attribution");
-
+export const eventConfigApi: EventConfigApi = new EventConfigApi(
+  '/platform/attribution',
+);
 
 /**
  * 事件属性
  */
 class EventAttributeApi extends BaseApi {
   fetchAttributeList(params: EventAttributePageRequest) {
-    return requestClient.get<EventAttributeItem[]>(this.getServiceUrl("properties/list"), {
-      params
-    });
+    return requestClient.get<EventAttributeItem[]>(
+      this.getServiceUrl('properties/list'),
+      {
+        params,
+      },
+    );
   }
 
   fetchBatchOptionsVO(data: BatchOptions) {
-    return requestClient.post(this.getServiceUrl("properties/batch_options"), data);
+    return requestClient.post(
+      this.getServiceUrl('properties/batch_options'),
+      data,
+    );
   }
 
   fetchCreateEventAttributeRequest(data: CreateEventAttributeRequest) {
-    return requestClient.post(this.getServiceUrl("properties/create"), data);
+    return requestClient.post(this.getServiceUrl('properties/create'), data);
   }
 
-  fetchUpdateEventConfigRequest(data: UpdateEventConfigRequest) {
-    return requestClient.post(this.getServiceUrl("properties/update"), data);
+  fetchUpdateEventAttributeRequest(data: UpdateEventAttributeRequest) {
+    return requestClient.post(this.getServiceUrl('properties/update'), data);
   }
 }
 
-export const eventAttributeApi: EventAttributeApi = new EventAttributeApi("/platform/attribution");
-
+export const eventAttributeApi: EventAttributeApi = new EventAttributeApi(
+  '/platform/attribution',
+);
 
 /**
  * 归因配置模板
  */
 class AttributionConfigApi extends BaseApi {
   fetchBatchOptions(data: BatchOptions) {
-    return requestClient.post(this.getServiceUrl("config/batch_options"), data);
+    return requestClient.post(this.getServiceUrl('config/batch_options'), data);
   }
 
   fetchConfigList(params: AttributionConfigPageRequest) {
-    return requestClient.get<AttributionConfigItem[]>(this.getServiceUrl("config/list"), { params });
+    return requestClient.get<AttributionConfigItem[]>(
+      this.getServiceUrl('config/list'),
+      { params },
+    );
   }
 
   fetchCreateAttributionConfigRequest(data: CreateAttributionConfigRequest) {
-    return requestClient.post(this.getServiceUrl("config/create"), data);
+    return requestClient.post(this.getServiceUrl('config/create'), data);
   }
 
   fetchUpdateAttributionConfigRequest(data: UpdateAttributionConfigRequest) {
-    return requestClient.post(this.getServiceUrl("config/update"), data);
+    return requestClient.post(this.getServiceUrl('config/update'), data);
   }
-
 }
 
-
-export const attributionConfigApi: AttributionConfigApi = new AttributionConfigApi("/platform/attribution");
-
+export const attributionConfigApi: AttributionConfigApi =
+  new AttributionConfigApi('/platform/attribution');
 
 /**
  * sdk config api
  */
 class SdkConfigApi extends BaseApi {
   fetchAvailableProjects() {
-    return requestClient.get<ProjectItem[]>(this.getServiceUrl("available_projects"));
+    return requestClient.get<ProjectItem[]>(
+      this.getServiceUrl('available_projects'),
+    );
   }
 
   fetchBatchOptions(data: BatchOptions) {
-    return requestClient.post(this.getServiceUrl("batch_options"), data);
+    return requestClient.post(this.getServiceUrl('batch_options'), data);
   }
 
   fetchCreateSdkAppRequest(data: CreateSdkAppRequest) {
-    return requestClient.post(this.getServiceUrl("create"), data);
+    return requestClient.post(this.getServiceUrl('create'), data);
+  }
+
+  fetchSdkConfigDetail(appId: string) {
+    return requestClient.get<SdkAppConfigItem>(this.getServiceUrl('detail'), {
+      params: { appId },
+    });
   }
 
   fetchSdkConfigList(params: SdkAppConfigListPageRequest) {
-    return requestClient.get<SdkAppConfigItem[]>(this.getServiceUrl("list"), {
-      params
+    return requestClient.get<SdkAppConfigItem[]>(this.getServiceUrl('list'), {
+      params,
     });
   }
 
   fetchUpdateSdkAppRequest(data: UpdateSdkAppRequest) {
-    return requestClient.post(this.getServiceUrl("update"), data);
+    return requestClient.post(this.getServiceUrl('update'), data);
+  }
+
+  regenerateAppSecret(appId: string) {
+    return requestClient.post<string>(
+      this.getServiceUrl('regenerate_secret'),
+      undefined,
+      {
+        params: { appId },
+      },
+    );
+  }
+
+  regenerateSdkKey(appId: string) {
+    return requestClient.post<string>(
+      this.getServiceUrl('regenerate_key'),
+      undefined,
+      {
+        params: { appId },
+      },
+    );
   }
 }
 
-export const sdkConfigApi = new SdkConfigApi("/platform/attribution_app");
+export const sdkConfigApi = new SdkConfigApi('/platform/attribution_app');
+
+/**
+ * 归因数据查询
+ */
+class AttributionQueryApi extends BaseApi {
+  fetchResultDetail(eventId: string, projectId: string) {
+    return requestClient.get<AttributionResultDetail>(
+      this.getServiceUrl(`result/${encodeURIComponent(eventId)}`),
+      { params: { projectId } },
+    );
+  }
+
+  fetchResultList(params: AttributionResultQuery) {
+    return requestClient.get<PageResult<AttributionResultItem>>(
+      this.getServiceUrl('result/list'),
+      { params },
+    );
+  }
+
+  fetchResultSummary(params: AttributionResultQuery) {
+    return requestClient.get<AttributionResultSummary>(
+      this.getServiceUrl('result/summary'),
+      { params },
+    );
+  }
+
+  fetchUnmatchedList(params: AttributionUnmatchedQuery) {
+    return requestClient.get<PageResult<AttributionUnmatchedItem>>(
+      this.getServiceUrl('unmatched/list'),
+      { params },
+    );
+  }
+
+  fetchUnmatchedSummary(params: AttributionUnmatchedQuery) {
+    return requestClient.get<AttributionUnmatchedSummary>(
+      this.getServiceUrl('unmatched/summary'),
+      { params },
+    );
+  }
+}
+
+export const attributionQueryApi = new AttributionQueryApi(
+  '/platform/attribution',
+);

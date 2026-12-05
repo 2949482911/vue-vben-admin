@@ -7,11 +7,11 @@ export enum EVENT_TYPE_OPTIONS_ENUMS {
 
 export const EVENT_TYPE_OPTIONS = [
   {
-    label: `${$t('attribution.eventConfig.eventTypeOptions.behavior')}`,
+    label: $t('attribution.eventConfig.eventTypeOptions.behavior'),
     value: EVENT_TYPE_OPTIONS_ENUMS.BEHAVIOR,
   },
   {
-    label: `${$t('attribution.eventConfig.eventTypeOptions.property')}`,
+    label: $t('attribution.eventConfig.eventTypeOptions.property'),
     value: EVENT_TYPE_OPTIONS_ENUMS.PROPERTY,
   },
 ];
@@ -28,11 +28,11 @@ export enum EVENT_CATEGORY_OPTIONS_ENUM {
 
 export const EVENT_CATEGORY_OPTIONS = [
   {
-    label: `${$t('attribution.eventConfig.eventCategoryOptions.standard')}`,
+    label: $t('attribution.eventConfig.eventCategoryOptions.standard'),
     value: EVENT_CATEGORY_OPTIONS_ENUM.STANDARD,
   },
   {
-    label: `${$t('attribution.eventConfig.eventCategoryOptions.custom')}`,
+    label: $t('attribution.eventConfig.eventCategoryOptions.custom'),
     value: EVENT_CATEGORY_OPTIONS_ENUM.CUSTOM,
   },
 ];

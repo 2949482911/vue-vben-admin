@@ -181,9 +181,17 @@
   "attribution": {
     "title": "归因",
     "event": "事件",
-    "properties": "属性",
+    "properties": "属性配置",
     "attribution_config": "归因配置",
-    "sdk_config": "Sdk配置"
+    "sdk_config": "Sdk配置",
+    "config": "配置",
+    "data": "数据",
+    "event_config": "事件配置",
+    "event_center": "事件中心",
+    "attribution_rejected": "上报诊断",
+    "attribution_result": "归因结果",
+    "attribution_unmatched": "未匹配诊断",
+    "attribution_callback": "回传监控"
   },
   "ai_asset": {
     "title": "Ai 资产工作台",
