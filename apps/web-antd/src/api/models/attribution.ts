@@ -292,7 +292,7 @@ export interface AttributionResultItem {
   attributionType?: null | string;
   attributionScore?: null | number;
   attributionModel: AttributionModel;
-  configVersion?: null | string;
+  configVersion?: null | number | string;
   configName?: null | string;
   callbackStatus: AttributionCallbackStatus;
   callbackTime?: null | string;
@@ -331,14 +331,14 @@ export interface AttributionMatchTrace {
   matchedClickId?: null | string;
   matchType: AttributionMatchType;
   matchDeviceId?: null | string;
-  confidence?: null | number;
+  confidence?: null | number | string;
   reason?: null | string;
 }
 
 export interface AttributionResultConfig {
   configId?: null | string;
   configName?: null | string;
-  configVersion?: null | string;
+  configVersion?: null | number | string;
   clickWindow?: null | number;
   ipWindow?: null | number;
   callbackWindow?: null | number;
@@ -407,11 +407,18 @@ export interface AttributionUnmatchedSummary {
 
 export interface AttributionCallbackQuery extends PageRequestParams {
   projectId: string;
-  platform?: string;
   eventName?: string;
+  callbackStatus?: AttributionCallbackStatus;
+  /** 兼容旧 mock */
+  platform?: string;
+  /** 兼容旧 mock */
   status?: AttributionCallbackStatus;
   startTime?: string;
   endTime?: string;
+}
+
+export interface AttributionCallbackItem extends AttributionResultItem {
+  callbackCount: number;
 }
 
 export interface AttributionCallbackSummary {
@@ -419,6 +426,136 @@ export interface AttributionCallbackSummary {
   success: number;
   failed: number;
   pending: number;
-  outOfWindow: number;
+  expired: number;
   successRate: number;
+  /** 兼容旧 mock */
+  outOfWindow?: number;
+}
+
+export interface AttributionQualityQuery {
+  projectId: string;
+  eventName?: string;
+  campaignId?: string;
+  adgroupId?: string;
+  materialId?: string;
+  attributionModel?: AttributionModel;
+  matchType?: AttributionMatchType;
+  callbackStatus?: AttributionCallbackStatus;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionQualitySummary {
+  eventCount: number;
+  attributedCount: number;
+  unmatchedCount: number;
+  callbackSuccessCount: number;
+  matchRate: number;
+  callbackSuccessRate: number;
+  eventValue: number;
+  avgClickToEventSeconds: number;
+  unmatchedReasonCounts: Record<string, number>;
+}
+
+/* ==================== 事件中心 / 上报诊断（M1.5 P0） ==================== */
+
+export type AttributionEventStatus = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type AttributionRejectReasonCode =
+  | 'EVENT_DISABLED'
+  | 'EVENT_NOT_ENABLED'
+  | 'EVENT_NOT_REGISTERED'
+  | 'INVALID_PARAM'
+  | 'INVALID_SIGNATURE'
+  | 'SCHEMA_INVALID'
+  | 'SDK_APP_NOT_FOUND';
+
+export interface AttributionEventQuery extends PageRequestParams {
+  projectId: string;
+  eventName?: string;
+  eventType?: string;
+  attributionStatus?: AttributionEventStatus;
+  sdkAppId?: string;
+  isTest?: boolean;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionEventItem {
+  eventId: string;
+  eventName: string;
+  eventType: string;
+  eventCategory: string;
+  eventTime: string;
+  serverTime: string;
+  projectId: string;
+  sdkAppId: string;
+  userUid?: null | string;
+  userKey?: null | string;
+  userId?: null | string;
+  anonymousId?: null | string;
+  deviceMasked?: null | string;
+  oaidMasked?: null | string;
+  ip?: null | string;
+  platform?: null | string;
+  eventValue?: null | number;
+  eventCount?: null | number;
+  attributionStatus: AttributionEventStatus;
+  isAttributionEvent: boolean;
+  clientEventId?: null | string;
+  isTest: boolean;
+  createTime: string;
+}
+
+export interface AttributionEventDetail {
+  event: AttributionEventItem;
+  properties?: null | Record<string, any>;
+  contextJson?: null | Record<string, any>;
+  rawJson?: null | Record<string, any>;
+  result?: AttributionResultItem | null;
+  click?: AttributionClickInfo | null;
+  matchTrace?: AttributionMatchTrace | null;
+  config?: AttributionResultConfig | null;
+}
+
+export interface AttributionRejectedQuery extends PageRequestParams {
+  projectId: string;
+  eventName?: string;
+  reasonCode?: AttributionRejectReasonCode;
+  replayable?: boolean;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface AttributionRejectedItem {
+  rejectId: string;
+  projectId: string;
+  sdkAppId: string;
+  env: string;
+  eventName: string;
+  eventType: string;
+  eventTime: string;
+  userId?: null | string;
+  anonymousId?: null | string;
+  deviceMasked?: null | string;
+  oaidMasked?: null | string;
+  ip?: null | string;
+  platform?: null | string;
+  clientEventId?: null | string;
+  reasonCode: AttributionRejectReasonCode;
+  errorMessage?: null | string;
+  replayStatus: number;
+  replayCount: number;
+  replayable: boolean;
+  createTime: string;
+}
+
+export interface AttributionRejectedDetail {
+  reject: AttributionRejectedItem;
+  rawJson?: null | Record<string, any>;
+}
+
+export interface AttributionRejectedSummary {
+  reasonCounts: Record<string, number>;
+  total: number;
 }

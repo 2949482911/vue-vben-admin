@@ -148,9 +148,7 @@ const gridOptions: VxeGridProps<AttributionUnmatchedItem> = {
           attributionDataApi.fetchUnmatchedSummary(params),
         ]);
         summary.value = summaryResult;
-        const total =
-          Number(result.total) || summaryResult.total || result.items.length;
-        return { items: result.items, total };
+        return { items: result.items, total: Number(result.total ?? 0) };
       },
     },
   },
@@ -180,7 +178,6 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="unmatched-page">
       <div class="page-head">
-        <h2>未匹配诊断</h2>
         <Button disabled>
           导出未匹配
           <Tag class="ml-2" color="orange">P1</Tag>

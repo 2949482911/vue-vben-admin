@@ -452,6 +452,7 @@ export const attributionMockApi = {
         timeInRange(item.callbackTime, params.startTime, params.endTime),
     );
     const summary: AttributionCallbackSummary = {
+      expired: rows.filter((item) => item.status === 3).length,
       failed: rows.filter((item) => item.status === 2).length,
       outOfWindow: rows.filter((item) => item.status === 3).length,
       pending: rows.filter((item) => item.status === 0).length,

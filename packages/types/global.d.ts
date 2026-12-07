@@ -21,6 +21,13 @@ export interface ApplicationConfig {
   auth: AuthConfig;
 }
 
+interface ImportMetaEnv {
+  readonly VITE_ATTRIBUTION_CLICK_SAMPLE?: string;
+  readonly VITE_ATTRIBUTION_ENDPOINT?: string;
+  readonly VITE_ATTRIBUTION_SDK_KEY?: string;
+  readonly VITE_ATTRIBUTION_TRACK_UI?: string;
+}
+
 declare global {
   interface Window {
     _VBEN_ADMIN_PRO_APP_CONF_: VbenAdminProAppConfigRaw;

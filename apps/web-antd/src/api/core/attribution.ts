@@ -1,7 +1,19 @@
 import type { ProjectItem } from '#/api/models';
 import type {
+  AttributionCallbackItem,
+  AttributionCallbackQuery,
+  AttributionCallbackSummary,
   AttributionConfigItem,
   AttributionConfigPageRequest,
+  AttributionEventDetail,
+  AttributionEventItem,
+  AttributionEventQuery,
+  AttributionQualityQuery,
+  AttributionQualitySummary,
+  AttributionRejectedDetail,
+  AttributionRejectedItem,
+  AttributionRejectedQuery,
+  AttributionRejectedSummary,
   AttributionResultDetail,
   AttributionResultItem,
   AttributionResultQuery,
@@ -221,6 +233,62 @@ export const sdkConfigApi = new SdkConfigApi('/platform/attribution_app');
  * 归因数据查询
  */
 class AttributionQueryApi extends BaseApi {
+  fetchCallbackList(params: AttributionCallbackQuery) {
+    return requestClient.get<PageResult<AttributionCallbackItem>>(
+      this.getServiceUrl('callback/list'),
+      { params },
+    );
+  }
+
+  fetchCallbackSummary(params: AttributionCallbackQuery) {
+    return requestClient.get<AttributionCallbackSummary>(
+      this.getServiceUrl('callback/summary'),
+      { params },
+    );
+  }
+
+  fetchEventDetail(eventId: string, projectId: string) {
+    return requestClient.get<AttributionEventDetail>(
+      this.getServiceUrl(`event/${encodeURIComponent(eventId)}`),
+      { params: { projectId } },
+    );
+  }
+
+  fetchEventList(params: AttributionEventQuery) {
+    return requestClient.get<PageResult<AttributionEventItem>>(
+      this.getServiceUrl('event/list'),
+      { params },
+    );
+  }
+
+  fetchQualitySummary(params: AttributionQualityQuery) {
+    return requestClient.get<AttributionQualitySummary>(
+      this.getServiceUrl('quality/summary'),
+      { params },
+    );
+  }
+
+  fetchRejectedDetail(rejectId: string, projectId: string) {
+    return requestClient.get<AttributionRejectedDetail>(
+      this.getServiceUrl(`event/rejected/${encodeURIComponent(rejectId)}`),
+      { params: { projectId } },
+    );
+  }
+
+  fetchRejectedList(params: AttributionRejectedQuery) {
+    return requestClient.get<PageResult<AttributionRejectedItem>>(
+      this.getServiceUrl('event/rejected'),
+      { params },
+    );
+  }
+
+  fetchRejectedSummary(params: AttributionRejectedQuery) {
+    return requestClient.get<AttributionRejectedSummary>(
+      this.getServiceUrl('event/rejected/summary'),
+      { params },
+    );
+  }
+
   fetchResultDetail(eventId: string, projectId: string) {
     return requestClient.get<AttributionResultDetail>(
       this.getServiceUrl(`result/${encodeURIComponent(eventId)}`),

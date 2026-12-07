@@ -13,6 +13,10 @@ import { $t, setupI18n } from '#/locales';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
+import {
+  setupAttributionPageTracking,
+  setupAttributionUiTracking,
+} from './analytics/attribution';
 import App from './app.vue';
 import { initDict } from './dict-init';
 import { router } from './router';
@@ -76,6 +80,8 @@ async function bootstrap(namespace: string) {
   initTippy(app);
 
   // 配置路由及路由守卫
+  setupAttributionPageTracking(router);
+  setupAttributionUiTracking();
   app.use(router);
 
   // 配置Motion插件

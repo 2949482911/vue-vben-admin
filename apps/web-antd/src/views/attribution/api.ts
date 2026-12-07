@@ -1,5 +1,9 @@
 import type {
+  AttributionCallbackQuery,
+  AttributionEventQuery,
   AttributionProjectOption,
+  AttributionQualityQuery,
+  AttributionRejectedQuery,
   AttributionResultDetail,
   AttributionResultItem,
   AttributionResultQuery,
@@ -44,9 +48,6 @@ function pickItems<T>(res: any): T[] {
 }
 
 export const attributionDataApi = {
-  fetchCallbackLogs: attributionMockApi.fetchCallbackLogs,
-  fetchCallbackSummary: attributionMockApi.fetchCallbackSummary,
-
   async fetchProjectOptions(): Promise<AttributionProjectOption[]> {
     const fallback = () => attributionMockApi.fetchProjectOptions();
     try {
@@ -103,6 +104,24 @@ export const attributionDataApi = {
       () => attributionQueryApi.fetchUnmatchedSummary(params),
       () => attributionMockApi.fetchUnmatchedSummary(params),
     ),
+
+  fetchEventList: (params: AttributionEventQuery) =>
+    attributionQueryApi.fetchEventList(params),
+  fetchEventDetail: (eventId: string, projectId: string) =>
+    attributionQueryApi.fetchEventDetail(eventId, projectId),
+  fetchRejectedList: (params: AttributionRejectedQuery) =>
+    attributionQueryApi.fetchRejectedList(params),
+  fetchRejectedDetail: (rejectId: string, projectId: string) =>
+    attributionQueryApi.fetchRejectedDetail(rejectId, projectId),
+  fetchRejectedSummary: (params: AttributionRejectedQuery) =>
+    attributionQueryApi.fetchRejectedSummary(params),
+
+  fetchCallbackList: (params: AttributionCallbackQuery) =>
+    attributionQueryApi.fetchCallbackList(params),
+  fetchCallbackSummary: (params: AttributionCallbackQuery) =>
+    attributionQueryApi.fetchCallbackSummary(params),
+  fetchQualitySummary: (params: AttributionQualityQuery) =>
+    attributionQueryApi.fetchQualitySummary(params),
 
   fetchSdkStrategies: attributionMockApi.fetchSdkStrategies,
 };

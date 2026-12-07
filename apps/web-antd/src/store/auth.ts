@@ -10,6 +10,11 @@ import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
 import { notification } from 'ant-design-vue';
 import { defineStore } from 'pinia';
 
+import {
+  setTrackingUserContext,
+  trackLogin,
+  trackLogout,
+} from '#/analytics/attribution';
 import { authApi } from '#/api';
 import { $t } from '#/locales';
 
@@ -51,6 +56,10 @@ export const useAuthStore = defineStore('auth', () => {
 
         userStore.setUserInfo(userInfo);
         accessStore.setAccessCodes(accessCodes);
+        trackLogin(userInfo.userId, {
+          realName: userInfo.realName,
+          username: userInfo.username,
+        });
 
         if (accessStore.loginExpired) {
           accessStore.setLoginExpired(false);
@@ -85,6 +94,8 @@ export const useAuthStore = defineStore('auth', () => {
     } catch {
       // 不做任何处理
     }
+    trackLogout();
+    setTrackingUserContext(null);
     resetAllStores();
     accessStore.setLoginExpired(false);
 
@@ -109,6 +120,18 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchUserInfo() {
     const userInfo = await authApi.getUserInfoApi();
     userStore.setUserInfo(userInfo);
+    setTrackingUserContext({
+      mainId: userInfo.mainId ? String(userInfo.mainId) : undefined,
+      mainName: userInfo.mainName,
+      realName: userInfo.realName || userInfo.nickname,
+      roleLabel:
+        (userInfo.roleVOList || [])
+          .map((role: any) => role.roleName || role.name)
+          .filter(Boolean)
+          .join(',') || (userInfo.roles || []).join(','),
+      userId: userInfo.userId ? String(userInfo.userId) : undefined,
+      username: userInfo.username || userInfo.authName,
+    });
     return userInfo;
   }
 

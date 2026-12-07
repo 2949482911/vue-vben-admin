@@ -224,11 +224,7 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
           attributionDataApi.fetchResultSummary(params),
         ]);
         summary.value = summaryResult;
-        const total =
-          Number(result.total) ||
-          summaryResult.eventCount ||
-          result.items.length;
-        return { items: result.items, total };
+        return { items: result.items, total: Number(result.total ?? 0) };
       },
     },
   },
@@ -272,7 +268,6 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="results-page">
       <div class="page-head">
-        <h2>归因结果</h2>
         <Button disabled>
           导出结果
           <Tag class="ml-2" color="orange">P1</Tag>

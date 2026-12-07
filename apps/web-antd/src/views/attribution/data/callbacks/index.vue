@@ -3,16 +3,19 @@ import type { VbenFormProps } from '@vben/common-ui';
 
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type {
-  AttributionCallbackLog,
+  AttributionCallbackItem,
+  AttributionCallbackQuery,
   AttributionCallbackStatus,
   AttributionCallbackSummary,
+  AttributionQualityQuery,
+  AttributionQualitySummary,
 } from '#/api/models/attribution';
 
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Tag } from 'ant-design-vue';
+import { Card, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
@@ -21,22 +24,56 @@ import { useAttributionProject } from '../../composables/useAttributionProject';
 import {
   CALLBACK_STATUS_OPTIONS,
   callbackStatusMeta,
-  displayId,
+  configVersionLabel,
+  reasonLabel,
 } from '../../utils/display';
-
-const PLATFORM_OPTIONS = [
-  { label: '巨量引擎', value: '巨量引擎' },
-  { label: '腾讯广告', value: '腾讯广告' },
-  { label: 'vivo', value: 'vivo' },
-  { label: 'OPPO', value: 'OPPO' },
-];
+import ResultDetailDrawer from '../results/ResultDetailDrawer.vue';
 
 const { loadProjectOptions, projectId, projectSelectOptions } =
   useAttributionProject();
 
-const summary = ref<AttributionCallbackSummary | null>(null);
+const callbackSummary = ref<AttributionCallbackSummary | null>(null);
+const quality = ref<AttributionQualitySummary | null>(null);
+const detailOpen = ref(false);
+const activeEventId = ref('');
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
+
+const qualityMetrics = computed(() => [
+  { label: '事件数', value: quality.value?.eventCount ?? 0 },
+  { label: '归因数', value: quality.value?.attributedCount ?? 0 },
+  { label: '未匹配数', value: quality.value?.unmatchedCount ?? 0 },
+  { label: '匹配率', value: `${(quality.value?.matchRate ?? 0).toFixed(1)}%` },
+  {
+    label: '回传成功率',
+    value: `${(quality.value?.callbackSuccessRate ?? 0).toFixed(1)}%`,
+  },
+  { label: '归因金额', value: money(quality.value?.eventValue) },
+  {
+    label: '平均点击到事件',
+    value: `${quality.value?.avgClickToEventSeconds ?? 0} 秒`,
+  },
+]);
+
+const reasonRows = computed(() => {
+  const counts = quality.value?.unmatchedReasonCounts ?? {};
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  return Object.entries(counts)
+    .map(([key, count]) => ({
+      count,
+      key,
+      label: reasonLabel(key),
+      percent: total ? Math.round((count / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+});
+
+function money(value?: number) {
+  return `¥${Number(value ?? 0).toLocaleString('zh-CN', {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  })}`;
+}
 
 const formOptions: VbenFormProps = {
   collapsed: false,
@@ -59,17 +96,6 @@ const formOptions: VbenFormProps = {
       rules: 'required',
     },
     {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: PLATFORM_OPTIONS,
-        placeholder: '全部平台',
-      },
-      fieldName: 'platform',
-      formItemClass: spanClass,
-      label: '平台',
-    },
-    {
       component: 'Input',
       componentProps: { allowClear: true, placeholder: '事件名称' },
       fieldName: 'eventName',
@@ -86,9 +112,9 @@ const formOptions: VbenFormProps = {
         })),
         placeholder: '全部状态',
       },
-      fieldName: 'status',
+      fieldName: 'callbackStatus',
       formItemClass: spanClass,
-      label: '状态',
+      label: '回传状态',
     },
     {
       component: 'RangePicker',
@@ -104,12 +130,12 @@ const formOptions: VbenFormProps = {
   ],
 };
 
-const gridOptions: VxeGridProps<AttributionCallbackLog> = {
+const gridOptions: VxeGridProps<AttributionCallbackItem> = {
   border: true,
   height: 'auto',
   keepSource: true,
-  showOverflow: false,
   pagerConfig: { pageSize: 20 },
+  showOverflow: false,
   toolbarConfig: {
     custom: true,
     export: false,
@@ -118,49 +144,33 @@ const gridOptions: VxeGridProps<AttributionCallbackLog> = {
   },
   columns: [
     {
-      field: 'platform',
-      minWidth: 180,
-      slots: { default: 'platformEvent' },
-      title: '平台 / 事件',
+      field: 'eventName',
+      minWidth: 240,
+      slots: { default: 'event' },
+      title: '事件 / 时间',
     },
     {
-      field: 'status',
-      slots: { default: 'status' },
-      title: '状态',
-      width: 95,
-    },
-    {
-      minWidth: 120,
-      slots: { default: 'retry' },
-      title: '重试 (P1)',
-    },
-    {
-      field: 'httpStatus',
-      title: 'HTTP',
-      width: 80,
-    },
-    {
-      field: 'code',
-      slots: { default: 'code' },
-      title: 'code',
-      width: 90,
-    },
-    {
-      field: 'message',
-      minWidth: 180,
-      slots: { default: 'message' },
-      title: 'message',
-    },
-    {
-      field: 'requestId',
-      minWidth: 150,
-      slots: { default: 'requestId' },
-      title: 'requestId',
+      field: 'callbackStatus',
+      slots: { default: 'callbackStatus' },
+      title: '回传状态',
+      width: 110,
     },
     {
       field: 'callbackTime',
-      title: '时间',
+      slots: { default: 'callbackTime' },
+      title: '回传时间',
       width: 175,
+    },
+    {
+      field: 'callbackCount',
+      title: '回传次数',
+      width: 100,
+    },
+    {
+      field: 'configVersion',
+      minWidth: 150,
+      slots: { default: 'config' },
+      title: '模型 / 配置',
     },
   ],
   proxyConfig: {
@@ -169,35 +179,60 @@ const gridOptions: VxeGridProps<AttributionCallbackLog> = {
         const values = (formValues ?? {}) as Record<string, any>;
         const pid = String(values.projectId || projectId.value || '');
         if (!pid) {
-          summary.value = null;
+          callbackSummary.value = null;
+          quality.value = null;
           return { items: [], total: 0 };
         }
         projectId.value = pid;
         const timeRange = (values.timeRange ?? []) as string[];
-        const params = {
+        const callbackParams: AttributionCallbackQuery = {
+          callbackStatus: values.callbackStatus as
+            | AttributionCallbackStatus
+            | undefined,
           endTime: timeRange[1],
           eventName: values.eventName?.trim() || undefined,
           page: page.currentPage,
           pageSize: page.pageSize,
-          platform: values.platform,
           projectId: pid,
           startTime: timeRange[0],
-          status: values.status as AttributionCallbackStatus | undefined,
         };
-        const [result, summaryResult] = await Promise.all([
-          attributionDataApi.fetchCallbackLogs(params),
-          attributionDataApi.fetchCallbackSummary(params),
+        const qualityParams: AttributionQualityQuery = {
+          callbackStatus: values.callbackStatus as
+            | AttributionCallbackStatus
+            | undefined,
+          endTime: timeRange[1],
+          eventName: values.eventName?.trim() || undefined,
+          projectId: pid,
+          startTime: timeRange[0],
+        };
+        const [result, summaryResult, qualityResult] = await Promise.all([
+          attributionDataApi.fetchCallbackList(callbackParams),
+          attributionDataApi.fetchCallbackSummary(callbackParams),
+          attributionDataApi.fetchQualitySummary(qualityParams),
         ]);
-        summary.value = summaryResult;
-        const total =
-          Number(result.total) || summaryResult.total || result.items.length;
-        return { items: result.items, total };
+        callbackSummary.value = summaryResult;
+        quality.value = qualityResult;
+        return { items: result.items, total: result.total };
       },
     },
   },
 };
 
-const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+const gridEvents = {
+  cellClick: ({ row }: { row: AttributionCallbackItem }) =>
+    openDetail(row.eventId),
+};
+
+const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions,
+  gridEvents,
+  gridOptions,
+});
+
+function openDetail(eventId: string) {
+  activeEventId.value = eventId;
+  detailOpen.value = true;
+}
 
 async function initProjectFilter() {
   await loadProjectOptions();
@@ -220,65 +255,91 @@ onMounted(initProjectFilter);
 <template>
   <Page content-class="p-5">
     <div class="callbacks-page">
-      <div class="page-head">
-        <h2>回传监控</h2>
-        <Button disabled>
-          重试筛选结果
-          <Tag class="ml-2" color="orange">P1</Tag>
-        </Button>
-      </div>
+      <Card :bordered="false" class="quality-card">
+        <div class="quality-title">质量看板</div>
+        <div class="quality-grid">
+          <div
+            v-for="item in qualityMetrics"
+            :key="item.label"
+            class="quality-item"
+          >
+            <div class="quality-label">{{ item.label }}</div>
+            <div class="quality-value">{{ item.value }}</div>
+          </div>
+        </div>
+        <div v-if="reasonRows.length" class="reason-block">
+          <div class="reason-title">未匹配原因</div>
+          <div class="bars">
+            <div v-for="item in reasonRows" :key="item.key" class="bar-row">
+              <span class="bar-label">{{ item.label }}</span>
+              <span class="bar-track">
+                <span
+                  :style="{ width: `${Math.max(item.percent, 4)}%` }"
+                ></span>
+              </span>
+              <span class="bar-value">{{ item.count }}</span>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       <div class="stat-grid">
         <Card :bordered="false" class="stat-card">
           <div class="stat-label">回传请求</div>
-          <div class="stat-value">{{ summary?.total ?? 0 }}</div>
+          <div class="stat-value">{{ callbackSummary?.total ?? 0 }}</div>
         </Card>
         <Card :bordered="false" class="stat-card">
           <div class="stat-label">成功率</div>
           <div class="stat-value">
-            {{ ((summary?.successRate ?? 0) * 100).toFixed(1) }}%
+            {{ (callbackSummary?.successRate ?? 0).toFixed(1) }}%
           </div>
         </Card>
         <Card :bordered="false" class="stat-card">
-          <div class="stat-label">失败</div>
-          <div class="stat-value">{{ summary?.failed ?? 0 }}</div>
+          <div class="stat-label">待回传</div>
+          <div class="stat-value">{{ callbackSummary?.pending ?? 0 }}</div>
         </Card>
         <Card :bordered="false" class="stat-card">
-          <div class="stat-label">待回传</div>
-          <div class="stat-value">{{ summary?.pending ?? 0 }}</div>
+          <div class="stat-label">成功</div>
+          <div class="stat-value">{{ callbackSummary?.success ?? 0 }}</div>
+        </Card>
+        <Card :bordered="false" class="stat-card">
+          <div class="stat-label">失败</div>
+          <div class="stat-value">{{ callbackSummary?.failed ?? 0 }}</div>
         </Card>
         <Card :bordered="false" class="stat-card">
           <div class="stat-label">超窗</div>
-          <div class="stat-value">{{ summary?.outOfWindow ?? 0 }}</div>
+          <div class="stat-value">{{ callbackSummary?.expired ?? 0 }}</div>
         </Card>
       </div>
 
       <Grid>
-        <template #platformEvent="{ row }">
-          <div class="table-primary">{{ row.platform }}</div>
-          <div class="table-sub">{{ row.eventName }}</div>
+        <template #event="{ row }">
+          <div class="table-primary">
+            {{ row.eventName }} <Tag color="blue">{{ row.eventType }}</Tag>
+          </div>
+          <div class="table-sub">{{ row.eventTime }}</div>
         </template>
-        <template #status="{ row }">
-          <Tag :color="callbackStatusMeta(row.status).color">
-            {{ callbackStatusMeta(row.status).label }}
+        <template #callbackStatus="{ row }">
+          <Tag :color="callbackStatusMeta(row.callbackStatus).color">
+            {{ callbackStatusMeta(row.callbackStatus).label }}
           </Tag>
         </template>
-        <template #retry="{ row }">
-          <div>{{ row.retryCount }} / {{ row.maxRetry }}</div>
+        <template #callbackTime="{ row }">
+          {{ row.callbackTime || '—' }}
+        </template>
+        <template #config="{ row }">
+          <div>{{ row.attributionModel }}</div>
           <div class="table-sub">
-            nextRetryTime: {{ row.nextRetryTime || 'null' }}
+            {{ configVersionLabel(row.configVersion, row.configName) }}
           </div>
         </template>
-        <template #code="{ row }">
-          <span class="mono">{{ row.code ?? '—' }}</span>
-        </template>
-        <template #message="{ row }">
-          <span class="mono">{{ row.message || '—' }}</span>
-        </template>
-        <template #requestId="{ row }">
-          <span class="mono">{{ displayId(row.requestId) }}</span>
-        </template>
       </Grid>
+
+      <ResultDetailDrawer
+        v-model:open="detailOpen"
+        :event-id="activeEventId"
+        :project-id="projectId"
+      />
     </div>
   </Page>
 </template>
@@ -292,25 +353,13 @@ onMounted(initProjectFilter);
   min-height: 0;
 }
 
-.page-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-
-  h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-  }
+.page-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
 }
 
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-
+.quality-card,
 .stat-card {
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
@@ -320,15 +369,90 @@ onMounted(initProjectFilter);
   }
 }
 
+.quality-title {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quality-item {
+  padding: 10px 12px;
+  background: hsl(var(--muted) / 35%);
+  border-radius: 6px;
+}
+
+.quality-label,
 .stat-label {
   font-size: 12px;
   color: hsl(var(--muted-foreground));
 }
 
+.quality-value,
 .stat-value {
   margin-top: 5px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
+}
+
+.reason-block {
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.reason-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+}
+
+.bar-label {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.bar-track {
+  height: 8px;
+  overflow: hidden;
+  background: hsl(var(--muted));
+  border-radius: 999px;
+
+  span {
+    display: block;
+    height: 100%;
+    background: hsl(var(--primary));
+    border-radius: 999px;
+  }
+}
+
+.bar-value {
+  font-size: 12px;
+  text-align: right;
 }
 
 .table-primary {
@@ -341,8 +465,13 @@ onMounted(initProjectFilter);
   color: hsl(var(--muted-foreground));
 }
 
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+@media (max-width: 1200px) {
+  .quality-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>

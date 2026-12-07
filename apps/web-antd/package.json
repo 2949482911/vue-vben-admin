@@ -26,6 +26,7 @@
     "#/*": "./src/*"
   },
   "dependencies": {
+    "@aegis-attribution/browser": "^0.1.2",
     "@vben-core/typings": "workspace:*",
     "@ant-design/icons-vue": "catalog:",
     "@vben-core/menu-ui": "workspace:*",
