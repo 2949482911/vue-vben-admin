@@ -26,7 +26,7 @@
     "#/*": "./src/*"
   },
   "dependencies": {
-    "@aegis-attribution/browser": "^0.1.2",
+
     "@vben-core/typings": "workspace:*",
     "@ant-design/icons-vue": "catalog:",
     "@vben-core/menu-ui": "workspace:*",
@@ -62,7 +62,8 @@
     "vue-router": "catalog:",
     "vxe-pc-ui": "catalog:",
     "vxe-table": "catalog:",
-    "vxe-table-plugin-export-xlsx": "catalog:"
+    "vxe-table-plugin-export-xlsx": "catalog:",
+    "@aegis-attribution/browser": "catalog"
   },
   "devDependencies": {
     "@types/qs": "catalog:"

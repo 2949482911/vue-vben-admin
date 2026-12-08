@@ -18,19 +18,26 @@ import type {
   AttributionResultItem,
   AttributionResultQuery,
   AttributionResultSummary,
+  AttributionTemplateInitResult,
+  AttributionTemplateStatus,
+  AttributionTemplateSyncResult,
   AttributionUnmatchedItem,
   AttributionUnmatchedQuery,
   AttributionUnmatchedSummary,
   CreateAttributionConfigRequest,
   CreateEventAttributeRequest,
+  CreateEventAttributeTemplateRequest,
   CreateEventConfigRequest,
+  CreateEventTemplateRequest,
   CreateSdkAppRequest,
   EventAttributeItem,
   EventAttributePageRequest,
   EventConfigBindingItem,
   EventConfigImpact,
+  PropertyTemplatePageRequest,
   EventConfigItem,
   EventConfigPageRequest,
+  EventTemplatePageRequest,
   SdkAppConfigItem,
   SdkAppConfigListPageRequest,
   UpdateAttributionConfigRequest,
@@ -103,6 +110,51 @@ class EventConfigApi extends BaseApi {
     );
   }
 
+  fetchTemplateEventList(params: EventTemplatePageRequest) {
+    return requestClient.get<PageResult<EventConfigItem>>(
+      this.getServiceUrl('template/event/list'),
+      { params },
+    );
+  }
+
+  fetchCreateTemplateEvent(data: CreateEventTemplateRequest) {
+    return requestClient.post(
+      this.getServiceUrl('template/event/create'),
+      data,
+    );
+  }
+
+  fetchTemplateInit(data: { projectId: string }) {
+    return requestClient.post<AttributionTemplateInitResult>(
+      this.getServiceUrl('template/init'),
+      data,
+    );
+  }
+
+  fetchTemplateStatus(projectId: string) {
+    return requestClient.get<AttributionTemplateStatus>(
+      this.getServiceUrl('template/status'),
+      { params: { projectId } },
+    );
+  }
+
+  fetchTemplateSync(data: { projectId: string }) {
+    return requestClient.post<AttributionTemplateSyncResult>(
+      this.getServiceUrl('template/sync'),
+      data,
+    );
+  }
+
+  fetchRestoreEvent(eventId: string, projectId: string) {
+    return requestClient.post(
+      this.getServiceUrl(
+        `event_config/${encodeURIComponent(eventId)}/restore`,
+      ),
+      undefined,
+      { params: { projectId } },
+    );
+  }
+
   fetchUpdateEventConfigRequest(data: UpdateEventConfigRequest) {
     return requestClient.post(this.getServiceUrl('event_config/update'), data);
   }
@@ -138,6 +190,36 @@ class EventAttributeApi extends BaseApi {
 
   fetchUpdateEventAttributeRequest(data: UpdateEventAttributeRequest) {
     return requestClient.post(this.getServiceUrl('properties/update'), data);
+  }
+
+  fetchTemplatePropertyList(params: PropertyTemplatePageRequest) {
+    return requestClient.get<PageResult<EventAttributeItem>>(
+      this.getServiceUrl('template/property/list'),
+      { params },
+    );
+  }
+
+  fetchTemplatePropertyOptions() {
+    return requestClient.get<EventAttributeItem[]>(
+      this.getServiceUrl('template/property/options'),
+    );
+  }
+
+  fetchCreateTemplateProperty(data: CreateEventAttributeTemplateRequest) {
+    return requestClient.post(
+      this.getServiceUrl('template/property/create'),
+      data,
+    );
+  }
+
+  fetchRestoreAttribute(attributeId: string, projectId: string) {
+    return requestClient.post(
+      this.getServiceUrl(
+        `property/${encodeURIComponent(attributeId)}/restore`,
+      ),
+      undefined,
+      { params: { projectId } },
+    );
   }
 }
 

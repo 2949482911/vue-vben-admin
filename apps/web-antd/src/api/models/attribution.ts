@@ -1,6 +1,7 @@
 import type { BaseItem, PageRequestParams } from '#/api/models/core';
 
 export interface EventConfigPageRequest extends PageRequestParams {
+  projectId: string;
   eventName?: string;
   eventDisplayName?: string;
   eventType?: string;
@@ -15,10 +16,56 @@ export interface EventConfigPageRequest extends PageRequestParams {
   status?: number;
 }
 
+export type AttributionTemplateSourceType = 'CUSTOM' | 'SYSTEM' | 'TEMPLATE';
+
+export interface EventTemplatePageRequest extends PageRequestParams {
+  eventName?: string;
+  eventDisplayName?: string;
+  eventType?: string;
+  eventCategory?: string;
+}
+
+export interface PropertyTemplatePageRequest extends PageRequestParams {
+  name?: string;
+  displayName?: string;
+  type?: string;
+  category?: string;
+}
+
+export interface AttributionTemplateStatus {
+  initialized: boolean;
+  eventTemplateCount: number;
+  eventInstantiatedCount: number;
+  eventUpdatableCount: number;
+  attributeTemplateCount: number;
+  attributeInstantiatedCount: number;
+  attributeUpdatableCount: number;
+}
+
+export interface AttributionTemplateInitResult {
+  eventCreated: number;
+  eventSkipped: number;
+  attributeCreated: number;
+  attributeSkipped: number;
+  sdkRemapped: number;
+}
+
+export interface AttributionTemplateSyncResult {
+  eventUpdated: number;
+  eventSkipped: number;
+  attributeUpdated: number;
+  attributeSkipped: number;
+}
+
 /**
  * 事件配置表
  */
 export interface EventConfigItem extends BaseItem {
+  projectId?: string;
+  templateId?: null | string;
+  templateVersion?: null | number;
+  sourceType?: AttributionTemplateSourceType;
+  latest?: boolean;
   eventName: string;
   eventDisplayName: string;
   // behavior 行为事件
@@ -65,6 +112,7 @@ export interface UpdateEventBindingsRequest {
 }
 
 export interface EventAttributePageRequest extends PageRequestParams {
+  projectId: string;
   name: string;
   displayName: string;
   type: string;
@@ -77,6 +125,12 @@ export interface EventAttributePageRequest extends PageRequestParams {
  * 事件属性
  */
 export interface EventAttributeItem extends BaseItem {
+  projectId?: string;
+  templateId?: null | string;
+  templateVersion?: null | number;
+  sourceType?: AttributionTemplateSourceType;
+  latest?: boolean;
+  version?: number;
   name: string;
   displayName: string;
   type: string;
@@ -91,6 +145,7 @@ export interface EventAttributeItem extends BaseItem {
  * 创建事件
  */
 export interface CreateEventConfigRequest {
+  projectId: string;
   eventName: string;
   eventDisplayName: string;
   eventType: string;
@@ -112,7 +167,27 @@ export interface UpdateEventConfigRequest extends CreateEventConfigRequest {
   id: string;
 }
 
+export interface CreateEventTemplateRequest {
+  eventName: string;
+  eventDisplayName: string;
+  eventType: string;
+  eventCategory?: string;
+  eventValueType?: string;
+  eventValueRequired?: boolean;
+  eventCountEnabled?: boolean;
+  isCallbackEvent?: boolean;
+  callbackEventType?: string;
+  callbackPriority?: number;
+  isAttributionEvent?: boolean;
+  attributionWindowOverride?: null | number;
+  attributeIds?: string[];
+  description?: string;
+  sortOrder?: number;
+  isSystem?: boolean;
+}
+
 export interface CreateEventAttributeRequest {
+  projectId: string;
   name: string;
   displayName: string;
   // 属性类型 STRING/NUMBER/BOOLEAN/DATE/JSON/MONEY
@@ -127,6 +202,17 @@ export interface CreateEventAttributeRequest {
 
 export interface UpdateEventAttributeRequest extends CreateEventAttributeRequest {
   id: string;
+}
+
+export interface CreateEventAttributeTemplateRequest {
+  name: string;
+  displayName: string;
+  type: string;
+  category?: string;
+  isRequired?: boolean;
+  defaultValue?: string;
+  validationRegex?: string;
+  isSystem?: boolean;
 }
 
 /**

@@ -90,5 +90,32 @@
     "trackingRemark": "Remark",
     "available": "Available",
     "selected": "Selected"
+  },
+  "template": {
+    "project": "Project",
+    "library": "System templates",
+    "title": "System template library",
+    "init": "Initialize project templates",
+    "initConfirm": "Missing events and attributes will be created from system templates. Existing copies are skipped. Continue?",
+    "initSuccess": "Templates initialized",
+    "eventTemplates": "Event templates",
+    "propertyTemplates": "Attribute templates",
+    "templateCount": "Templates",
+    "instantiatedCount": "Instantiated",
+    "updatableCount": "Updatable",
+    "initialized": "Initialized",
+    "notInitialized": "Not initialized",
+    "sourceTemplate": "Template",
+    "sourceSystem": "System",
+    "sourceCustom": "Custom",
+    "latest": "Synced",
+    "outdated": "Template updated",
+    "version": "Template version",
+    "readOnlyHint": "System templates are read-only; edit the project copy instead.",
+    "selectProjectFirst": "Select a project first",
+    "emptyHint": "No events in this project yet. Initialize templates first.",
+    "emptyAttributeHint": "No attributes in this project yet. Initialize templates first.",
+    "source": "Source",
+    "templateSync": "Template sync"
   }
 }

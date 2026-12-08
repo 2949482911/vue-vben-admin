@@ -455,14 +455,15 @@ export function trackLogin(
   instance.login({
     userId,
     customParams: {
-      real_name: profile?.realName,
-      username: profile?.username,
+      ...collectUserParams(),
+      $user_name: profile?.username || userContext?.username,
+      $user_real_name: profile?.realName || userContext?.realName,
     },
   });
   scheduleFlush(true);
 }
 
 export function trackLogout(): void {
-  tracker?.logout();
+  tracker?.logout({ customParams: collectUserParams() });
   scheduleFlush(true);
 }

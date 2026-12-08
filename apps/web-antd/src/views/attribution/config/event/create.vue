@@ -36,6 +36,9 @@ const { hasAccessByRoles } = useAccess();
 
 const isUpdate = ref(false);
 const currentVersion = ref(0);
+const currentLatest = ref(true);
+const currentSourceType = ref('');
+const currentTemplateVersion = ref<null | number>(null);
 const eventNameLocked = ref(false);
 
 const title = computed(() =>
@@ -45,7 +48,11 @@ const title = computed(() =>
 const transferDataSource = ref<TransferItem[]>([]);
 const transferTargetKeys = ref<string[]>([]);
 
-async function loadAttributes() {
+async function loadAttributes(projectId: string) {
+  if (!projectId) {
+    transferDataSource.value = [];
+    return;
+  }
   // 该接口实际返回分页结构 { items, total }（类型声明成数组，与实现不符），按真实结构取值
   const { items } = (await eventAttributeApi.fetchAttributeList({
     category: '',
@@ -54,6 +61,7 @@ async function loadAttributes() {
     type: '',
     page: 1,
     pageSize: 9999,
+    projectId,
   })) as unknown as { items: EventAttributeItem[] };
   transferDataSource.value = (items || []).map((item: EventAttributeItem) => ({
     key: item.id,
@@ -74,6 +82,11 @@ const formSchema = [
   {
     component: 'Input',
     fieldName: 'id',
+    dependencies: { show: false, triggerFields: ['*'] },
+  },
+  {
+    component: 'Input',
+    fieldName: 'projectId',
     dependencies: { show: false, triggerFields: ['*'] },
   },
   defineFormGroup('event-basic', '基础信息', [
@@ -192,16 +205,6 @@ const formSchema = [
   ]),
   defineFormGroup('event-other', '其他设置', [
     {
-      component: 'Switch',
-      componentProps: { class: 'w-auto' },
-      fieldName: 'isSystem',
-      label: `${$t('attribution.eventConfig.isSystem')}`,
-      dependencies: {
-        show: () => hasAccessByRoles(['1']),
-        triggerFields: ['*'],
-      },
-    },
-    {
       component: 'Textarea',
       componentProps: { placeholder: `${$t('common.input')}` },
       fieldName: 'description',
@@ -226,6 +229,9 @@ const [Form, formApi] = useVbenForm({
     delete formVal.version;
     delete formVal.boundStrategyCount;
     delete formVal.boundStrategyNames;
+    formVal.projectId = String(formVal.projectId || '');
+    // 事件/属性配置页只创建项目自定义项，系统内置项统一由模板创建
+    delete formVal.isSystem;
     formVal.attributeIds = transferTargetKeys.value.map(String).filter(Boolean);
     const params = trimStringEdges(formVal) as
       | CreateEventConfigRequest
@@ -270,29 +276,41 @@ const [Drawer, drawerApi] = useVbenDrawer<EventConfigItem>({
   },
   async onOpenChange(isOpen: boolean) {
     if (isOpen) {
-      await loadAttributes();
-
       const data = drawerApi.getData();
+      await loadAttributes(String(data?.projectId || ''));
       if (data?.id) {
         isUpdate.value = true;
         currentVersion.value = data.version || 1;
+        currentLatest.value = data.latest !== false;
+        currentSourceType.value = data.sourceType || '';
+        currentTemplateVersion.value = data.templateVersion ?? null;
         eventNameLocked.value = data.status === 1;
         await formApi.setValues({
           ...data,
           id: String(data.id),
+          projectId: String(data.projectId || ''),
           attributeIds: (data.attributeIds || []).map(String),
         });
         transferTargetKeys.value = (data.attributeIds || []).map(String);
       } else {
         isUpdate.value = false;
         currentVersion.value = 0;
+        currentLatest.value = true;
+        currentSourceType.value = '';
+        currentTemplateVersion.value = null;
         eventNameLocked.value = false;
         transferTargetKeys.value = [];
         await formApi.resetForm();
+        await formApi.setValues({
+          projectId: String(data?.projectId || ''),
+        });
       }
     } else {
       isUpdate.value = false;
       currentVersion.value = 0;
+      currentLatest.value = true;
+      currentSourceType.value = '';
+      currentTemplateVersion.value = null;
       eventNameLocked.value = false;
     }
   },
@@ -305,6 +323,17 @@ const [Drawer, drawerApi] = useVbenDrawer<EventConfigItem>({
       {{ $t('attribution.eventConfig.currentVersion') }}: v{{ currentVersion }}
       <span v-if="eventNameLocked" class="ml-2">
         {{ $t('attribution.eventConfig.eventNameLocked') }}
+      </span>
+      <span v-if="currentSourceType === 'SYSTEM'" class="ml-2">
+        · {{ $t('attribution.template.sourceSystem') }}
+        {{ $t('attribution.template.version') }}
+        {{ currentTemplateVersion ?? '—' }}
+        ·
+        {{
+          currentLatest
+            ? $t('attribution.template.latest')
+            : $t('attribution.template.outdated')
+        }}
       </span>
     </div>
     <GroupedFormShell :groups="formGroups">

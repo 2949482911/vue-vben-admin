@@ -1,6 +1,7 @@
 <script setup lang="ts" name="CreateAttribute">
 import type {
   CreateEventAttributeRequest,
+  EventAttributeItem,
   UpdateEventAttributeRequest,
 } from '#/api/models/attribution';
 
@@ -23,6 +24,9 @@ import { ATTRIBUTE_CATEGORY_OPTIONS, ATTRIBUTE_TYPE_OPTIONS } from './enums';
 const emit = defineEmits(['pageReload']);
 
 const isUpdate = ref(false);
+const currentLatest = ref(true);
+const currentSourceType = ref('');
+const currentTemplateVersion = ref<null | number>(null);
 
 const title = computed(() =>
   isUpdate.value ? `${$t('common.edit')}` : `${$t('common.create')}`,
@@ -32,6 +36,11 @@ const formSchema = [
   {
     component: 'Input',
     fieldName: 'id',
+    dependencies: { show: false, triggerFields: ['*'] },
+  },
+  {
+    component: 'Input',
+    fieldName: 'projectId',
     dependencies: { show: false, triggerFields: ['*'] },
   },
   defineFormGroup('attribute-basic', '基础信息', [
@@ -90,14 +99,6 @@ const formSchema = [
       label: `${$t('attribution.properties.validationRegex')}`,
     },
   ]),
-  defineFormGroup('attribute-advanced', '高级设置', [
-    {
-      component: 'Switch',
-      componentProps: { class: 'w-auto' },
-      fieldName: 'isSystem',
-      label: `${$t('attribution.properties.isSystem')}`,
-    },
-  ]),
 ];
 
 const formGroups = extractGroupNav(formSchema);
@@ -112,7 +113,11 @@ const [Form, formApi] = useVbenForm({
   },
   layout: 'horizontal',
   handleSubmit: async (values) => {
-    const params = trimStringEdges(values as Record<string, any>) as
+    const formVal = values as Record<string, any>;
+    formVal.projectId = String(formVal.projectId || '');
+    // 属性配置页只创建项目自定义属性，系统内置属性统一由模板创建
+    delete formVal.isSystem;
+    const params = trimStringEdges(formVal) as
       | CreateEventAttributeRequest
       | UpdateEventAttributeRequest;
 
@@ -142,18 +147,33 @@ const [Drawer, drawerApi] = useVbenDrawer<UpdateEventAttributeRequest>({
     await formApi.resetForm();
     await drawerApi.close();
   },
-  onOpenChange(isOpen: boolean) {
+  async onOpenChange(isOpen: boolean) {
     if (isOpen) {
-      const data = drawerApi.getData();
+      const data = drawerApi.getData() as EventAttributeItem | undefined;
       if (data?.id) {
         isUpdate.value = true;
-        formApi.setValues(data);
+        currentLatest.value = data.latest !== false;
+        currentSourceType.value = data.sourceType || '';
+        currentTemplateVersion.value = data.templateVersion ?? null;
+        await formApi.setValues({
+          ...data,
+          projectId: String(data.projectId || ''),
+        });
       } else {
         isUpdate.value = false;
-        formApi.resetForm();
+        currentLatest.value = true;
+        currentSourceType.value = '';
+        currentTemplateVersion.value = null;
+        await formApi.resetForm();
+        await formApi.setValues({
+          projectId: String(data?.projectId || ''),
+        });
       }
     } else {
       isUpdate.value = false;
+      currentLatest.value = true;
+      currentSourceType.value = '';
+      currentTemplateVersion.value = null;
     }
   },
 });
@@ -161,6 +181,17 @@ const [Drawer, drawerApi] = useVbenDrawer<UpdateEventAttributeRequest>({
 
 <template>
   <Drawer :title="title" class="w-[760px]">
+    <div v-if="isUpdate && currentSourceType === 'SYSTEM'" class="mb-3 text-xs text-gray-500">
+      {{ $t('attribution.template.sourceSystem') }}
+      {{ $t('attribution.template.version') }}
+      {{ currentTemplateVersion ?? '—' }}
+      ·
+      {{
+        currentLatest
+          ? $t('attribution.template.latest')
+          : $t('attribution.template.outdated')
+      }}
+    </div>
     <GroupedFormShell :groups="formGroups">
       <Form />
     </GroupedFormShell>

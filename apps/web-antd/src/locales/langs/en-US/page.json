@@ -190,7 +190,9 @@
     "attribution_rejected": "Attribution Rejected",
     "attribution_result": "Attribution Result",
     "attribution_unmatched": "Attribution Unmatched",
-    "attribution_callback": "Attribution Callback"
+    "attribution_callback": "Attribution Callback",
+    "event_template": "Event templates",
+    "property_template": "Attribute templates"
   },
   "ai_asset": {
     "title": "Ai Asset Workspace",

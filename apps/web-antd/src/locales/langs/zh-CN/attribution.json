@@ -118,5 +118,32 @@
     "trackingNameRequired": "监测链接名称不能为空",
     "available": "可选事件",
     "selected": "已选事件"
+  },
+  "template": {
+    "project": "项目",
+    "library": "系统模板",
+    "title": "系统模板库",
+    "init": "初始化项目模板",
+    "initConfirm": "将按系统模板为当前项目补齐事件与属性，已存在的副本会跳过。是否继续？",
+    "initSuccess": "模板初始化完成",
+    "eventTemplates": "事件模板",
+    "propertyTemplates": "属性模板",
+    "templateCount": "模板数",
+    "instantiatedCount": "已实例化",
+    "updatableCount": "可更新",
+    "initialized": "已初始化",
+    "notInitialized": "未初始化",
+    "sourceTemplate": "模板",
+    "sourceSystem": "系统",
+    "sourceCustom": "自定义",
+    "latest": "已同步",
+    "outdated": "模板有更新",
+    "version": "模板版本",
+    "readOnlyHint": "系统模板只读，项目内修改请编辑项目副本",
+    "selectProjectFirst": "请先选择项目",
+    "emptyHint": "当前项目暂无事件，请先初始化模板",
+    "emptyAttributeHint": "当前项目暂无属性，请先初始化模板",
+    "source": "来源",
+    "templateSync": "模板同步"
   }
 }

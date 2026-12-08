@@ -4,14 +4,17 @@ import type { VbenFormProps } from '@vben/common-ui';
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type { EventConfigItem } from '#/api/models/attribution';
 
+import { onMounted, ref } from 'vue';
+
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
-import { Button, Modal, Switch, Tag } from 'ant-design-vue';
+import { Button, message, Modal, Switch, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { eventConfigApi } from '#/api/core/attribution';
 import { BatchOptionsType, TABLE_COMMON_COLUMNS } from '#/constants/locales';
+import { useAttributionProject } from '#/views/attribution/composables/useAttributionProject';
 import { trimStringEdges } from '#/views/attribution/utils/form';
 
 import CreateEvent from './create.vue';
@@ -26,13 +29,66 @@ const [CreateEventDrawer, createEventApi] = useVbenDrawer({
   connectedComponent: CreateEvent,
 });
 
-function openCreateDrawer(row?: EventConfigItem) {
-  if (row?.id) {
-    createEventApi.setData(row);
-  } else {
-    createEventApi.setData({});
+const {
+  loadProjectOptions,
+  projectId,
+  projectSelectOptions,
+} = useAttributionProject();
+
+const initializing = ref(false);
+
+async function resolveProjectId() {
+  const values = (await gridApi.formApi?.getValues()) as
+    | Record<string, any>
+    | undefined;
+  const pid = String(values?.projectId || projectId.value || '');
+  if (pid) projectId.value = pid;
+  return pid;
+}
+
+async function openCreateDrawer(row?: EventConfigItem) {
+  const pid = row?.projectId || (await resolveProjectId());
+  if (!pid) {
+    message.warning($t('attribution.template.selectProjectFirst'));
+    return;
   }
+  createEventApi.setData({ ...(row || {}), projectId: pid });
   createEventApi.open();
+}
+
+async function confirmInit() {
+  if (!(await resolveProjectId())) {
+    message.warning($t('attribution.template.selectProjectFirst'));
+    return;
+  }
+  Modal.confirm({
+    title: $t('attribution.template.init'),
+    content: $t('attribution.template.initConfirm'),
+    okText: $t('common.confirm'),
+    cancelText: $t('common.cancel'),
+    async onOk() {
+      initializing.value = true;
+      try {
+        const result = await eventConfigApi.fetchTemplateInit({
+          projectId: projectId.value,
+        });
+        message.success(
+          `${$t('attribution.template.initSuccess')}：${
+            $t('attribution.template.eventTemplates')
+          } +${result.eventCreated}，${$t('attribution.template.propertyTemplates')} +${result.attributeCreated}`,
+        );
+        pageReload();
+      } finally {
+        initializing.value = false;
+      }
+    },
+  });
+}
+
+function sourceTypeLabel(row: EventConfigItem) {
+  if (row.sourceType === 'TEMPLATE') return $t('attribution.template.sourceTemplate');
+  if (row.sourceType === 'SYSTEM') return $t('attribution.template.sourceSystem');
+  return $t('attribution.template.sourceCustom');
 }
 
 /** 状态切换：停用前展示影响面，启停走专用接口 */
@@ -69,6 +125,18 @@ async function handlerDelete(row: EventConfigItem) {
 
 const formOptions: VbenFormProps = {
   schema: [
+    {
+      component: 'Select',
+      componentProps: {
+        options: projectSelectOptions,
+        placeholder: `${$t('common.choice')}`,
+        showSearch: true,
+        optionFilterProp: 'label',
+      },
+      fieldName: 'projectId',
+      label: `${$t('attribution.template.project')}`,
+      rules: 'required',
+    },
     {
       component: 'Input',
       fieldName: 'eventName',
@@ -140,6 +208,18 @@ const gridOptions: VxeGridProps<EventConfigItem> = {
       title: `${$t('attribution.eventConfig.eventCategory')}`,
       width: 'auto',
       slots: { default: 'eventCategory' },
+    },
+    {
+      field: 'sourceType',
+      title: $t('attribution.template.source'),
+      width: 110,
+      slots: { default: 'sourceType' },
+    },
+    {
+      field: 'latest',
+      title: $t('attribution.template.templateSync'),
+      width: 130,
+      slots: { default: 'templateSync' },
     },
     {
       field: 'version',
@@ -216,7 +296,13 @@ const gridOptions: VxeGridProps<EventConfigItem> = {
   proxyConfig: {
     ajax: {
       query: async ({ page }, args) => {
-        const params = trimStringEdges(args);
+        const values = (args ?? {}) as Record<string, any>;
+        const pid = String(values.projectId || '');
+        if (!pid) {
+          return { items: [], total: 0 };
+        }
+        projectId.value = pid;
+        const params = trimStringEdges({ ...values, projectId: pid });
         return await eventConfigApi.fetchGetEventConfigList({
           page: page.currentPage,
           pageSize: page.pageSize,
@@ -232,6 +318,23 @@ const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
 function pageReload() {
   gridApi.reload();
 }
+
+async function initProjectFilter() {
+  await loadProjectOptions();
+  if (!projectId.value) return;
+  await gridApi.formApi?.updateSchema([
+    {
+      componentProps: { options: projectSelectOptions.value },
+      fieldName: 'projectId',
+    },
+  ]);
+  const values = { projectId: projectId.value };
+  await gridApi.formApi?.setValues(values);
+  gridApi.formApi?.setLatestSubmissionValues(values as any);
+  gridApi.reload();
+}
+
+onMounted(initProjectFilter);
 </script>
 
 <template>
@@ -252,6 +355,29 @@ function pageReload() {
 
       <template #eventCategory="{ row }">
         <Tag color="blue">{{ getEventCategoryLabel(row.eventCategory) }}</Tag>
+      </template>
+
+      <template #sourceType="{ row }">
+        <Tag :color="row.sourceType === 'SYSTEM' ? 'purple' : 'default'">
+          {{ sourceTypeLabel(row) }}
+        </Tag>
+      </template>
+
+      <template #templateSync="{ row }">
+        <template v-if="row.sourceType === 'SYSTEM'">
+          <Tag :color="row.latest ? 'green' : 'orange'">
+            {{
+              row.latest
+                ? $t('attribution.template.latest')
+                : $t('attribution.template.outdated')
+            }}
+          </Tag>
+          <div class="text-xs text-gray-400">
+            {{ $t('attribution.template.version') }}
+            {{ row.templateVersion ?? '—' }}
+          </div>
+        </template>
+        <span v-else>—</span>
       </template>
 
       <template #isCallbackEvent="{ row }">
@@ -300,7 +426,31 @@ function pageReload() {
         <Switch :checked="row.status === 1" @click="handlerState(row)" />
       </template>
 
+      <template #empty>
+        <div class="empty-state">
+          <span>
+            {{
+              projectId
+                ? $t('attribution.template.emptyHint')
+                : $t('attribution.template.selectProjectFirst')
+            }}
+          </span>
+          <Button
+            v-if="projectId"
+            size="small"
+            type="primary"
+            :loading="initializing"
+            @click="confirmInit"
+          >
+            {{ $t('attribution.template.init') }}
+          </Button>
+        </div>
+      </template>
+
       <template #toolbar-tools>
+        <Button :disabled="!projectId" :loading="initializing" @click="confirmInit">
+          {{ $t('attribution.template.init') }}
+        </Button>
         <Button type="primary" @click="() => openCreateDrawer()">
           {{ $t('common.create') }}
         </Button>
@@ -309,3 +459,15 @@ function pageReload() {
     <CreateEventDrawer @page-reload="pageReload" />
   </Page>
 </template>
+
+<style scoped>
+.empty-state {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+}
+</style>

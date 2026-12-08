@@ -99,6 +99,7 @@ catalog:
   '@vueuse/motion': ^3.0.3
   '@vxe-ui/core': ^4.5.2
   '@ant-design/icons-vue':  ^7.0.1
+  '@aegis-attribution/browser': ^0.1.2,
   ant-design-vue: ^4.2.6
   antdv-next: ^1.4.5
   archiver: ^8.0.0
@@ -217,6 +218,7 @@ catalog:
   spark-md5: ^3.0.2
   exceljs: ^4.4.0
   vxe-table-plugin-export-xlsx: "^4.0.7"
+
 
 allowBuilds:
   '@parcel/watcher': true

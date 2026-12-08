@@ -16,7 +16,7 @@ import { computed, markRaw, ref } from 'vue';
 import { useVbenDrawer } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
-import { message, Transfer } from 'ant-design-vue';
+import { Button, message, Modal, Transfer } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
@@ -80,17 +80,70 @@ async function loadConfigs() {
   }));
 }
 
-async function loadEvents() {
-  const res = await eventConfigApi.fetchGetEventConfigList({
-    page: 1,
-    pageSize: 9999,
+const eventsLoading = ref(false);
+const eventsInitializing = ref(false);
+const selectedProjectId = ref('');
+
+async function loadEvents(projectId?: string) {
+  if (!projectId) {
+    transferDataSource.value = [];
+    return;
+  }
+  eventsLoading.value = true;
+  try {
+    const res = await eventConfigApi.fetchGetEventConfigList({
+      page: 1,
+      pageSize: 9999,
+      projectId,
+    });
+    const items = (res as any)?.items || res || [];
+    transferDataSource.value = items.map((item: EventConfigItem) => ({
+      key: String(item.id),
+      title: item.eventDisplayName || item.eventName,
+      description: `${item.eventType} | ${item.eventCategory}`,
+    }));
+  } finally {
+    eventsLoading.value = false;
+  }
+}
+
+async function handleProjectChange(value: unknown) {
+  if (isUpdate.value) return;
+  const pid = String(value || '');
+  selectedProjectId.value = pid;
+  transferTargetKeys.value = [];
+  await loadEvents(pid);
+}
+
+async function handleInitTemplate() {
+  const values = (await formApi.getValues()) as Record<string, any>;
+  const pid = String(values.projectId || '');
+  if (!pid) {
+    message.warning($t('attribution.template.selectProjectFirst'));
+    return;
+  }
+  Modal.confirm({
+    title: $t('attribution.template.init'),
+    content: $t('attribution.template.initConfirm'),
+    okText: $t('common.confirm'),
+    cancelText: $t('common.cancel'),
+    async onOk() {
+      eventsInitializing.value = true;
+      try {
+        const result = await eventConfigApi.fetchTemplateInit({
+          projectId: pid,
+        });
+        message.success(
+          `${$t('attribution.template.initSuccess')}：${
+            $t('attribution.template.eventTemplates')
+          } +${result.eventCreated}`,
+        );
+        await loadEvents(pid);
+      } finally {
+        eventsInitializing.value = false;
+      }
+    },
   });
-  const items = (res as any)?.items || res || [];
-  transferDataSource.value = items.map((item: EventConfigItem) => ({
-    key: String(item.id),
-    title: item.eventDisplayName || item.eventName,
-    description: `${item.eventType} | ${item.eventCategory}`,
-  }));
 }
 
 function parseExtraParams(value: unknown) {
@@ -345,6 +398,11 @@ const [Form, formApi] = useVbenForm({
       ? sdkConfigApi.fetchUpdateSdkAppRequest(payload as UpdateSdkAppRequest)
       : sdkConfigApi.fetchCreateSdkAppRequest(payload));
   },
+  handleValuesChange: (values, fieldsChanged) => {
+    if (fieldsChanged?.includes('projectId')) {
+      void handleProjectChange((values as Record<string, any>).projectId);
+    }
+  },
   schema: formSchema,
 });
 
@@ -391,18 +449,44 @@ const [Drawer, drawerApi] = useVbenDrawer<SdkAppConfigItem>({
       return;
     }
 
-    await Promise.all([loadProjects(), loadConfigs(), loadEvents()]);
+    await Promise.all([loadProjects(), loadConfigs()]);
     const data = drawerApi.getData();
     if (!data?.id) {
       isUpdate.value = false;
       resetDrawerState();
       await formApi.resetForm();
+      formApi.updateSchema([
+        {
+          componentProps: {
+            disabled: false,
+            optionFilterProp: 'label',
+            options: projectOptions,
+            placeholder: `${$t('common.choice')}`,
+            showSearch: true,
+          },
+          fieldName: 'projectId',
+        } as any,
+      ]);
       return;
     }
 
     isUpdate.value = true;
+    formApi.updateSchema([
+      {
+        componentProps: {
+          disabled: true,
+          optionFilterProp: 'label',
+          options: projectOptions,
+          placeholder: `${$t('common.choice')}`,
+          showSearch: true,
+        },
+        fieldName: 'projectId',
+      } as any,
+    ]);
     const detail = await sdkConfigApi.fetchSdkConfigDetail(String(data.id));
     currentDetail.value = detail;
+    selectedProjectId.value = String(detail.projectId);
+    await loadEvents(String(detail.projectId));
     const trackingRows = (detail.trackingLinkItems || []).map(toDraft);
     initialTrackingJson.value = JSON.stringify(trackingRows);
     await formApi.setValues({
@@ -422,6 +506,8 @@ const [Drawer, drawerApi] = useVbenDrawer<SdkAppConfigItem>({
 function resetDrawerState() {
   isUpdate.value = false;
   currentDetail.value = null;
+  selectedProjectId.value = '';
+  transferDataSource.value = [];
   transferTargetKeys.value = [];
   initialTrackingJson.value = '[]';
   preparedTrackingLinks.value = [];
@@ -448,6 +534,19 @@ function resetDrawerState() {
             />
             <div class="mt-1 text-xs text-muted-foreground">
               {{ $t('attribution.sdkConfig.atLeastOneEvent') }}
+            </div>
+            <div
+              v-if="selectedProjectId && !eventsLoading && !transferDataSource.length"
+              class="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <span>{{ $t('attribution.template.emptyHint') }}</span>
+              <Button
+                size="small"
+                :loading="eventsInitializing"
+                @click="handleInitTemplate"
+              >
+                {{ $t('attribution.template.init') }}
+              </Button>
             </div>
           </div>
         </template>
