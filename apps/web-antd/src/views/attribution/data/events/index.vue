@@ -197,7 +197,13 @@ function openDetail(eventId: string) {
 }
 
 function userText(row: AttributionEventItem) {
-  return row.userUid || row.userId || row.anonymousId || '—';
+  return (
+    row.resolvedUserId ||
+    row.userId ||
+    row.userUid ||
+    row.anonymousId ||
+    '—'
+  );
 }
 
 async function initProjectFilter() {
@@ -246,6 +252,7 @@ onMounted(initProjectFilter);
         </template>
         <template #user="{ row }">
           <div>{{ userText(row) }}</div>
+          <div v-if="row.userName" class="table-sub">{{ row.userName }}</div>
           <div class="table-sub">
             userId: {{ displayId(row.userId) }} · anonymousId:
             {{ displayId(row.anonymousId) }}

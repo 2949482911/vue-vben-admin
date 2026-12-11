@@ -192,7 +192,9 @@
     "attribution_unmatched": "未匹配诊断",
     "attribution_callback": "回传监控",
     "event_template": "事件模板",
-    "property_template": "属性模板"
+    "property_template": "属性模板",
+    "callback_config": "回传配置",
+    "callback_template": "回传模板"
   },
   "ai_asset": {
     "title": "Ai 资产工作台",

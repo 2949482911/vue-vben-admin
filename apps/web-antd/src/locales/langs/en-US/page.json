@@ -192,7 +192,9 @@
     "attribution_unmatched": "Attribution Unmatched",
     "attribution_callback": "Attribution Callback",
     "event_template": "Event templates",
-    "property_template": "Attribute templates"
+    "property_template": "Attribute templates",
+    "callback_config": "Callback Config",
+    "callback_template": "Callback Template"
   },
   "ai_asset": {
     "title": "Ai Asset Workspace",

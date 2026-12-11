@@ -579,6 +579,8 @@ export interface AttributionEventItem {
   userUid?: null | string;
   userKey?: null | string;
   userId?: null | string;
+  resolvedUserId?: null | string;
+  userName?: null | string;
   anonymousId?: null | string;
   deviceMasked?: null | string;
   oaidMasked?: null | string;
@@ -644,4 +646,108 @@ export interface AttributionRejectedDetail {
 export interface AttributionRejectedSummary {
   reasonCounts: Record<string, number>;
   total: number;
+}
+
+/* ---------------- 归因回传配置 / 模板 ---------------- */
+
+export type AttributionCallbackRatioMode = 'ALL' | 'CYCLE' | 'NONE' | 'RANDOM';
+export type AttributionCallbackValueMode = 'COUNT_ONLY' | 'ORIGINAL';
+export type AttributionCallbackLogic = 'AND' | 'OR';
+
+export interface AttributionCallbackFilter {
+  field: string;
+  operator: string;
+  value?: any;
+  value2?: any;
+  windowHours?: number;
+}
+
+export interface AttributionCallbackRatio {
+  mode: AttributionCallbackRatioMode;
+  randomPercent?: number;
+  cycleSize?: number;
+  cycleCount?: number;
+  valueMode?: AttributionCallbackValueMode;
+}
+
+export interface AttributionCallbackConditionGroup {
+  name: string;
+  enabled: boolean;
+  logic: AttributionCallbackLogic;
+  filters: AttributionCallbackFilter[];
+  ratio: AttributionCallbackRatio;
+  callbackContent?: AttributionCallbackValueMode | null;
+  remark?: string;
+}
+
+export interface AttributionCallbackEventMapping {
+  eventConfigId?: null | string;
+  eventName: string;
+  eventDisplayName?: null | string;
+  mediaEventType: string;
+  mediaEventName?: null | string;
+}
+
+export interface AttributionCallbackConfigItem {
+  id: string;
+  projectId: string;
+  templateId?: null | string;
+  templateVersion?: null | number;
+  name: string;
+  mediaType: string;
+  advertiserId?: null | string;
+  eventMappings: AttributionCallbackEventMapping[];
+  callbackContent: AttributionCallbackValueMode;
+  priority: number;
+  callbackWindowDays?: null | number;
+  version: number;
+  status: number;
+  conditions?: AttributionCallbackConditionGroup[] | null;
+  defaultRatio?: AttributionCallbackRatio | null;
+  remark?: null | string;
+  createTime?: string;
+  updateTime?: string;
+}
+
+export interface SaveAttributionCallbackConfigRequest {
+  id?: null | string;
+  projectId: string;
+  name: string;
+  mediaType: string;
+  advertiserId?: null | string;
+  eventMappings: AttributionCallbackEventMapping[];
+  callbackContent?: AttributionCallbackValueMode;
+  priority?: number;
+  callbackWindowDays?: null | number;
+  conditions?: AttributionCallbackConditionGroup[];
+  defaultRatio?: AttributionCallbackRatio;
+  credential?: Record<string, any>;
+  remark?: string;
+  status?: number;
+}
+
+export interface AttributionCallbackTemplateItem {
+  id: string;
+  name: string;
+  category?: null | string;
+  productName?: null | string;
+  mediaType: string;
+  eventMappings: AttributionCallbackEventMapping[];
+  callbackContent?: AttributionCallbackValueMode | null;
+  conditions?: AttributionCallbackConditionGroup[] | null;
+  defaultRatio?: AttributionCallbackRatio | null;
+  remark?: null | string;
+  sortOrder?: number;
+  builtIn: boolean;
+  version: number;
+  createTime?: string;
+}
+
+export interface ApplyAttributionCallbackTemplateRequest {
+  templateId: string;
+  projectId: string;
+  name?: string;
+  advertiserId?: string;
+  credential?: Record<string, any>;
+  status?: number;
 }

@@ -62,6 +62,20 @@ class PlatformCallbackApi extends BaseApi {
     });
   }
 
+  /**
+   * 获取回传映射可用的媒体系统转化事件
+   */
+  fetchPlatformCallbackSystemBehaviorTypeItem(platform: string) {
+    return requestClient.get<PlatformCallbackBehaviorTypeItem[]>(
+      this.getServiceUrl("system_behavior_type_list"),
+      {
+        params: {
+          platform
+        }
+      }
+    );
+  }
+
   fetchPlatformcallbackUpdate(params: UpdatePlatformCallbackRequest) {
     return requestClient.post(this.getServiceUrl("update"), params);
   }

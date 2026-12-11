@@ -205,6 +205,20 @@ function riskDotClass(risk?: string) {
   return 'bg-success';
 }
 
+function tileTone(tone: string) {
+  if (tone.includes('success')) return 'is-success';
+  if (tone.includes('warning')) return 'is-warning';
+  if (tone.includes('destructive')) return 'is-danger';
+  if (tone.includes('muted')) return 'is-muted';
+  return 'is-primary';
+}
+
+function runBadgeClass(color: string) {
+  if (color === 'green') return 'is-success';
+  if (color === 'cyan') return 'is-cyan';
+  return 'is-primary';
+}
+
 function shortTime(value?: string) {
   return value ? dayjs(value).format('MM-DD HH:mm') : '--';
 }
@@ -720,30 +734,45 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Page auto-content-height content-class="p-5">
-    <div>
+  <Page auto-content-height content-class="px-5 pb-4 pt-6">
+    <div class="workspace-page">
     <!-- 顶部问候 -->
-    <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div
-          class="flex items-center gap-2 text-xs font-semibold tracking-widest text-muted-foreground uppercase"
-        >
-          <span>工作台</span>
-          <span class="h-2.5 w-px bg-border"></span>
-          <span class="flex items-center gap-1.5 tracking-normal normal-case">
-            <span class="inline-block size-1.5 rounded-full bg-success"></span>
+    <Card :bordered="false" class="workspace-card hero-card">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="hero-copy">
+        <div class="hero-eyebrow">
+          <span class="hero-eyebrow-label">工作台</span>
+          <span class="hero-eyebrow-divider"></span>
+          <span class="hero-sync">
+            <span class="hero-sync-dot"></span>
             实时同步 {{ clock }}
           </span>
         </div>
-        <h1 class="mt-1.5 text-2xl font-semibold">
+        <h1 class="hero-title">
           {{ greeting }}，{{ nickname }}
         </h1>
-        <p class="mt-1 text-sm text-muted-foreground">
+        <p class="hero-sub">
           {{ dateText }} · 今日已自动执行
           {{ stats.todayAutoExecCount ?? 0 }} 次 ·
           {{ runningItems.length }} 个任务进行中
         </p>
       </div>
+
+      <div class="hero-side">
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <span>今日动作</span>
+            <strong>{{ stats.todayExecCount ?? 0 }}</strong>
+          </div>
+          <div class="hero-stat">
+            <span>待审核</span>
+            <strong>{{ pendingCount }}</strong>
+          </div>
+          <div class="hero-stat">
+            <span>进行中</span>
+            <strong>{{ runningItems.length }}</strong>
+          </div>
+        </div>
 
       <Popover trigger="click" placement="bottomRight">
         <template #content>
@@ -792,22 +821,22 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </template>
-        <Button>
+        <Button class="hero-brief-button">
           <BarChartOutlined class="mr-1" />
           今日简报
         </Button>
       </Popover>
-    </div>
+      </div>
+      </div>
+    </Card>
 
     <!-- 第一行：AI 智能监控 + 今日批创 -->
-    <Row :gutter="[16, 16]" align="stretch">
-      <Col :lg="16" :xs="24">
-        <Card class="h-full">
+    <Row :gutter="[16, 12]" align="stretch" class="workspace-row">
+      <Col :lg="16" :xs="24" class="h-full">
+        <Card class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
-              >
+              <span class="section-icon section-icon-primary">
                 <SafetyCertificateOutlined />
               </span>
               <span>AI 智能监控</span>
@@ -826,10 +855,6 @@ onBeforeUnmount(() => {
           </template>
 
           <Spin :spinning="statsLoading">
-            <Typography.Text type="secondary" class="text-xs">
-              托管任务自动巡检 · 命中规则后生成决策单
-            </Typography.Text>
-
             <Row :gutter="[12, 12]" class="mt-3">
               <Col
                 v-for="item in aiMetricCards"
@@ -837,26 +862,23 @@ onBeforeUnmount(() => {
                 :md="6"
                 :xs="12"
               >
-                <Card class="h-full" size="small">
-                  <div
-                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <component :is="item.icon" :class="item.tone" />
-                    <span class="truncate">{{ item.title }}</span>
+                <div
+                  class="metric-tile h-full"
+                  :class="tileTone(item.tone)"
+                >
+                  <div class="metric-head">
+                    <span class="metric-icon">
+                      <component :is="item.icon" />
+                    </span>
+                    <span class="metric-label truncate">{{ item.title }}</span>
                   </div>
-                  <div
-                    class="mt-1 text-2xl font-semibold leading-tight tabular-nums"
-                  >
-                    {{ item.value }}
-                  </div>
-                  <div class="mt-0.5 truncate text-xs text-muted-foreground">
-                    {{ item.foot }}
-                  </div>
-                </Card>
+                  <div class="metric-value">{{ item.value }}</div>
+                  <div class="metric-foot truncate">{{ item.foot }}</div>
+                </div>
               </Col>
             </Row>
 
-            <div class="mt-4 border-t border-border pt-3">
+            <div class="mt-2 border-t border-border pt-2">
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span class="text-xs text-muted-foreground">决策命中率</span>
                 <span class="text-xl font-semibold">{{ hitRateText }}</span>
@@ -876,13 +898,11 @@ onBeforeUnmount(() => {
         </Card>
       </Col>
 
-      <Col :lg="8" :xs="24">
-        <Card class="h-full">
+      <Col :lg="8" :xs="24" class="h-full">
+        <Card class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
-              >
+              <span class="section-icon section-icon-violet">
                 <AppstoreAddOutlined />
               </span>
               <span>今日批创</span>
@@ -896,33 +916,30 @@ onBeforeUnmount(() => {
           </template>
 
           <Spin :spinning="batchStatsLoading">
-            <Row :gutter="[12, 12]">
+            <Row :gutter="[12, 12]" class="batch-metrics">
               <Col
                 v-for="item in batchMetricCards"
                 :key="item.key"
                 :span="12"
               >
-                <Card class="h-full" size="small">
-                  <div
-                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <component :is="item.icon" :class="item.tone" />
-                    <span class="truncate">{{ item.title }}</span>
+                <div
+                  class="metric-tile h-full"
+                  :class="tileTone(item.tone)"
+                >
+                  <div class="metric-head">
+                    <span class="metric-icon">
+                      <component :is="item.icon" />
+                    </span>
+                    <span class="metric-label truncate">{{ item.title }}</span>
                   </div>
-                  <div
-                    class="mt-1 text-2xl font-semibold leading-tight tabular-nums"
-                  >
-                    {{ item.value }}
-                  </div>
-                  <div class="mt-0.5 truncate text-xs text-muted-foreground">
-                    {{ item.foot }}
-                  </div>
-                </Card>
+                  <div class="metric-value">{{ item.value }}</div>
+                  <div class="metric-foot truncate">{{ item.foot }}</div>
+                </div>
               </Col>
             </Row>
 
             <div
-              class="mt-3 border-t border-border pt-2 text-xs text-muted-foreground"
+              class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground"
             >
               Airflow 定时汇总：{{ batchStats.updatedAt || '暂无统计' }}
             </div>
@@ -932,14 +949,12 @@ onBeforeUnmount(() => {
     </Row>
 
     <!-- 第二行：需要我处理 + 运行中 -->
-    <Row :gutter="[16, 16]" align="stretch" class="mt-4">
-      <Col :lg="16" :xs="24">
-        <Card id="workspace-queue" class="h-full">
+    <Row :gutter="[16, 12]" align="stretch" class="workspace-row">
+      <Col :lg="16" :xs="24" class="h-full">
+        <Card id="workspace-queue" class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-warning/10 text-warning"
-              >
+              <span class="section-icon section-icon-warning">
                 <AlertOutlined />
               </span>
               <span>需要我处理</span>
@@ -952,7 +967,7 @@ onBeforeUnmount(() => {
             </Button>
           </template>
 
-          <Space :size="8" class="mt-1" wrap>
+          <div class="queue-toolbar">
             <Button
               :type="queueTab === 'pending' ? 'primary' : 'default'"
               @click="queueTab = 'pending'"
@@ -971,7 +986,7 @@ onBeforeUnmount(() => {
             >
               批创待确认 {{ batchTaskTotal }}
             </Button>
-          </Space>
+          </div>
 
           <!-- 待审核决策 -->
           <List
@@ -979,7 +994,7 @@ onBeforeUnmount(() => {
             :data-source="decisions"
             :loading="decisionsLoading"
             :locale="{ emptyText: '暂无待审核决策' }"
-            class="mt-2 max-h-[360px] overflow-y-auto pr-1"
+            class="queue-list workspace-scroll pr-1"
           >
             <template #renderItem="{ item }">
               <List.Item>
@@ -1029,7 +1044,7 @@ onBeforeUnmount(() => {
             :data-source="alerts"
             :loading="alertsLoading"
             :locale="{ emptyText: '暂无告警' }"
-            class="mt-2 max-h-[360px] overflow-y-auto pr-1"
+            class="queue-list workspace-scroll pr-1"
           >
             <template #renderItem="{ item }">
               <List.Item>
@@ -1070,7 +1085,7 @@ onBeforeUnmount(() => {
             :data-source="batchTasks"
             :loading="batchTasksLoading"
             :locale="{ emptyText: '暂无待确认批创任务' }"
-            class="mt-2 max-h-[360px] overflow-y-auto pr-1"
+            class="queue-list workspace-scroll pr-1"
           >
             <template #renderItem="{ item }">
               <List.Item>
@@ -1104,7 +1119,7 @@ onBeforeUnmount(() => {
           </List>
 
           <div
-            class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2"
+            class="queue-footer flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2"
           >
             <Typography.Text type="secondary" class="text-xs">
               待审核共 {{ pendingCount }} 条 · 告警 {{ alertTotal }} 条 · 批创待确认
@@ -1120,13 +1135,11 @@ onBeforeUnmount(() => {
         </Card>
       </Col>
 
-      <Col :lg="8" :xs="24">
-        <Card class="h-full">
+      <Col :lg="8" :xs="24" class="h-full">
+        <Card class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
-              >
+              <span class="section-icon section-icon-cyan">
                 <SyncOutlined />
               </span>
               <span>运行中</span>
@@ -1137,17 +1150,15 @@ onBeforeUnmount(() => {
           </template>
 
           <Spin :spinning="runningLoading">
-            <div class="max-h-[360px] overflow-y-auto pr-1">
+            <div class="workspace-scroll pr-1">
               <div
                 v-for="item in runningItems"
                 :key="item.key"
                 class="flex items-center gap-3 border-b border-border/60 py-2.5 last:border-0"
               >
-                <div
-                  class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-medium"
-                >
+                <span class="run-badge" :class="runBadgeClass(item.color)">
                   {{ item.badge }}
-                </div>
+                </span>
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-[13px] font-medium">
                     {{ item.title }}
@@ -1172,14 +1183,12 @@ onBeforeUnmount(() => {
     </Row>
 
     <!-- 第三行：今日投放 + 最新公告 -->
-    <Row :gutter="[16, 16]" align="stretch" class="mt-4">
-      <Col :lg="16" :xs="24">
-        <Card class="h-full">
+    <Row :gutter="[16, 12]" align="stretch" class="workspace-row">
+      <Col :lg="16" :xs="24" class="h-full">
+        <Card class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
-              >
+              <span class="section-icon section-icon-success">
                 <LineChartOutlined />
               </span>
               <span>今日投放</span>
@@ -1204,26 +1213,23 @@ onBeforeUnmount(() => {
                 :md="6"
                 :xs="12"
               >
-                <Card class="h-full" size="small">
-                  <div
-                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <component :is="item.icon" :class="item.tone" />
-                    <span class="truncate">{{ item.title }}</span>
+                <div
+                  class="metric-tile h-full"
+                  :class="tileTone(item.tone)"
+                >
+                  <div class="metric-head">
+                    <span class="metric-icon">
+                      <component :is="item.icon" />
+                    </span>
+                    <span class="metric-label truncate">{{ item.title }}</span>
                   </div>
-                  <div
-                    class="mt-1 text-2xl font-semibold leading-tight tabular-nums"
-                  >
-                    {{ item.value }}
-                  </div>
-                  <div class="mt-0.5 truncate text-xs text-muted-foreground">
-                    {{ item.foot }}
-                  </div>
-                </Card>
+                  <div class="metric-value">{{ item.value }}</div>
+                  <div class="metric-foot truncate">{{ item.foot }}</div>
+                </div>
               </Col>
             </Row>
 
-            <div class="relative mt-3 h-[160px]">
+            <div class="relative mt-2 min-h-[70px] flex-1">
               <EchartsUI ref="chartRef" height="100%" />
               <div
                 v-if="!trendLoading && trendData.length === 0"
@@ -1239,13 +1245,11 @@ onBeforeUnmount(() => {
         </Card>
       </Col>
 
-      <Col :lg="8" :xs="24">
-        <Card class="h-full">
+      <Col :lg="8" :xs="24" class="h-full">
+        <Card class="workspace-card h-full">
           <template #title>
             <Space :size="8">
-              <span
-                class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
-              >
+              <span class="section-icon section-icon-indigo">
                 <NotificationOutlined />
               </span>
               <span>最新公告</span>
@@ -1260,7 +1264,7 @@ onBeforeUnmount(() => {
           <List
             :data-source="notices"
             :loading="noticesLoading"
-            class="max-h-[300px] overflow-y-auto"
+            class="notice-list workspace-scroll"
             size="small"
           >
             <template #renderItem="{ item }">
@@ -1382,3 +1386,408 @@ onBeforeUnmount(() => {
     </div>
   </Page>
 </template>
+
+<style scoped>
+.workspace-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace-row {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.workspace-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: hsl(var(--card));
+  border-color: hsl(var(--border) / 90%);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 3%),
+    0 8px 24px -20px rgb(0 0 0 / 22%);
+}
+
+.workspace-card :deep(.ant-card-head) {
+  min-height: 48px;
+  padding: 0 16px;
+  border-bottom-color: hsl(var(--border) / 60%);
+}
+
+.workspace-card :deep(.ant-card-head-title) {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.workspace-card :deep(.ant-card-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 16px;
+  overflow: hidden;
+}
+
+.workspace-card :deep(.ant-spin-nested-loading),
+.workspace-card :deep(.ant-spin-container) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workspace-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.hero-card {
+  flex: none;
+  position: relative;
+  background: linear-gradient(
+    120deg,
+    hsl(var(--primary) / 10%),
+    hsl(var(--primary) / 3%) 42%,
+    hsl(var(--card)) 72%
+  );
+  border: 1px solid hsl(var(--primary) / 14%);
+}
+
+.hero-card::after {
+  position: absolute;
+  top: -120px;
+  right: -80px;
+  width: 280px;
+  height: 280px;
+  pointer-events: none;
+  content: '';
+  background: radial-gradient(
+    circle,
+    hsl(var(--primary) / 16%),
+    transparent 65%
+  );
+  border-radius: 50%;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-eyebrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.hero-eyebrow-divider {
+  width: 1px;
+  height: 10px;
+  background: hsl(var(--border));
+}
+
+.hero-sync {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.hero-sync-dot {
+  width: 6px;
+  height: 6px;
+  background: hsl(var(--success));
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px hsl(var(--success) / 15%);
+}
+
+.hero-title {
+  margin: 6px 0 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.hero-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.hero-side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.hero-stats {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  background: hsl(var(--card) / 70%);
+  border: 1px solid hsl(var(--border) / 70%);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 68px;
+  padding: 2px 12px;
+}
+
+.hero-stat + .hero-stat {
+  border-left: 1px solid hsl(var(--border) / 70%);
+}
+
+.hero-stat span {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.hero-stat strong {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-brief-button {
+  position: relative;
+  z-index: 1;
+  background: hsl(var(--card) / 80%);
+  border-color: hsl(var(--primary) / 25%);
+  backdrop-filter: blur(6px);
+}
+
+.section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+.section-icon-primary {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 12%);
+}
+
+.section-icon-violet {
+  color: hsl(262deg 83% 62%);
+  background: hsl(262deg 83% 58% / 12%);
+}
+
+.section-icon-warning {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 12%);
+}
+
+.section-icon-cyan {
+  color: hsl(190deg 90% 42%);
+  background: hsl(190deg 90% 42% / 12%);
+}
+
+.section-icon-success {
+  color: hsl(var(--success));
+  background: hsl(var(--success) / 12%);
+}
+
+.section-icon-indigo {
+  color: hsl(232deg 80% 62%);
+  background: hsl(232deg 80% 60% / 12%);
+}
+
+.batch-metrics .metric-tile {
+  min-height: 56px;
+  padding: 6px 10px;
+}
+
+.batch-metrics .metric-value {
+  font-size: 17px;
+}
+
+.metric-tile {
+  --tile-accent: hsl(var(--primary));
+  --tile-bg: hsl(var(--primary) / 4%);
+  --tile-border: hsl(var(--primary) / 12%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 12px;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: 12px;
+}
+
+.metric-tile.is-success {
+  --tile-accent: hsl(var(--success));
+  --tile-bg: hsl(var(--success) / 5%);
+  --tile-border: hsl(var(--success) / 13%);
+}
+
+.metric-tile.is-warning {
+  --tile-accent: hsl(var(--warning));
+  --tile-bg: hsl(var(--warning) / 6%);
+  --tile-border: hsl(var(--warning) / 15%);
+}
+
+.metric-tile.is-danger {
+  --tile-accent: hsl(var(--destructive));
+  --tile-bg: hsl(var(--destructive) / 4%);
+  --tile-border: hsl(var(--destructive) / 12%);
+}
+
+.metric-tile.is-muted {
+  --tile-accent: hsl(var(--muted-foreground));
+  --tile-bg: hsl(var(--muted) / 35%);
+  --tile-border: hsl(var(--border));
+}
+
+.metric-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.metric-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  color: var(--tile-accent);
+  background: hsl(var(--card) / 85%);
+  border: 1px solid var(--tile-border);
+  border-radius: 7px;
+}
+
+.metric-label {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.metric-value {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-foot {
+  font-size: 10.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.run-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.run-badge.is-primary {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 12%);
+}
+
+.run-badge.is-success {
+  color: hsl(var(--success));
+  background: hsl(var(--success) / 12%);
+}
+
+.run-badge.is-cyan {
+  color: hsl(190deg 90% 38%);
+  background: hsl(190deg 90% 42% / 12%);
+}
+
+.queue-list :deep(.ant-list-item),
+.notice-list :deep(.ant-list-item) {
+  padding: 7px 8px;
+  border-block-end: none;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.queue-list :deep(.ant-list-item + .ant-list-item),
+.notice-list :deep(.ant-list-item + .ant-list-item) {
+  margin-top: 2px;
+}
+
+.queue-list :deep(.ant-list-item:hover),
+.notice-list :deep(.ant-list-item:hover) {
+  background: hsl(var(--muted) / 38%);
+}
+
+@media (max-width: 768px) {
+  .hero-side {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .hero-stats {
+    justify-content: space-between;
+  }
+
+  .hero-stat {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 10px;
+  }
+}
+
+.queue-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0 12px;
+  margin-bottom: 0;
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border) / 60%);
+}
+
+.queue-list {
+  padding-top: 12px;
+  margin-top: 0;
+}
+
+.queue-footer {
+  flex: none;
+  background: hsl(var(--card));
+}
+</style>

@@ -1,8 +1,11 @@
 import type { ProjectItem } from '#/api/models';
 import type {
+  ApplyAttributionCallbackTemplateRequest,
+  AttributionCallbackConfigItem,
   AttributionCallbackItem,
   AttributionCallbackQuery,
   AttributionCallbackSummary,
+  AttributionCallbackTemplateItem,
   AttributionConfigItem,
   AttributionConfigPageRequest,
   AttributionEventDetail,
@@ -34,10 +37,11 @@ import type {
   EventAttributePageRequest,
   EventConfigBindingItem,
   EventConfigImpact,
-  PropertyTemplatePageRequest,
   EventConfigItem,
   EventConfigPageRequest,
   EventTemplatePageRequest,
+  PropertyTemplatePageRequest,
+  SaveAttributionCallbackConfigRequest,
   SdkAppConfigItem,
   SdkAppConfigListPageRequest,
   UpdateAttributionConfigRequest,
@@ -408,5 +412,42 @@ class AttributionQueryApi extends BaseApi {
 }
 
 export const attributionQueryApi = new AttributionQueryApi(
+  '/platform/attribution',
+);
+
+/**
+ * 归因回传配置 / 模板
+ */
+class AttributionCallbackConfigApi extends BaseApi {
+  applyTemplate(data: ApplyAttributionCallbackTemplateRequest) {
+    return requestClient.post(
+      this.getServiceUrl('callback_config/apply_template'),
+      data,
+    );
+  }
+
+  fetchConfigList(params: { mediaType?: string; projectId: string }) {
+    return requestClient.get<AttributionCallbackConfigItem[]>(
+      this.getServiceUrl('callback_config/list'),
+      { params },
+    );
+  }
+
+  fetchTemplateList(params?: { mediaType?: string }) {
+    return requestClient.get<AttributionCallbackTemplateItem[]>(
+      this.getServiceUrl('callback_template/list'),
+      { params },
+    );
+  }
+
+  saveConfig(data: SaveAttributionCallbackConfigRequest) {
+    return requestClient.post(
+      this.getServiceUrl('callback_config/save'),
+      data,
+    );
+  }
+}
+
+export const attributionCallbackConfigApi = new AttributionCallbackConfigApi(
   '/platform/attribution',
 );

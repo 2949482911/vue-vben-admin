@@ -30,6 +30,7 @@ interface RouteTrackingMeta {
 }
 
 interface DwellState extends RouteTrackingMeta {
+  pageUrl: string;
   startedAt: number;
 }
 
@@ -39,6 +40,7 @@ const TRACKABLE_SELECTOR = [
   '.ant-dropdown-menu-item',
   '.ant-select-item-option',
   '.ant-tabs-tab',
+  '.tabs-chrome__item',
   '.ant-pagination-item',
   '.ant-pagination-prev',
   '.ant-pagination-next',
@@ -65,11 +67,75 @@ let dwell: DwellState | null = null;
 let pendingFlushTimer: null | ReturnType<typeof setTimeout> = null;
 const recentClicks = new Map<string, number>();
 
+/**
+ * 仅诊断用：URL 带 ?attribution_debug=1 或本地开关时，在页面右下角展示
+ * tracker 的 endpoint/pending/lastError，便于无 DevTools 的浏览器取证。
+ */
+function setupDebugPanel(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  let enabled = false;
+  try {
+    enabled =
+      new URLSearchParams(window.location.search).has('attribution_debug') ||
+      window.localStorage.getItem('attributionDebugPanel') === '1';
+  } catch {
+    enabled = new URLSearchParams(window.location.search).has(
+      'attribution_debug',
+    );
+  }
+  if (!enabled || document.getElementById('attribution-debug-panel')) {
+    return;
+  }
+  const panel = document.createElement('pre');
+  panel.id = 'attribution-debug-panel';
+  Object.assign(panel.style, {
+    position: 'fixed',
+    right: '12px',
+    bottom: '12px',
+    zIndex: '999999',
+    maxWidth: '560px',
+    margin: '0',
+    padding: '10px 12px',
+    color: '#7CFF7C',
+    fontSize: '12px',
+    lineHeight: '1.5',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-all',
+    pointerEvents: 'none',
+    background: 'rgba(0,0,0,0.82)',
+    borderRadius: '6px',
+  });
+  document.body.appendChild(panel);
+  const render = () => {
+    const debug = (window as any).__attributionDebug;
+    if (!debug?.snapshot) {
+      panel.textContent = `attribution debug\nurl=${window.location.href}\nNO_HOOK (SDK 未初始化或当前包不含 0.1.3)`;
+      return;
+    }
+    const snap = debug.snapshot()?.[0] || {};
+    panel.textContent = [
+      'attribution debug',
+      `url=${window.location.href}`,
+      `endpoint=${snap.endpoint ?? '-'}`,
+      `pending=${snap.pending ?? '-'} sent=${snap.sent ?? '-'} retried=${snap.retried ?? '-'} dropped=${snap.dropped ?? '-'} rejected=${snap.rejected ?? '-'}`,
+      `lastError=${snap.lastError ?? '-'}`,
+      `lastOutcomeAt=${snap.lastOutcomeAt ?? '-'}`,
+      `storagePersistent=${snap.storagePersistent ?? '-'}`,
+      `deviceId=${snap.deviceId ?? '-'}`,
+    ].join('\n');
+  };
+  render();
+  window.setInterval(render, 2000);
+}
+
 export function initAttribution(): BrowserTracker | null {
   if (initialized) {
     return tracker;
   }
   initialized = true;
+  setupDebugPanel();
 
   const endpoint = import.meta.env.VITE_ATTRIBUTION_ENDPOINT?.trim();
   const sdkKey = import.meta.env.VITE_ATTRIBUTION_SDK_KEY?.trim();
@@ -98,13 +164,6 @@ export function initAttribution(): BrowserTracker | null {
       }
     },
   });
-  if (import.meta.env.DEV && typeof window !== 'undefined') {
-    (window as any).__attributionDebug = {
-      flush: () => tracker?.flush(),
-      pending: () => tracker?.pendingCount() ?? 0,
-      tracker: () => tracker,
-    };
-  }
   return tracker;
 }
 
@@ -139,6 +198,7 @@ export function setTrackingUserContext(
   context: null | TrackingUserContext,
 ): void {
   userContext = context;
+  tracker?.setUserId(context?.userId?.trim() || null);
 }
 
 function collectUserParams(): Record<string, unknown> {
@@ -202,7 +262,7 @@ function startDwell(route: {
   }
   const meta = resolveRouteMeta(route);
   activeRoute = meta;
-  dwell = { ...meta, startedAt: Date.now() };
+  dwell = { ...meta, pageUrl: window.location.href, startedAt: Date.now() };
 }
 
 /** 上报上一段页面停留；不足 1s 的闪跳忽略，避免噪音。 */
@@ -222,7 +282,7 @@ function flushDwell(): void {
   try {
     instance.track('$PageStay', {
       pageId: current.feature,
-      pageUrl: window.location.href,
+      pageUrl: current.pageUrl,
       customParams: {
         $module_key: current.moduleKey,
         $page_id: current.feature,
@@ -233,7 +293,7 @@ function flushDwell(): void {
         $route_name: current.feature,
         $route_path: current.pagePath,
         $title: current.title,
-        $url: window.location.href,
+        $url: current.pageUrl,
         ...collectUserParams(),
       },
     });
@@ -335,6 +395,9 @@ function clickActionType(element: HTMLElement, tag: string): string {
   }
   if (role === 'switch' || element.classList.contains('ant-switch')) {
     return 'toggle';
+  }
+  if (element.closest('.tabs-chrome__item')) {
+    return 'tab_switch';
   }
   if (element.closest('.ant-pagination')) {
     return 'pagination';
