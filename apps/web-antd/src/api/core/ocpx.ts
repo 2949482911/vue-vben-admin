@@ -13,6 +13,7 @@ import type {
   OcpxBehavioracallbackRecordPageRequest,
   OcpxDataStatisticsRequest,
   OcpxExportEventClickRequest,
+  OcpxReportMetricItem,
   OcpxTaskItem,
   OpcxTaskPageRequest,
   PlatformCallbackBehaviorTypeItem,
@@ -154,6 +155,13 @@ class OcpxTaskApi extends BaseApi {
   // 获取统计数据
   fetchOcpxDataStatistics(params: OcpxDataStatisticsRequest) {
     return requestClient.post(this.getServiceUrl("report_ocpx_task"), params);
+  }
+
+  // 获取报表可用指标
+  fetchOcpxReportMetrics() {
+    return requestClient.get<OcpxReportMetricItem[]>(
+      this.getServiceUrl("report_metrics")
+    );
   }
 
   fetchOcpxTaskList(params: OpcxTaskPageRequest) {

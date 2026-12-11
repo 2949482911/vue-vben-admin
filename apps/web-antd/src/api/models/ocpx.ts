@@ -336,11 +336,22 @@ export interface UpdateEventSettlementRequest
 export interface ReportAnalysisOcpxRequest {
   dateList: Array<string>;
   dimensions: Array<string>;
+  metrics?: Array<string>;
   platforms: Array<string>;
   taskType: Array<string>;
-  
+  needAllOcpxTask?: boolean;
 }
 
+
+/**
+ * ocpx 报表指标目录
+ */
+export interface OcpxReportMetricItem {
+  label: string;
+  value: string;
+  type: 'AMOUNT' | 'COUNT';
+  group: string;
+}
 
 /**
  * ocpx 数据返回
