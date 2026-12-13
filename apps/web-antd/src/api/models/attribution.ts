@@ -336,8 +336,8 @@ export type AttributionAccessType =
   | 'mini_program'
   | 'server';
 
-/** 回传状态：0 待回传 / 1 成功 / 2 失败 / 3 超窗 */
-export type AttributionCallbackStatus = 0 | 1 | 2 | 3;
+/** 回传状态：0 待回传 / 1 成功 / 2 失败 / 3 超窗 / 5 已扣量 */
+export type AttributionCallbackStatus = 0 | 1 | 2 | 3 | 5;
 
 export interface AttributionProjectOption {
   id: string;
@@ -513,6 +513,7 @@ export interface AttributionCallbackSummary {
   failed: number;
   pending: number;
   expired: number;
+  deducted?: number;
   successRate: number;
   /** 兼容旧 mock */
   outOfWindow?: number;
@@ -744,10 +745,28 @@ export interface AttributionCallbackTemplateItem {
 }
 
 export interface ApplyAttributionCallbackTemplateRequest {
-  templateId: string;
+  templateIds: string[];
   projectId: string;
-  name?: string;
   advertiserId?: string;
   credential?: Record<string, any>;
   status?: number;
+}
+
+export interface ApplyAttributionCallbackTemplateResult {
+  appliedCount?: number;
+  createdConfigIds?: string[];
+}
+
+export interface SaveAttributionCallbackTemplateRequest {
+  id?: null | string;
+  name: string;
+  category?: string;
+  productName?: string;
+  mediaType: string;
+  eventMappings: AttributionCallbackEventMapping[];
+  callbackContent?: AttributionCallbackValueMode;
+  conditions?: AttributionCallbackConditionGroup[];
+  defaultRatio?: AttributionCallbackRatio;
+  remark?: string;
+  sortOrder?: number;
 }

@@ -264,7 +264,6 @@ const [Drawer, drawerApi] = useVbenDrawer({
   },
   async onConfirm() {
     const result = await formApi.validate();
-    console.log(eventMappings);
     if (!result.valid) return;
 
     const values = (await formApi.getValues()) as Record<string, any>;
@@ -281,7 +280,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     try {
       await attributionCallbackConfigApi.saveConfig(payload);
       message.success(isUpdate.value ? '配置已更新' : '配置已创建');
-      emit('pageReload');
+      emit('pageReload', payload.projectId);
       await formApi.reset();
       await drawerApi.close();
     } finally {

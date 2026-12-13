@@ -1,6 +1,7 @@
 import type { ProjectItem } from '#/api/models';
 import type {
   ApplyAttributionCallbackTemplateRequest,
+  ApplyAttributionCallbackTemplateResult,
   AttributionCallbackConfigItem,
   AttributionCallbackItem,
   AttributionCallbackQuery,
@@ -42,6 +43,7 @@ import type {
   EventTemplatePageRequest,
   PropertyTemplatePageRequest,
   SaveAttributionCallbackConfigRequest,
+  SaveAttributionCallbackTemplateRequest,
   SdkAppConfigItem,
   SdkAppConfigListPageRequest,
   UpdateAttributionConfigRequest,
@@ -420,10 +422,16 @@ export const attributionQueryApi = new AttributionQueryApi(
  */
 class AttributionCallbackConfigApi extends BaseApi {
   applyTemplate(data: ApplyAttributionCallbackTemplateRequest) {
-    return requestClient.post(
+    return requestClient.post<ApplyAttributionCallbackTemplateResult>(
       this.getServiceUrl('callback_config/apply_template'),
       data,
     );
+  }
+
+  deleteTemplate(id: string) {
+    return requestClient.post(this.getServiceUrl('callback_template/delete'), {
+      id,
+    });
   }
 
   fetchConfigList(params: { mediaType?: string; projectId: string }) {
@@ -443,6 +451,13 @@ class AttributionCallbackConfigApi extends BaseApi {
   saveConfig(data: SaveAttributionCallbackConfigRequest) {
     return requestClient.post(
       this.getServiceUrl('callback_config/save'),
+      data,
+    );
+  }
+
+  saveTemplate(data: SaveAttributionCallbackTemplateRequest) {
+    return requestClient.post(
+      this.getServiceUrl('callback_template/save'),
       data,
     );
   }

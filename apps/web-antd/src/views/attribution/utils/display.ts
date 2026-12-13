@@ -21,6 +21,7 @@ export const CALLBACK_STATUS_OPTIONS: Array<{
   { color: 'green', label: '成功', value: 1 },
   { color: 'red', label: '失败', value: 2 },
   { color: 'orange', label: '超窗', value: 3 },
+  { color: 'purple', label: '已扣量', value: 5 },
 ];
 
 export const MATCH_TYPE_OPTIONS = [

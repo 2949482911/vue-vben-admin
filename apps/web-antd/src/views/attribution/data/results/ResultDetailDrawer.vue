@@ -1,17 +1,12 @@
 <script lang="ts" setup name="AttributionResultDetailDrawer">
-import type { AttributionResultDetail } from '#/api/models/attribution';
+import type {
+  AttributionCallbackLog,
+  AttributionResultDetail,
+} from '#/api/models/attribution';
 
 import { computed, ref, watch } from 'vue';
 
-import {
-  Descriptions,
-  DescriptionsItem,
-  Drawer,
-  Spin,
-  Table,
-  Tag,
-  Typography,
-} from 'ant-design-vue';
+import { Drawer, Empty, Spin, Tag } from 'ant-design-vue';
 
 import { attributionDataApi } from '../../api';
 import {
@@ -40,23 +35,28 @@ const visible = computed({
   set: (value) => emit('update:open', value),
 });
 
-const callbackColumns = [
-  { dataIndex: 'platform', key: 'platform', title: '平台', width: 110 },
-  { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
-  { dataIndex: 'httpStatus', key: 'httpStatus', title: 'HTTP', width: 80 },
-  { dataIndex: 'code', key: 'code', title: 'code', width: 90 },
-  { dataIndex: 'requestId', key: 'requestId', title: 'requestId', width: 150 },
-  { dataIndex: 'message', key: 'message', title: 'message' },
-  { dataIndex: 'callbackTime', key: 'callbackTime', title: '时间', width: 170 },
-];
+const resultMeta = computed(() =>
+  detail.value ? attributionResultMeta(detail.value.event) : null,
+);
 
-const matchText = computed(() => {
+const callbackMeta = computed(() =>
+  detail.value
+    ? callbackStatusMeta(detail.value.event.callbackStatus)
+    : null,
+);
+
+const matchLabel = computed(() => {
   const trace = detail.value?.matchTrace;
-  if (!trace) {
-    return '—';
-  }
-  return `${trace.matchType} · ${trace.matchDeviceId || '—'}`;
+  return trace
+    ? `${trace.matchType} · ${trace.matchDeviceId || '—'}`
+    : '—';
 });
+
+const eventValueText = computed(() =>
+  detail.value?.event.eventValue == null
+    ? '—'
+    : money(detail.value.event.eventValue),
+);
 
 async function loadDetail() {
   if (!props.open || !props.eventId || !props.projectId) {
@@ -82,186 +82,586 @@ watch(
   { immediate: true },
 );
 
-function callbackStatusOf(record: { status?: number }) {
+function callbackStatusOf(record: AttributionCallbackLog) {
   return callbackStatusMeta(record.status);
+}
+
+function money(value: null | number | string) {
+  return `¥${Number(value).toFixed(2)}`;
+}
+
+function prettyTime(value?: null | string) {
+  return value ? String(value).replace('T', ' ').slice(0, 19) : '—';
 }
 </script>
 
 <template>
-  <Drawer v-model:open="visible" :width="640" title="归因详情">
+  <Drawer v-model:open="visible" :width="760" title="归因详情">
     <Spin :spinning="loading">
-      <template v-if="detail">
-        <div class="detail-head">
-          <div>
-            <Typography.Title :level="5" class="!mb-0">
-              {{ detail.event.eventName }}
-            </Typography.Title>
-            <div class="detail-sub">
-              {{ detail.event.eventId }} · {{ detail.event.eventTime }}
+      <div v-if="detail" class="result-detail">
+        <div class="detail-hero">
+          <div class="hero-main">
+            <div class="hero-title-row">
+              <span class="hero-title">{{ detail.event.eventName }}</span>
+              <Tag v-if="detail.event.eventType" color="blue">
+                {{ detail.event.eventType }}
+              </Tag>
+            </div>
+            <div class="hero-sub">
+              <span class="mono">{{ detail.event.eventId }}</span>
+              <span>·</span>
+              <span>{{ prettyTime(detail.event.eventTime) }}</span>
+            </div>
+            <div class="hero-tags">
+              <Tag v-if="resultMeta" :color="resultMeta.color">
+                {{ resultMeta.label }} · {{ resultMeta.sub }}
+              </Tag>
+              <Tag v-if="callbackMeta" :color="callbackMeta.color">
+                回传：{{ callbackMeta.label }}
+              </Tag>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <Tag :color="attributionResultMeta(detail.event).color">
-              {{ attributionResultMeta(detail.event).label }} ·
-              {{ attributionResultMeta(detail.event).sub }}
-            </Tag>
-            <Tag :color="callbackStatusMeta(detail.event.callbackStatus).color">
-              回传：{{ callbackStatusMeta(detail.event.callbackStatus).label }}
-            </Tag>
+          <div class="hero-value">
+            <span>事件值</span>
+            <strong>{{ eventValueText }}</strong>
           </div>
         </div>
 
-        <section class="detail-section">
-          <div class="section-title">事件</div>
-          <Descriptions bordered :column="1" size="small">
-            <DescriptionsItem label="eventId">
-              <span class="mono">{{ detail.event.eventId }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="事件类型">
-              {{ detail.event.eventType }}
-            </DescriptionsItem>
-            <DescriptionsItem label="事件值">
-              {{
-                detail.event.eventValue == null
-                  ? '—'
-                  : `¥${Number(detail.event.eventValue).toFixed(2)}`
-              }}
-            </DescriptionsItem>
-            <DescriptionsItem label="时间">
-              {{ detail.event.eventTime }}
-            </DescriptionsItem>
-          </Descriptions>
-        </section>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span>归因模型</span>
+            <b>{{ detail.event.attributionModel || '—' }}</b>
+          </div>
+          <div class="summary-item">
+            <span>匹配方式</span>
+            <b>{{ matchLabel }}</b>
+          </div>
+          <div class="summary-item">
+            <span>候选点击</span>
+            <b>{{ detail.matchTrace.candidateCount }}</b>
+          </div>
+          <div class="summary-item">
+            <span>置信度</span>
+            <b>{{ detail.matchTrace.confidence ?? '—' }}</b>
+          </div>
+        </div>
 
-        <section class="detail-section">
-          <div class="section-title">点击匹配</div>
-          <Descriptions bordered :column="1" size="small">
-            <DescriptionsItem label="clickId / mediaClickId">
-              <span class="mono">{{ displayId(detail.click?.clickId) }}</span>
-              <span class="mono block">
-                {{ displayId(detail.click?.mediaClickId) }}
+        <div class="panel-grid">
+          <section class="panel">
+            <div class="panel-title">事件信息</div>
+            <div class="info-grid">
+              <div class="field full">
+                <span>事件 ID</span>
+                <b class="mono">{{ detail.event.eventId }}</b>
+              </div>
+              <div class="field">
+                <span>事件类型</span>
+                <b>{{ detail.event.eventType || '—' }}</b>
+              </div>
+              <div class="field">
+                <span>事件时间</span>
+                <b>{{ prettyTime(detail.event.eventTime) }}</b>
+              </div>
+              <div class="field">
+                <span>事件值</span>
+                <b>{{ eventValueText }}</b>
+              </div>
+              <div class="field">
+                <span>回传时间</span>
+                <b>{{ prettyTime(detail.event.callbackTime) }}</b>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title">配置快照</div>
+            <div class="info-grid">
+              <div class="field">
+                <span>归因配置</span>
+                <b>
+                  {{
+                    configVersionLabel(
+                      detail.config?.configVersion,
+                      detail.config?.configName,
+                    )
+                  }}
+                </b>
+              </div>
+              <div class="field">
+                <span>归因模型</span>
+                <b>
+                  {{
+                    detail.config?.model ||
+                    detail.event.attributionModel ||
+                    '—'
+                  }}
+                </b>
+              </div>
+              <div v-if="detail.config?.configId" class="field full">
+                <span>配置 ID</span>
+                <b class="mono">{{ detail.config.configId }}</b>
+              </div>
+            </div>
+            <div class="window-chips">
+              <span class="window-chip">
+                点击窗口 <b>{{ detail.config?.clickWindow ?? '—' }} 天</b>
               </span>
-            </DescriptionsItem>
-            <DescriptionsItem label="linkCode / 媒体">
-              <span class="mono">{{ displayId(detail.click?.linkCode) }}</span>
-              · {{ displayId(detail.click?.platform) }} ·
-              {{ displayId(detail.click?.channel) }}
-            </DescriptionsItem>
-            <DescriptionsItem label="matchType / matchDeviceId">
-              {{ matchText }}
-            </DescriptionsItem>
-            <DescriptionsItem label="候选数">
-              {{ detail.matchTrace.candidateCount }}
-            </DescriptionsItem>
-            <DescriptionsItem label="置信度">
-              {{ detail.matchTrace.confidence ?? '—' }}
-            </DescriptionsItem>
-            <DescriptionsItem label="未匹配原因">
-              {{ reasonLabel(detail.matchTrace.reason || undefined) || '—' }}
-            </DescriptionsItem>
-          </Descriptions>
+              <span class="window-chip">
+                IP 窗口 <b>{{ detail.config?.ipWindow ?? '—' }} 天</b>
+              </span>
+              <span class="window-chip">
+                回传窗口 <b>{{ detail.config?.callbackWindow ?? '—' }} 天</b>
+              </span>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-title">点击匹配</div>
+          <div class="info-grid">
+            <div class="field">
+              <span>clickId</span>
+              <b class="mono">{{ displayId(detail.click?.clickId) }}</b>
+            </div>
+            <div class="field">
+              <span>mediaClickId</span>
+              <b class="mono">{{ displayId(detail.click?.mediaClickId) }}</b>
+            </div>
+            <div class="field">
+              <span>linkCode</span>
+              <b class="mono">{{ displayId(detail.click?.linkCode) }}</b>
+            </div>
+            <div class="field">
+              <span>平台 / 渠道</span>
+              <b>
+                {{ displayId(detail.click?.platform) }} ·
+                {{ displayId(detail.click?.channel) }}
+              </b>
+            </div>
+            <div class="field">
+              <span>matchType / matchDeviceId</span>
+              <b>{{ matchLabel }}</b>
+            </div>
+            <div class="field">
+              <span>点击时间</span>
+              <b>{{ prettyTime(detail.click?.clickTime) }}</b>
+            </div>
+            <div class="field">
+              <span>候选数</span>
+              <b>{{ detail.matchTrace.candidateCount }}</b>
+            </div>
+            <div class="field">
+              <span>置信度</span>
+              <b>{{ detail.matchTrace.confidence ?? '—' }}</b>
+            </div>
+            <div class="field full">
+              <span>未匹配原因</span>
+              <b>
+                {{
+                  reasonLabel(detail.matchTrace.reason || undefined) || '—'
+                }}
+              </b>
+            </div>
+          </div>
         </section>
 
-        <section class="detail-section">
-          <div class="section-title">广告维度</div>
-          <Descriptions bordered :column="1" size="small">
-            <DescriptionsItem label="campaignId">
-              <span class="mono">{{ displayId(detail.event.campaignId) }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="adgroupId">
-              <span class="mono">{{ displayId(detail.event.adgroupId) }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="promotionId">
-              <span class="mono">{{
-                displayId(detail.event.promotionId)
-              }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="creativeId">
-              <span class="mono">{{ displayId(detail.event.creativeId) }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="materialId">
-              <span class="mono">{{ displayId(detail.event.materialId) }}</span>
-            </DescriptionsItem>
-          </Descriptions>
+        <section class="panel">
+          <div class="panel-title">广告维度</div>
+          <div class="info-grid">
+            <div class="field">
+              <span>campaignId</span>
+              <b class="mono">{{ displayId(detail.event.campaignId) }}</b>
+            </div>
+            <div class="field">
+              <span>adgroupId</span>
+              <b class="mono">{{ displayId(detail.event.adgroupId) }}</b>
+            </div>
+            <div class="field">
+              <span>promotionId</span>
+              <b class="mono">{{ displayId(detail.event.promotionId) }}</b>
+            </div>
+            <div class="field">
+              <span>creativeId</span>
+              <b class="mono">{{ displayId(detail.event.creativeId) }}</b>
+            </div>
+            <div class="field">
+              <span>materialId</span>
+              <b class="mono">{{ displayId(detail.event.materialId) }}</b>
+            </div>
+          </div>
         </section>
 
-        <section class="detail-section">
-          <div class="section-title">配置快照</div>
-          <Descriptions bordered :column="1" size="small">
-            <DescriptionsItem label="配置">
-              {{
-                configVersionLabel(
-                  detail.config?.configVersion,
-                  detail.config?.configName,
-                )
-              }}
-            </DescriptionsItem>
-            <DescriptionsItem label="模型">
-              {{ detail.config?.model || detail.event.attributionModel || '—' }}
-            </DescriptionsItem>
-            <DescriptionsItem label="窗口">
-              点击 {{ detail.config?.clickWindow ?? '—' }} 天 / IP
-              {{ detail.config?.ipWindow ?? '—' }} 天 / 回传
-              {{ detail.config?.callbackWindow ?? '—' }} 天
-            </DescriptionsItem>
-          </Descriptions>
-        </section>
-
-        <section class="detail-section">
-          <div class="section-title">回传记录</div>
-          <Table
-            :columns="callbackColumns"
-            :data-source="detail.callbackLogs"
-            :pagination="false"
-            row-key="id"
-            size="small"
+        <section class="panel">
+          <div class="panel-title-row">
+            <div class="panel-title !mb-0">回传记录</div>
+            <span class="panel-hint">
+              {{ detail.callbackLogs?.length ?? 0 }} 次尝试
+            </span>
+          </div>
+          <div
+            v-if="(detail.callbackLogs?.length ?? 0) > 0"
+            class="callback-list"
           >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'status'">
-                <Tag :color="callbackStatusOf(record).color">
-                  {{ callbackStatusOf(record).label }}
+            <div
+              v-for="log in detail.callbackLogs"
+              :key="log.id"
+              class="callback-item"
+            >
+              <div class="callback-top">
+                <Tag :color="callbackStatusOf(log).color">
+                  {{ callbackStatusOf(log).label }}
                 </Tag>
-              </template>
-              <template v-else-if="column.key === 'requestId'">
-                <span class="mono">{{ displayId(record.requestId) }}</span>
-              </template>
-              <template v-else-if="column.key === 'message'">
-                <span class="mono">{{ record.message || '—' }}</span>
-              </template>
-            </template>
-          </Table>
+                <span class="callback-platform">
+                  {{ log.platform || '—' }}
+                </span>
+                <span class="callback-time">
+                  {{ prettyTime(log.callbackTime) }}
+                </span>
+              </div>
+              <div class="callback-meta">
+                <span>HTTP <b>{{ log.httpStatus ?? '—' }}</b></span>
+                <span>
+                  code
+                  <code>{{ log.code ?? '—' }}</code>
+                </span>
+                <span>
+                  重试
+                  <b>{{ log.retryCount }}/{{ log.maxRetry }}</b>
+                </span>
+              </div>
+              <div v-if="log.message" class="callback-message">
+                {{ log.message }}
+              </div>
+              <div class="callback-req">
+                <span>requestId</span>
+                <code>{{ log.requestId || '—' }}</code>
+              </div>
+            </div>
+          </div>
+          <Empty
+            v-else
+            :image-style="{ height: '44px' }"
+            description="暂无回传记录"
+          />
         </section>
-      </template>
+      </div>
+      <Empty
+        v-else-if="!loading"
+        :image-style="{ height: '60px' }"
+        description="暂无归因详情"
+      />
     </Spin>
   </Drawer>
 </template>
 
 <style scoped lang="scss">
-.detail-head {
+.result-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+
+.detail-hero {
   display: flex;
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 16px;
+  padding: 16px;
+  background:
+    linear-gradient(
+      135deg,
+      hsl(var(--primary) / 8%),
+      hsl(var(--primary) / 2%)
+    );
+  border: 1px solid hsl(var(--primary) / 18%);
+  border-radius: 14px;
 }
 
-.detail-sub {
-  margin-top: 4px;
-  font-size: 12px;
+.hero-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.hero-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+.hero-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
-.detail-section {
-  margin-bottom: 18px;
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.section-title {
-  margin-bottom: 8px;
+.hero-value {
+  flex-shrink: 0;
+  min-width: 120px;
+  padding: 10px 14px;
+  text-align: right;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+
+.hero-value span {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.hero-value strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.summary-item {
+  padding: 10px 12px;
+  background: hsl(var(--muted) / 25%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+
+.summary-item span {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.summary-item b {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.panel {
+  padding: 14px 16px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+}
+
+.panel-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.panel-title::before {
+  width: 3px;
+  height: 14px;
+  content: '';
+  background: hsl(var(--primary));
+  border-radius: 999px;
+}
+
+.panel-title-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel-title-row .panel-title {
+  margin-bottom: 0;
+}
+
+.panel-hint {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field.full {
+  grid-column: span 2;
+}
+
+.field span {
+  display: block;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.field b {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.5;
+  color: hsl(var(--foreground));
+}
+
+.window-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed hsl(var(--border));
+}
+
+.window-chip {
+  padding: 5px 9px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 30%);
+  border-radius: 7px;
+}
+
+.window-chip b {
+  margin-left: 4px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.callback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.callback-item {
+  padding: 12px;
+  background: hsl(var(--muted) / 18%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+
+.callback-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.callback-platform {
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.callback-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.callback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.callback-meta b {
+  margin-left: 3px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.callback-meta code,
+.callback-req code {
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  border-radius: 4px;
+}
+
+.callback-message {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--foreground));
+}
+
+.callback-req {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 6px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
 }
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .detail-hero {
+    flex-direction: column;
+  }
+
+  .hero-value {
+    width: 100%;
+    text-align: left;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

@@ -15,11 +15,18 @@ const props = defineProps<{
   mediaType?: string;
   modelValue: AttributionCallbackEventMapping[];
   projectId?: string;
+  templateMode?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:modelValue': [value: AttributionCallbackEventMapping[]];
 }>();
+
+function mappingKey(item: AttributionCallbackEventMapping) {
+  return props.templateMode
+    ? String(item.eventName || '')
+    : String(item.eventConfigId || item.eventName || '');
+}
 
 const projectEvents = ref<any[]>([]);
 const mediaEvents = ref<Array<{ label: string; value: string }>>([]);
@@ -30,7 +37,7 @@ const mediaEventError = ref('');
 const eventOptions = computed(() =>
   projectEvents.value.map((item) => ({
     label: `${item.eventDisplayName || item.eventName} (${item.eventName})`,
-    value: String(item.id),
+    value: props.templateMode ? item.eventName : String(item.id),
   })),
 );
 
@@ -41,10 +48,8 @@ const mediaEventOptions = computed(() =>
   })),
 );
 
-const selectedEventIds = computed(() =>
-  props.modelValue
-    .map((item) => (item.eventConfigId ? String(item.eventConfigId) : ''))
-    .filter(Boolean),
+const selectedEventValues = computed(() =>
+  props.modelValue.map(mappingKey).filter(Boolean),
 );
 
 const unmappedCount = computed(
@@ -56,19 +61,27 @@ const eventOptionMap = computed(
 );
 
 const eventEmptyText = computed(() => {
-  if (!props.projectId) return '请先选择项目';
   if (loadingEvents.value) return '正在加载系统事件...';
+  if (props.templateMode) return '事件模板库暂无系统事件';
+  if (!props.projectId) return '请先选择项目';
   return '当前项目暂无系统事件';
 });
 
 const mappingEmptyText = computed(() => {
-  if (!props.projectId) return '请先选择项目';
-  if (loadingEvents.value) return '正在加载项目系统事件...';
+  if (loadingEvents.value) return '正在加载系统事件...';
   if (projectEvents.value.length === 0) {
-    return '当前项目暂无系统事件，请切换项目或先到事件配置创建';
+    return props.templateMode
+      ? '事件模板库暂无系统事件'
+      : '当前项目暂无系统事件，请切换项目或先到事件配置创建';
   }
   return '请选择系统事件，系统会自动生成一一映射行';
 });
+
+const eventPlaceholder = computed(() =>
+  props.templateMode
+    ? '选择事件模板'
+    : '选择项目下的系统事件',
+);
 
 const mediaEventPlaceholder = computed(() =>
   props.mediaType
@@ -111,9 +124,42 @@ async function loadMediaEvents(mediaType?: string) {
   }
 }
 
+async function loadTemplateEvents() {
+  loadingEvents.value = true;
+  try {
+    const res = (await eventConfigApi.fetchTemplateEventList({
+      page: 1,
+      pageSize: 500,
+    })) as unknown as { items?: any[] };
+    const items = res.items ?? [];
+    const deduped = new Map(
+      items.map((item) => [item.eventName, item]),
+    );
+    projectEvents.value = [...deduped.values()];
+  } catch {
+    projectEvents.value = [];
+  } finally {
+    loadingEvents.value = false;
+  }
+}
+
 watch(
   () => props.projectId,
-  (projectId) => void loadProjectEvents(projectId),
+  (projectId) => {
+    if (!props.templateMode) {
+      void loadProjectEvents(projectId);
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.templateMode,
+  (templateMode) => {
+    if (templateMode) {
+      void loadTemplateEvents();
+    }
+  },
   { immediate: true },
 );
 
@@ -135,20 +181,30 @@ watch(
   { immediate: true },
 );
 
-function onSelectionChange(ids: any) {
-  const selected: string[] = (ids || []).map((id: any) => String(id));
+function onSelectionChange(values: any) {
+  const selected: string[] = (values || []).map((value: any) => String(value));
   const existing = new Map(
-    props.modelValue.map((item) => [
-      String(item.eventConfigId || ''),
-      item,
-    ]),
+    props.modelValue.map((item) => [mappingKey(item), item]),
   );
-  const next = selected.map((id) => {
-    const current = existing.get(id);
+  const next = selected.map((value) => {
+    const current = existing.get(value);
     if (current) return current;
-    const event = projectEvents.value.find((item) => String(item.id) === id);
+    const event = projectEvents.value.find((item) =>
+      props.templateMode
+        ? item.eventName === value
+        : String(item.id) === value,
+    );
+    if (props.templateMode) {
+      return {
+        eventConfigId: null,
+        eventDisplayName: event?.eventDisplayName || '',
+        eventName: event?.eventName || value,
+        mediaEventName: '',
+        mediaEventType: '',
+      };
+    }
     return {
-      eventConfigId: id,
+      eventConfigId: value,
       eventDisplayName: event?.eventDisplayName || '',
       eventName: event?.eventName || '',
       mediaEventName: '',
@@ -158,12 +214,12 @@ function onSelectionChange(ids: any) {
   emit('update:modelValue', next);
 }
 
-function onMediaEventChange(eventConfigId: string, value: string) {
+function onMediaEventChange(key: string, value: string) {
   const option = mediaEvents.value.find((item) => item.value === value);
   emit(
     'update:modelValue',
     props.modelValue.map((item) =>
-      String(item.eventConfigId) === eventConfigId
+      mappingKey(item) === key
         ? {
             ...item,
             mediaEventName: option?.label || '',
@@ -174,20 +230,16 @@ function onMediaEventChange(eventConfigId: string, value: string) {
   );
 }
 
-function removeMapping(eventConfigId?: null | string) {
+function removeMapping(key?: null | string) {
   emit(
     'update:modelValue',
-    props.modelValue.filter(
-      (item) => String(item.eventConfigId) !== String(eventConfigId),
-    ),
+    props.modelValue.filter((item) => mappingKey(item) !== String(key)),
   );
 }
 
-function selectedLabel(eventConfigId?: null | string) {
+function selectedLabel(key?: null | string) {
   return (
-    eventOptionMap.value.get(String(eventConfigId || ''))?.label ||
-    eventConfigId ||
-    ''
+    eventOptionMap.value.get(String(key || ''))?.label || key || ''
   );
 }
 </script>
@@ -200,13 +252,13 @@ function selectedLabel(eventConfigId?: null | string) {
         <Select
           :loading="loadingEvents"
           :options="eventOptions"
-          :value="selectedEventIds"
+          :value="selectedEventValues"
           class="w-full"
           mode="multiple"
           :max-tag-count="2"
           :not-found-content="eventEmptyText"
           option-filter-prop="label"
-          placeholder="选择项目下的系统事件"
+          :placeholder="eventPlaceholder"
           show-search
           @change="onSelectionChange"
         />
@@ -221,7 +273,7 @@ function selectedLabel(eventConfigId?: null | string) {
     </div>
 
     <div class="mapping-note">
-      系统事件来自当前项目事件库；媒体事件按所选媒体从 OCPX
+      {{ templateMode ? '系统事件来自全局事件模板库' : '系统事件来自当前项目事件库' }}；媒体事件按所选媒体从 OCPX
       系统转化事件接口获取，切换媒体会清空已选媒体事件。
     </div>
 
@@ -251,7 +303,7 @@ function selectedLabel(eventConfigId?: null | string) {
       <div v-else class="mapping-list">
         <div
           v-for="mapping in modelValue"
-          :key="mapping.eventConfigId || mapping.eventName"
+          :key="mappingKey(mapping)"
           class="mapping-row"
           :class="{ 'is-unmapped': !mapping.mediaEventType }"
         >
@@ -261,7 +313,7 @@ function selectedLabel(eventConfigId?: null | string) {
             <span class="event-name">
               {{
                 mapping.eventDisplayName ||
-                selectedLabel(mapping.eventConfigId)
+                selectedLabel(mappingKey(mapping))
               }}
             </span>
           </div>
@@ -275,7 +327,7 @@ function selectedLabel(eventConfigId?: null | string) {
               option-filter-prop="label"
               :placeholder="mediaEventPlaceholder"
               show-search
-              @change="(value: any) => onMediaEventChange(String(mapping.eventConfigId), String(value))"
+              @change="(value: any) => onMediaEventChange(mappingKey(mapping), String(value))"
             />
           </div>
           <Tag :color="mapping.mediaEventType ? 'green' : 'orange'">
@@ -285,7 +337,7 @@ function selectedLabel(eventConfigId?: null | string) {
             danger
             size="small"
             type="text"
-            @click="removeMapping(mapping.eventConfigId)"
+            @click="removeMapping(mappingKey(mapping))"
           >
             <template #icon><DeleteOutlined /></template>
           </Button>

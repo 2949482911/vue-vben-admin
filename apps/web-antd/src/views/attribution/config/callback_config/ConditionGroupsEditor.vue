@@ -39,6 +39,7 @@ import RatioEditor from './RatioEditor.vue';
 const props = defineProps<{
   modelValue: AttributionCallbackConditionGroup[];
   projectId?: string;
+  templateMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -48,8 +49,17 @@ const emit = defineEmits<{
 const eventAttributes = ref<any[]>([]);
 
 watch(
-  () => props.projectId,
-  async (projectId) => {
+  [() => props.templateMode, () => props.projectId],
+  async ([templateMode, projectId]) => {
+    if (templateMode) {
+      try {
+        eventAttributes.value =
+          (await eventAttributeApi.fetchTemplatePropertyOptions()) || [];
+      } catch {
+        eventAttributes.value = [];
+      }
+      return;
+    }
     if (!projectId) {
       eventAttributes.value = [];
       return;

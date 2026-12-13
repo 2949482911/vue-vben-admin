@@ -51,7 +51,7 @@ const qualityMetrics = computed(() => [
   { label: '归因金额', value: money(quality.value?.eventValue) },
   {
     label: '平均点击到事件',
-    value: `${quality.value?.avgClickToEventSeconds ?? 0} 秒`,
+    value: `${(quality.value?.avgClickToEventSeconds ?? 0).toFixed(1)} 秒`,
   },
 ]);
 
@@ -285,13 +285,20 @@ onMounted(initProjectFilter);
 
       <div class="stat-grid">
         <Card :bordered="false" class="stat-card">
-          <div class="stat-label">回传请求</div>
-          <div class="stat-value">{{ callbackSummary?.total ?? 0 }}</div>
+          <div class="stat-label" title="实际发起媒体回传的数量，不含已扣量">
+            回传请求
+          </div>
+          <div class="stat-value">
+            {{
+              (callbackSummary?.total ?? 0) -
+              (callbackSummary?.deducted ?? 0)
+            }}
+          </div>
         </Card>
         <Card :bordered="false" class="stat-card">
           <div class="stat-label">成功率</div>
           <div class="stat-value">
-            {{ (callbackSummary?.successRate ?? 0).toFixed(1) }}%
+            {{ (callbackSummary?.successRate ?? 0).toFixed(2) }}%
           </div>
         </Card>
         <Card :bordered="false" class="stat-card">
@@ -309,6 +316,15 @@ onMounted(initProjectFilter);
         <Card :bordered="false" class="stat-card">
           <div class="stat-label">超窗</div>
           <div class="stat-value">{{ callbackSummary?.expired ?? 0 }}</div>
+        </Card>
+        <Card :bordered="false" class="stat-card stat-card-deducted">
+          <div
+            class="stat-label"
+            title="条件未命中或扣量，未发起媒体请求"
+          >
+            已扣量
+          </div>
+          <div class="stat-value">{{ callbackSummary?.deducted ?? 0 }}</div>
         </Card>
       </div>
 
@@ -414,8 +430,12 @@ onMounted(initProjectFilter);
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
+}
+
+.stat-card-deducted .stat-value {
+  color: #722ed1;
 }
 
 .bars {

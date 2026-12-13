@@ -6,7 +6,7 @@ import type { AttributionCallbackTemplateItem } from '#/api/models/attribution';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
-import { Button, Tag } from 'ant-design-vue';
+import { Button, message, Modal, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { attributionCallbackConfigApi } from '#/api/core/attribution';
@@ -18,14 +18,23 @@ import {
   getMediaLabel,
   MEDIA_TYPE_OPTIONS,
 } from '../callback_config/constants';
+import TemplateCreate from './template_create.vue';
 import TemplateDetail from './template_detail.vue';
 
+const [CreateDrawer, createDrawerApi] = useVbenDrawer({
+  connectedComponent: TemplateCreate,
+});
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: TemplateDetail,
 });
 const [ApplyDrawer, applyDrawerApi] = useVbenDrawer({
   connectedComponent: ApplyTemplateDrawer,
 });
+
+function openCreateDrawer(row?: AttributionCallbackTemplateItem) {
+  createDrawerApi.setData(row ? { ...row } : {});
+  createDrawerApi.open();
+}
 
 function openDetail(row: AttributionCallbackTemplateItem) {
   detailDrawerApi.setData({ ...row });
@@ -35,6 +44,21 @@ function openDetail(row: AttributionCallbackTemplateItem) {
 function openApply(row: AttributionCallbackTemplateItem) {
   applyDrawerApi.setData({ templateId: String(row.id) });
   applyDrawerApi.open();
+}
+
+function confirmDelete(row: AttributionCallbackTemplateItem) {
+  Modal.confirm({
+    okButtonProps: { danger: true },
+    okText: '删除',
+    cancelText: '取消',
+    title: '删除回传模板',
+    content: `确定删除模板「${row.name}」吗？删除后不可恢复。`,
+    async onOk() {
+      await attributionCallbackConfigApi.deleteTemplate(String(row.id));
+      message.success('模板已删除');
+      pageReload();
+    },
+  });
 }
 
 function formatDateTime(value?: string) {
@@ -125,7 +149,7 @@ const gridOptions: VxeGridProps<AttributionCallbackTemplateItem> = {
       field: 'action',
       title: '操作',
       fixed: 'right',
-      width: 150,
+      width: 240,
       slots: { default: 'action' },
     },
   ],
@@ -166,7 +190,11 @@ const gridOptions: VxeGridProps<AttributionCallbackTemplateItem> = {
   },
 };
 
-const [Grid, _gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+
+function pageReload() {
+  gridApi.query();
+}
 </script>
 
 <template>
@@ -205,20 +233,36 @@ const [Grid, _gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
       </template>
 
       <template #action="{ row }">
-        <Button type="link" size="small" @click="openDetail(row)">
-          详情
-        </Button>
         <Button type="link" size="small" @click="openApply(row)">
           应用
         </Button>
+        <Button type="link" size="small" @click="openDetail(row)">
+          详情
+        </Button>
+        <template v-if="!row.builtIn">
+          <Button type="link" size="small" @click="openCreateDrawer(row)">
+            编辑
+          </Button>
+          <Button
+            danger
+            size="small"
+            type="link"
+            @click="confirmDelete(row)"
+          >
+            删除
+          </Button>
+        </template>
       </template>
 
       <template #toolbar-tools>
-        <Button disabled>新建模板（规划中）</Button>
+        <Button type="primary" @click="openCreateDrawer()">
+          新建模板
+        </Button>
       </template>
     </Grid>
+    <CreateDrawer @page-reload="pageReload" />
     <DetailDrawer />
-    <ApplyDrawer />
+    <ApplyDrawer @page-reload="pageReload" />
   </Page>
 </template>
 

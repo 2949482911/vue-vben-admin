@@ -250,8 +250,13 @@ const gridOptions: VxeGridProps<AttributionCallbackConfigItem> = {
 
 const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
 
-function pageReload() {
-  gridApi.reload();
+async function pageReload(projectId?: string) {
+  if (projectId) {
+    const project = String(projectId);
+    currentProjectId.value = project;
+    await gridApi.formApi?.setValues({ projectId: project });
+  }
+  gridApi.query();
 }
 
 function formatDateTime(value?: string) {
