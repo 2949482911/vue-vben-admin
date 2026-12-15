@@ -1,0 +1,2015 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>归因分析 · 事件分析 / 用户分析原型</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e9f1;
+    --border-strong: #d7dce7;
+    --primary: #0f9d6e;
+    --primary-dark: #0b7f59;
+    --primary-soft: #e8f7f0;
+    --primary-border: #c7ebdd;
+    --blue: #2563eb;
+    --blue-soft: #eef4ff;
+    --violet: #7c3aed;
+    --violet-soft: #f3edff;
+    --amber: #b45309;
+    --amber-soft: #fff7e8;
+    --red: #dc2626;
+    --red-soft: #fff1f1;
+    --cyan: #0e7490;
+    --cyan-soft: #ecfeff;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 10px 28px -22px rgba(16, 24, 40, 0.25);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+  .mono { font-family: var(--mono); font-size: 11.5px; }
+
+  .app { display: flex; height: 100vh; }
+  .sidebar {
+    width: 212px; flex: none; padding: 18px 13px 16px;
+    background: var(--card); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 16px; overflow: hidden;
+  }
+  .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
+  .brand-mark {
+    width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 14px; background: linear-gradient(140deg, #12b07c, #0b7f59);
+    border-radius: 10px; box-shadow: 0 6px 16px -10px rgba(15, 157, 110, .85);
+  }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .nav-label { padding: 0 8px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #9aa3b2; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px;
+    border: 1px solid transparent; border-radius: 9px; background: transparent; color: #475467;
+    text-align: left; font-size: 12.5px;
+  }
+  .nav-item:hover { background: #f7f9fc; }
+  .nav-item.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 600; }
+  .nav-ico { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; border-radius: 6px; background: #eef2f7; color: #526071; }
+  .nav-item.active .nav-ico { color: var(--primary-dark); background: #d4f1e4; }
+  .subnav { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 2px 28px; }
+  .subnav button {
+    padding: 7px 10px; text-align: left; font-size: 12px; color: #667085; background: transparent;
+    border: 0; border-radius: 7px;
+  }
+  .subnav button:hover { background: #f7f9fc; }
+  .subnav button.active { color: var(--primary-dark); background: #f2fbf7; font-weight: 600; }
+  .side-card { margin-top: auto; padding: 12px; background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px; }
+  .side-card strong { display: block; font-size: 11.5px; }
+  .side-card p { margin: 5px 0 0; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    height: 54px; flex: none; padding: 0 22px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.86); border-bottom: 1px solid var(--border); backdrop-filter: blur(8px);
+  }
+  .crumb { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; gap: 10px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .avatar { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: #334155; border-radius: 999px; font-size: 10px; }
+
+  .analysis-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 18px; }
+  .page-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+  .page-head h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.015em; }
+  .page-head p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 12px;
+    border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; color: #344054; font-size: 12px;
+  }
+  .btn:hover { border-color: #c2cad8; background: #fbfcfe; }
+  .btn.primary { color: #fff; background: var(--primary); border-color: var(--primary); box-shadow: 0 6px 14px -10px rgba(15,157,110,.8); }
+  .btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn.ghost { background: #fbfcfe; }
+  .btn.small { height: 27px; padding: 0 9px; font-size: 11px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; background: #f2f5f9; color: #526071; font-size: 10.5px; font-weight: 500; }
+  .chip.green { color: var(--primary-dark); background: var(--primary-soft); }
+  .chip.blue { color: #1d4ed8; background: var(--blue-soft); }
+  .chip.violet { color: var(--violet); background: var(--violet-soft); }
+  .chip.amber { color: var(--amber); background: var(--amber-soft); }
+  .chip.red { color: var(--red); background: var(--red-soft); }
+  .muted { color: var(--muted); }
+  .hint { font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+
+  .analysis-tabs { flex: none; display: flex; gap: 8px; margin-top: 12px; }
+  .mode-tab {
+    display: flex; align-items: center; gap: 9px; min-width: 168px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 9px; background: #fff; color: #475467; text-align: left;
+  }
+  .mode-tab:hover { border-color: #c8d2df; }
+  .mode-tab.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); box-shadow: 0 0 0 1px rgba(15,157,110,.04) inset; }
+  .mode-tab .mode-ico { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: #f1f4f8; color: #667085; font-size: 13px; }
+  .mode-tab.active .mode-ico { background: #d4f1e4; color: var(--primary-dark); }
+  .mode-tab strong { display: block; font-size: 12.5px; font-weight: 600; }
+  .mode-tab small { display: block; margin-top: 2px; font-size: 10px; color: var(--muted); font-weight: 400; }
+
+  .analysis-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 376px minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+  .config-panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .project-block { flex: none; padding: 13px 15px; border-bottom: 1px solid var(--border); background: #fbfcfe; }
+  .project-block label { display: block; margin-bottom: 6px; font-size: 10.5px; color: var(--muted); }
+  .project-select { position: relative; }
+  .project-select select { width: 100%; height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; font-size: 12.5px; font-weight: 500; outline: none; }
+  .project-select::after { content: '⌄'; position: absolute; right: 11px; top: 7px; color: #667085; pointer-events: none; }
+  .project-meta { display: flex; gap: 6px; margin-top: 7px; }
+
+  .config-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 13px 15px 4px; }
+  .config-section { padding-bottom: 13px; margin-bottom: 13px; border-bottom: 1px dashed var(--border); }
+  .config-section:last-child { margin-bottom: 0; border-bottom: 0; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .section-head strong { font-size: 12px; font-weight: 650; }
+  .section-head .count { font-size: 10px; color: var(--muted); }
+  .search-box { position: relative; margin-bottom: 7px; }
+  .search-box input { width: 100%; height: 29px; padding: 0 9px 0 28px; border: 1px solid var(--border); border-radius: 7px; background: #fbfcfe; font-size: 11px; outline: none; }
+  .search-box::before { content: '⌕'; position: absolute; left: 9px; top: 4px; color: #98a2b3; font-size: 13px; }
+  .option-group-label { margin: 7px 0 4px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: #98a2b3; }
+  .option-list { max-height: 154px; overflow-y: auto; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .option-row { display: flex; width: 100%; align-items: center; gap: 7px; padding: 7px 7px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 11.5px; color: #475467; }
+  .option-row:hover { background: #f8fafc; }
+  .option-row.active { color: var(--primary-dark); background: var(--primary-soft); font-weight: 550; }
+  .option-check { width: 14px; height: 14px; flex: none; display: grid; place-items: center; border: 1px solid #cfd6e2; border-radius: 4px; background: #fff; color: transparent; font-size: 9px; }
+  .option-row.active .option-check { border-color: var(--primary); background: var(--primary); color: #fff; }
+  .option-row small { margin-left: auto; font-size: 9.5px; color: #98a2b3; font-weight: 400; }
+  .option-row.active small { color: var(--primary-dark); }
+
+  .property-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .property-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 10.5px; color: #526071; }
+  .property-chip:hover { border-color: #c8d2df; }
+  .property-chip.active { color: var(--primary-dark); border-color: var(--primary-border); background: var(--primary-soft); font-weight: 550; }
+  .property-chip.event { border-style: dashed; }
+  .property-scope { margin-left: 2px; font-size: 8.5px; color: #98a2b3; }
+  .property-hint { margin-top: 7px; padding: 7px 8px; border-radius: 7px; background: #f7f9fc; font-size: 10px; line-height: 1.5; color: var(--muted); }
+
+  .metric-list { display: flex; flex-direction: column; gap: 7px; }
+  .metric-card { padding: 9px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .metric-head { display: flex; align-items: center; gap: 5px; }
+  .metric-index { width: 16px; height: 16px; flex: none; display: grid; place-items: center; border-radius: 5px; background: #e9eef5; color: #667085; font-size: 9px; font-weight: 600; }
+  .metric-card select { height: 27px; padding: 0 22px 0 7px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 11px; outline: none; }
+  .metric-head select { flex: 1; min-width: 0; font-weight: 550; }
+  .metric-remove { width: 22px; height: 22px; flex: none; padding: 0; border: 0; background: transparent; color: #98a2b3; font-size: 14px; border-radius: 5px; }
+  .metric-remove:hover { color: var(--red); background: var(--red-soft); }
+  .metric-scope { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 10px; color: var(--muted); }
+  .metric-scope select { height: 24px; font-size: 10.5px; color: #475467; }
+  .metric-filters { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .metric-filter-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
+  .metric-filter-row .scope-tag { flex: none; padding: 2px 4px; border-radius: 3px; background: #eef4ff; color: #1d4ed8; font-size: 8.5px; }
+  .metric-filter-row .scope-tag.user { background: var(--violet-soft); color: var(--violet); }
+  .metric-filter-row select,
+  .metric-filter-row input { height: 23px; min-width: 0; border: 1px solid var(--border); border-radius: 4px; background: #fff; font-size: 9.5px; color: #475467; outline: none; }
+  .metric-filter-row select { padding: 0 12px 0 4px; }
+  .metric-filter-row input { padding: 0 5px; }
+  .metric-filter-row .mf-field { flex: 1.1; }
+  .metric-filter-row .mf-op { flex: none; width: 62px; }
+  .metric-filter-row .mf-value { flex: 1; }
+  .mf-remove { width: 17px; height: 17px; flex: none; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #98a2b3; font-size: 12px; line-height: 1; }
+  .mf-remove:hover { color: var(--red); background: var(--red-soft); }
+  .metric-add-filter { align-self: flex-start; height: 22px; padding: 0 5px; border: 1px dashed var(--border-strong); border-radius: 5px; background: transparent; font-size: 9.5px; color: #667085; }
+  .metric-add-filter:hover { color: var(--primary-dark); border-color: var(--primary); }
+  .add-row { display: flex; width: 100%; align-items: center; justify-content: center; gap: 5px; height: 29px; margin-top: 7px; border: 1px dashed var(--border-strong); border-radius: 7px; background: #fff; color: #667085; font-size: 10.5px; }
+  .add-row:hover { color: var(--primary-dark); border-color: var(--primary); background: #f8fdfb; }
+
+  .filter-rule { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; }
+  .filter-rule select { height: 27px; padding: 0 19px 0 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 10px; outline: none; }
+  .filter-rule .scope-select { width: 51px; }
+  .filter-rule .field-select { flex: 1.1; min-width: 0; }
+  .filter-rule .op-select { width: 68px; }
+  .filter-rule input { flex: 1; min-width: 0; height: 27px; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 10px; outline: none; background: #fff; }
+  .rule-remove { width: 22px; height: 22px; padding: 0; flex: none; border: 0; background: transparent; color: #98a2b3; border-radius: 5px; font-size: 13px; }
+  .rule-remove:hover { color: var(--red); background: var(--red-soft); }
+
+  .group-time { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .group-time span { font-size: 10.5px; color: var(--muted); }
+  .segmented { display: inline-flex; padding: 2px; border-radius: 6px; background: #eef2f7; }
+  .segmented button { height: 22px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: #667085; font-size: 10px; }
+  .segmented button.active { background: #fff; color: var(--primary-dark); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+  .group-list { display: flex; flex-direction: column; gap: 5px; }
+  .group-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .group-row select { height: 27px; min-width: 0; padding: 0 18px 0 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 10px; outline: none; }
+  .group-row .group-scope { flex: none; width: 58px; }
+  .group-row .group-field { flex: 1; }
+  .group-remove { width: 19px; height: 19px; flex: none; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #98a2b3; font-size: 12px; line-height: 1; }
+  .group-remove:hover { color: var(--red); background: var(--red-soft); }
+  .group-hint { margin-top: 7px; font-size: 9.5px; line-height: 1.5; color: var(--muted); }
+  .config-footer { flex: none; display: flex; gap: 8px; padding: 11px 15px; border-top: 1px solid var(--border); background: #fff; }
+  .config-footer .btn { flex: 1; justify-content: center; }
+
+  .result-area { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+  .result-area::-webkit-scrollbar, .config-scroll::-webkit-scrollbar, .option-list::-webkit-scrollbar { width: 7px; }
+  .result-area::-webkit-scrollbar-thumb, .config-scroll::-webkit-scrollbar-thumb, .option-list::-webkit-scrollbar-thumb { background: #d8dee8; border-radius: 999px; }
+  .result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 16px; }
+  .result-head h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .result-head p { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); }
+  .result-actions { display: flex; gap: 6px; align-items: center; }
+  .icon-btn { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #667085; font-size: 12px; }
+  .icon-btn:hover { background: #f8fafc; color: var(--primary-dark); }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+  .kpi { padding: 11px 13px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+  .kpi span { font-size: 10.5px; color: var(--muted); }
+  .kpi strong { display: block; margin-top: 5px; font-size: 20px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi em { display: block; margin-top: 2px; font-size: 10px; color: var(--muted); font-style: normal; }
+  .kpi em.up { color: var(--primary-dark); }
+  .kpi em.down { color: var(--red); }
+
+  .insight { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; background: linear-gradient(135deg, #f8f5ff, #fbfcff); border: 1px solid #e7ddff; border-radius: 11px; }
+  .insight-ico { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--violet-soft); color: var(--violet); font-size: 13px; }
+  .insight strong { font-size: 11.5px; color: #4c1d95; }
+  .insight p { margin: 3px 0 0; font-size: 10.5px; line-height: 1.55; color: #5b5675; }
+  .insight .link { margin-left: auto; flex: none; padding: 0; border: 0; background: none; color: var(--violet); font-size: 10.5px; }
+  .link:hover { text-decoration: underline; }
+
+  .chart-card { padding: 14px 16px 8px; }
+  .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .chart-head h3 { margin: 0; font-size: 13.5px; font-weight: 650; }
+  .chart-head p { margin: 3px 0 0; font-size: 10px; color: var(--muted); }
+  .chart-tabs { display: inline-flex; padding: 2px; border-radius: 7px; background: #eef2f7; }
+  .chart-tab { height: 25px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: #667085; font-size: 10px; }
+  .chart-tab.active { background: #fff; color: var(--primary-dark); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 2px 0 2px; font-size: 10px; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+  .chart-canvas { width: 100%; height: 302px; min-height: 260px; }
+  .chart-canvas svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .chart-foot { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 0; font-size: 10px; color: #98a2b3; }
+
+  .table-card { overflow: hidden; }
+  .table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; border-bottom: 1px solid var(--border); }
+  .table-head strong { font-size: 13px; }
+  .table-head .hint { margin-top: 2px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 10.5px; font-weight: 600; color: var(--muted); background: #fafbfd; letter-spacing: .02em; }
+  tbody tr:hover { background: #fbfcfe; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .t-bold { font-weight: 600; color: #344054; }
+  .t-sub { margin-top: 2px; font-size: 9.5px; color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .spark { width: 68px; height: 20px; }
+  .table-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 15px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--muted); }
+
+  .user-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .panel-card { padding: 13px 15px; }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .panel-head h3 { margin: 0; font-size: 13px; font-weight: 650; }
+  .panel-head p { margin: 3px 0 0; font-size: 9.5px; color: var(--muted); }
+  .panel-head .chip { flex: none; }
+  .progress-list { display: flex; flex-direction: column; gap: 8px; }
+  .progress-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 68px; gap: 8px; align-items: center; }
+  .progress-label { font-size: 10px; color: #526071; }
+  .progress-track { height: 7px; overflow: hidden; background: #eef2f7; border-radius: 999px; }
+  .progress-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+  .progress-fill.violet { background: var(--violet); }
+  .progress-fill.blue { background: var(--blue); }
+  .progress-fill.amber { background: #d97706; }
+  .progress-value { font-size: 9.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .progress-value b { color: #344054; font-weight: 600; }
+  .coverage-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 9px; margin-top: 10px; border-top: 1px dashed var(--border); font-size: 9.5px; color: var(--muted); }
+  .coverage-foot b { color: var(--primary-dark); }
+  .matrix-wrap { display: flex; gap: 10px; align-items: stretch; }
+  .matrix-svg { flex: 1; min-width: 0; height: 232px; }
+  .matrix-svg svg { display: block; width: 100%; height: 100%; }
+  .matrix-side { width: 118px; flex: none; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .matrix-side span { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; color: var(--muted); }
+  .matrix-side b { font-size: 10px; color: #344054; }
+  .cohort-table th, .cohort-table td { padding: 6px 6px; text-align: center; font-size: 9.5px; }
+  .cohort-table th:first-child, .cohort-table td:first-child { text-align: left; }
+  .heat-cell { border-radius: 4px; color: #0b7f59; font-weight: 600; }
+  .segment-source { min-width: 128px; }
+  .segment-source span { display: block; font-size: 9.5px; color: var(--muted); }
+  .segment-source b { margin-right: 4px; font-weight: 600; color: #526071; }
+  .segment-actions { display: flex; gap: 10px; }
+  .segment-actions button { padding: 0; border: 0; background: transparent; color: var(--primary-dark); font-size: 10.5px; }
+  .segment-actions button:hover { text-decoration: underline; }
+  .segment-actions .muted-action { color: #667085; }
+  .user-type-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+
+  .compare-card { padding: 12px 15px; }
+  .compare-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .compare-card-head > div { display: flex; align-items: center; gap: 7px; }
+  .compare-card-head strong { font-size: 12.5px; }
+  .compare-mini-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .compare-mini { padding: 8px 9px; background: #fbfcfe; border: 1px solid var(--border); border-radius: 8px; }
+  .compare-mini > span:first-child { font-size: 9.5px; color: var(--muted); }
+  .compare-mini b { display: block; margin-top: 3px; font-size: 16px; font-weight: 650; }
+  .compare-mini small { display: block; margin-top: 2px; font-size: 9.5px; color: var(--muted); }
+  .compare-mini em { font-style: normal; font-weight: 600; }
+  .compare-mini em.up { color: var(--primary-dark); }
+  .compare-mini em.down { color: var(--red); }
+  .signif { display: block; margin-top: 4px; font-size: 8.5px; }
+  .signif.good { color: var(--primary-dark); }
+  .signif.neutral { color: #98a2b3; }
+
+  .compare-overlay {
+    position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end;
+    background: rgba(15, 23, 42, .28); backdrop-filter: blur(2px);
+  }
+  .compare-overlay.hidden { display: none; }
+  .compare-drawer {
+    width: 760px; max-width: 94vw; height: 100%; display: flex; flex-direction: column;
+    background: var(--card); box-shadow: -18px 0 44px -20px rgba(15,23,42,.3);
+    animation: compareSlide .18s ease-out;
+  }
+  @keyframes compareSlide { from { transform: translateX(16px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+  .compare-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .compare-head h3 { margin: 0; font-size: 16px; font-weight: 650; }
+  .compare-head p { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); }
+  .compare-close { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #667085; font-size: 15px; }
+  .compare-close:hover { color: var(--red); background: var(--red-soft); }
+  .compare-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 18px; }
+  .compare-meta-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .compare-table th, .compare-table td { padding: 9px 10px; font-size: 10.5px; }
+  .signif-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 9.5px; font-weight: 550; }
+  .signif-tag.good { color: var(--primary-dark); background: var(--primary-soft); }
+  .signif-tag.neutral { color: #667085; background: #f2f4f7; }
+  .change-up { color: var(--primary-dark); font-weight: 600; }
+  .change-down { color: var(--red); font-weight: 600; }
+  .decomp-card { padding: 13px 15px; }
+  .decomp-bar { display: flex; height: 18px; overflow: hidden; border-radius: 6px; background: #f2f5f9; }
+  .decomp-bar span { display: flex; align-items: center; justify-content: center; font-size: 8.5px; color: #fff; white-space: nowrap; }
+  .decomp-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px 12px; margin-top: 9px; font-size: 10px; color: var(--muted); }
+  .decomp-list b { color: #344054; }
+  .compare-reco { padding: 12px 14px; background: #f8f5ff; border: 1px solid #e7ddff; border-radius: 10px; }
+  .compare-reco strong { font-size: 11.5px; color: #4c1d95; }
+  .compare-reco p { margin: 4px 0 0; font-size: 10.5px; line-height: 1.6; color: #5b5675; }
+  .compare-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+  @media (max-width: 1180px) {
+    .compare-mini-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 100; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border: 1px solid var(--primary-border); border-radius: 9px; background: #fff;
+    box-shadow: 0 12px 32px -16px rgba(16,24,40,.35); font-size: 11.5px; color: #344054;
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast .toast-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--primary); }
+
+  .analyzing { position: relative; }
+  .analyzing::after {
+    content: '正在按指标独立计算…'; position: absolute; inset: 0; z-index: 5; display: grid; place-items: center;
+    background: rgba(248, 250, 252, .72); backdrop-filter: blur(2px); border-radius: var(--radius);
+    font-size: 12px; color: var(--primary-dark); font-weight: 500;
+  }
+
+  @media (max-width: 1180px) {
+    .analysis-layout { grid-template-columns: 340px minmax(0, 1fr); }
+    .kpi-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .user-grid-2 { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (max-width: 980px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .analysis-page { height: auto; overflow: visible; }
+    .analysis-layout { display: flex; flex-direction: column; }
+    .config-panel { max-height: none; }
+    .config-scroll { max-height: 620px; }
+    .sidebar { display: none; }
+    .kpi-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+
+  /* ---- User analysis redesign ---- */
+  .ua2-universe { padding: 10px 11px; background: linear-gradient(135deg, rgba(15,157,110,.09), #fff 68%); border: 1px solid var(--primary-border); border-radius: 9px; }
+  .ua2-universe-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .ua2-universe-top strong { display: block; font-size: 23px; font-weight: 650; letter-spacing: -.03em; }
+  .ua2-universe-top span { display: block; margin-top: 2px; font-size: 9px; color: var(--muted); }
+  .ua2-universe-bar { display: flex; height: 6px; margin-top: 9px; overflow: hidden; background: #edf1f6; border-radius: 99px; }
+  .ua2-universe-bar i { display: block; height: 100%; background: var(--primary); }
+  .ua2-universe-bar i + i { background: var(--violet); }
+  .ua2-universe-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; color: var(--muted); font-size: 8.5px; }
+  .ua2-universe-legend i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--primary); }
+  .ua2-universe-legend span + span i { background: var(--violet); }
+  .ua2-business-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+  .ua2-business-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .ua2-business-field span { color: #98a2b3; font-size: 9px; }
+  .ua2-business-field select, .ua2-business-field input { width: 100%; height: 27px; min-width: 0; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #475467; font-size: 9.5px; outline: none; }
+  .ua2-window-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .ua2-window { height: 23px; padding: 0 7px; border: 1px solid var(--border); border-radius: 5px; background: #fff; color: #667085; font-size: 9px; }
+  .ua2-window.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 600; }
+  .ua2-kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+  .ua2-kpi { padding: 10px 11px; border: 1px solid var(--tint-line, var(--border)); border-radius: 9px; background: linear-gradient(140deg, var(--tint-bg, #fbfcfe), #fff 70%); }
+  .ua2-kpi.green { --tint-bg: rgba(15,157,110,.10); --tint-line: rgba(15,157,110,.20); }
+  .ua2-kpi.blue { --tint-bg: rgba(37,99,235,.08); --tint-line: rgba(37,99,235,.17); }
+  .ua2-kpi.violet { --tint-bg: rgba(124,58,237,.08); --tint-line: rgba(124,58,237,.17); }
+  .ua2-kpi.amber { --tint-bg: rgba(180,83,9,.08); --tint-line: rgba(180,83,9,.16); }
+  .ua2-kpi-label { color: var(--muted); font-size: 9px; }
+  .ua2-kpi-value { display: flex; gap: 4px; align-items: baseline; margin-top: 3px; }
+  .ua2-kpi-value strong { font-size: 21px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .ua2-kpi-value span { color: var(--muted); font-size: 9px; }
+  .ua2-kpi-meta { margin-top: 4px; color: var(--muted); font-size: 8.5px; }
+  .ua2-kpi-meta .up { color: var(--primary-dark); font-weight: 600; }
+  .ua2-kpi-meta .down { color: var(--red); font-weight: 600; }
+  .ua2-audience { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 7px; margin-top: 12px; }
+  .ua2-aud-card { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .ua2-aud-card .label { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 9px; }
+  .ua2-aud-card b { display: block; margin-top: 2px; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ua2-aud-card small { display: block; margin-top: 2px; color: #98a2b3; font-size: 8px; }
+  .ua2-aud-bar { height: 3px; margin-top: 7px; overflow: hidden; background: #edf1f6; border-radius: 99px; }
+  .ua2-aud-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+  .ua2-aud-card.violet .ua2-aud-bar i { background: var(--violet); }
+  .ua2-aud-card.amber .ua2-aud-bar i { background: var(--amber); }
+  .ua2-insight { margin-top: 12px; overflow: hidden; }
+  .ua2-insight-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .ua2-insight-title { display: flex; align-items: baseline; gap: 8px; }
+  .ua2-insight-title strong { font-size: 13px; font-weight: 650; }
+  .ua2-insight-title span { color: var(--muted); font-size: 9px; }
+  .ua2-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: #eef2f7; }
+  .ua2-tab { height: 25px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: #667085; font-size: 9.5px; }
+  .ua2-tab.active { color: var(--primary-dark); background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.12); font-weight: 600; }
+  .ua2-panel { display: none; padding: 12px 14px 14px; }
+  .ua2-panel.active { display: block; }
+  .ua2-window-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 7px; }
+  .ua2-window-card { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .ua2-window-card .label { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 8.5px; }
+  .ua2-window-card strong { display: block; margin-top: 3px; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ua2-window-card small { display: block; margin-top: 2px; color: #98a2b3; font-size: 8px; }
+  .ua2-window-card .bar { height: 3px; margin-top: 6px; overflow: hidden; background: #edf1f6; border-radius: 99px; }
+  .ua2-window-card .bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+  .ua2-window-card.insufficient strong { color: #b8c0cc; }
+  .ua2-window-card.insufficient .bar i { background: #d8dee8; }
+  .ua2-retention-body { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(245px, .8fr); gap: 10px; margin-top: 10px; }
+  .ua2-subcard { padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .ua2-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .ua2-subhead strong { font-size: 10.5px; font-weight: 600; }
+  .ua2-subhead span { color: #98a2b3; font-size: 8.5px; }
+  .ua2-cohort th, .ua2-cohort td { padding: 6px 7px; text-align: center; font-size: 9px; }
+  .ua2-cohort th:first-child, .ua2-cohort td:first-child { text-align: left; }
+  .ua2-cohort .insufficient { color: #b8c0cc; }
+  .ua2-tier-list { display: flex; flex-direction: column; gap: 7px; }
+  .ua2-tier-row { display: grid; grid-template-columns: 58px minmax(0,1fr) 66px; gap: 7px; align-items: center; color: var(--muted); font-size: 8.5px; }
+  .ua2-tier-bar { height: 4px; overflow: hidden; background: #e9eef5; border-radius: 99px; }
+  .ua2-tier-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+  .ua2-tier-row.value .ua2-tier-bar i { background: var(--violet); }
+  .ua2-behavior-top { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-bottom: 10px; }
+  .ua2-stat { padding: 8px 9px; border: 1px solid var(--border); border-radius: 7px; background: #fbfcfe; }
+  .ua2-stat span { color: #98a2b3; font-size: 8.5px; }
+  .ua2-stat strong { display: block; margin-top: 2px; font-size: 15px; font-weight: 650; }
+  .ua2-behavior-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .ua2-rank-list { display: flex; flex-direction: column; gap: 7px; }
+  .ua2-rank-row { display: flex; flex-direction: column; gap: 3px; }
+  .ua2-rank-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #344054; font-size: 9px; }
+  .ua2-rank-label b { color: var(--muted); font-weight: 500; }
+  .ua2-rank-bar { height: 3px; overflow: hidden; background: #edf1f6; border-radius: 99px; }
+  .ua2-rank-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+  .ua2-rank-bar.blue i { background: var(--blue); }
+  .ua2-rank-bar.violet i { background: var(--violet); }
+  .ua2-trend-bars { display: flex; gap: 4px; align-items: flex-end; height: 92px; padding-top: 5px; }
+  .ua2-day { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; height: 100%; gap: 2px; }
+  .ua2-day-bars { display: flex; flex: 1; gap: 2px; align-items: flex-end; min-height: 0; }
+  .ua2-day-bars i { flex: 1; min-height: 0; border-radius: 2px 2px 0 0; background: var(--primary); }
+  .ua2-day-bars i + i { background: rgba(124,58,237,.45); }
+  .ua2-day span { color: #98a2b3; font-size: 7px; text-align: center; }
+  .ua2-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .ua2-dist-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+  .ua2-dist-card { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .ua2-dist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
+  .ua2-dist-head strong { font-size: 9.5px; font-weight: 600; }
+  .ua2-dist-head span { color: #98a2b3; font-size: 8px; }
+  .ua2-attribution-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+  .ua2-attribution-head strong { font-size: 10.5px; }
+  .ua2-attribution-head .hint { font-size: 9px; }
+  .ua2-user-table tbody tr { cursor: pointer; }
+  .ua2-user-table tbody tr:hover { background: #f8fbfa; }
+  .ua2-user-ident { display: flex; flex-direction: column; gap: 2px; }
+  .ua2-user-ident strong { font-size: 10px; font-weight: 600; }
+  .ua2-user-ident span { color: #98a2b3; font-family: var(--mono); font-size: 8px; }
+  .ua2-tag { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 4px; background: var(--primary-soft); color: var(--primary-dark); font-size: 8px; }
+  .ua2-tag.violet { color: var(--violet); background: var(--violet-soft); }
+  .ua2-tag.amber { color: var(--amber); background: var(--amber-soft); }
+  .ua2-tag.gray { color: #667085; background: #f2f4f7; }
+  .ua2-tag.red { color: var(--red); background: var(--red-soft); }
+  .ua2-overlay { position: fixed; inset: 0; z-index: 95; display: block; background: rgba(15,23,42,.24); backdrop-filter: blur(1px); }
+  .ua2-overlay.hidden { display: none; }
+  .ua2-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 92vw); display: flex; flex-direction: column; background: #fff; border-left: 1px solid var(--border); box-shadow: -20px 0 50px -30px rgba(15,23,42,.5); }
+  .ua2-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
+  .ua2-drawer-head strong { font-size: 12px; font-weight: 650; }
+  .ua2-drawer-close { width: 26px; height: 26px; border: 0; border-radius: 6px; background: #f4f6f9; color: var(--muted); }
+  .ua2-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 13px 15px 18px; }
+  .ua2-user-hero { display: flex; gap: 10px; align-items: flex-start; padding: 11px; background: linear-gradient(135deg, rgba(15,157,110,.09), #fff 72%); border: 1px solid var(--primary-border); border-radius: 9px; }
+  .ua2-user-avatar { width: 39px; height: 39px; display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--primary-soft); color: var(--primary-dark); font-size: 14px; font-weight: 650; }
+  .ua2-user-main { flex: 1; min-width: 0; }
+  .ua2-user-name { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .ua2-user-name strong { font-size: 13px; font-weight: 650; }
+  .ua2-user-ids { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 3px; color: #98a2b3; font-size: 8px; }
+  .ua2-id-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  .ua2-user-metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; margin-top: 10px; }
+  .ua2-user-metric { padding: 8px; border-radius: 7px; background: #f7f9fc; }
+  .ua2-user-metric span { color: #98a2b3; font-size: 8px; }
+  .ua2-user-metric strong { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; }
+  .ua2-drawer-section { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .ua2-drawer-section h4 { margin: 0 0 7px; font-size: 9.5px; font-weight: 600; }
+  .ua2-property-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 10px; }
+  .ua2-property { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 8.5px; }
+  .ua2-property span { flex: none; color: #98a2b3; }
+  .ua2-property b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .ua2-timeline { display: flex; flex-direction: column; gap: 7px; }
+  .ua2-timeline-row { display: flex; gap: 7px; }
+  .ua2-timeline-dot { width: 6px; height: 6px; flex: none; margin-top: 4px; border-radius: 50%; background: var(--primary); }
+  .ua2-timeline-main { flex: 1; min-width: 0; }
+  .ua2-timeline-head { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; font-size: 8.5px; }
+  .ua2-timeline-head b { font-weight: 600; }
+  .ua2-timeline-head span { color: #98a2b3; font-size: 7.5px; }
+  .ua2-timeline-main p { margin: 2px 0 0; overflow: hidden; color: var(--muted); font-size: 7.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .ua2-daily-strip { display: flex; gap: 3px; align-items: flex-end; height: 58px; overflow-x: auto; }
+  .ua2-daily-cell { width: 18px; flex: none; display: flex; flex-direction: column; gap: 2px; align-items: center; height: 58px; }
+  .ua2-daily-cell i { display: block; width: 10px; min-height: 2px; border-radius: 2px; background: var(--primary); }
+  .ua2-daily-cell span { color: #98a2b3; font-size: 6px; }
+  .ua2-drawer-note { margin-top: 9px; padding: 8px; border-radius: 6px; background: #f7f9fc; color: var(--muted); font-size: 8px; line-height: 1.5; }
+  @media (max-width: 1180px) {
+    .ua2-kpi-grid, .ua2-audience, .ua2-window-grid, .ua2-dist-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .ua2-retention-body { grid-template-columns: minmax(0,1fr); }
+    .ua2-behavior-grid, .ua2-profile-grid { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (max-width: 900px) {
+    .ua2-kpi-grid, .ua2-audience, .ua2-window-grid, .ua2-dist-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .ua2-behavior-top { grid-template-columns: minmax(0,1fr); }
+  }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AP</div>
+      <div>
+        <div class="brand-name">Auto Proxy Ads</div>
+        <div class="brand-sub">归因分析工作台</div>
+      </div>
+    </div>
+    <div>
+      <div class="nav-label">Workspace</div>
+      <div class="nav">
+        <button class="nav-item"><span class="nav-ico">◫</span>概览</button>
+        <button class="nav-item"><span class="nav-ico">↗</span>推广</button>
+        <button class="nav-item"><span class="nav-ico">▦</span>营销</button>
+        <button class="nav-item active"><span class="nav-ico">◎</span>归因</button>
+        <div class="subnav">
+          <button>配置</button>
+          <button>数据</button>
+          <button class="active">分析</button>
+        </div>
+        <button class="nav-item"><span class="nav-ico">✦</span>AI 资产</button>
+        <button class="nav-item"><span class="nav-ico">⚙</span>系统</button>
+      </div>
+    </div>
+    <div class="side-card">
+      <strong>分析口径</strong>
+      <p>所有指标独立计算，指标级筛选只影响当前指标；全局筛选对全部指标生效。</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">归因 / 分析 / <span style="color:#344054">事件分析</span></div>
+      <div class="topbar-right">
+        <span>数据更新于 10:28</span>
+        <span class="avatar">管</span>
+      </div>
+    </header>
+
+    <div class="analysis-page">
+      <div class="page-head">
+        <div>
+          <h1>分析</h1>
+          <p>从埋点事件还原应用内行为，按项目维度沉淀事件与用户属性洞察。</p>
+        </div>
+        <div class="actions">
+          <select class="btn" style="padding-right:26px">
+            <option>近 7 天</option>
+            <option>近 14 天</option>
+            <option>近 30 天</option>
+            <option>自定义区间</option>
+          </select>
+          <select class="btn" style="padding-right:26px">
+            <option>按天</option>
+            <option>按周</option>
+            <option>按月</option>
+          </select>
+          <button class="btn ghost" id="refresh-btn">↻ 刷新</button>
+          <select class="btn" id="compare-mode" style="padding-right:26px">
+            <option value="prev">对比：环比上一周期</option>
+            <option value="yoy">对比：去年同期</option>
+            <option value="custom">对比：自定义基线</option>
+          </select>
+          <button class="btn ghost open-compare">对比详情</button>
+          <button class="btn" id="export-btn">导出</button>
+        </div>
+      </div>
+
+      <div class="analysis-tabs">
+        <button class="mode-tab active" data-mode="event">
+          <span class="mode-ico">∿</span>
+          <span><strong>事件分析</strong><small>行为事件 · 事件属性 · 指标计算</small></span>
+        </button>
+        <button class="mode-tab" data-mode="property">
+          <span class="mode-ico">◎</span>
+          <span><strong>用户分析</strong><small>人群资产 · 留存 · 行为 · 画像 · 归因</small></span>
+        </button>
+      </div>
+
+      <div class="analysis-layout">
+        <aside class="config-panel card">
+          <div class="project-block">
+            <label>当前项目</label>
+            <div class="project-select">
+              <select id="project-select">
+                <option>旭日剧院</option>
+                <option>怒海短剧</option>
+                <option>末班地铁</option>
+              </select>
+            </div>
+            <div class="project-meta">
+              <span class="chip green">已接入 SDK</span>
+              <span class="chip">项目 ID 2127956391841779714</span>
+            </div>
+          </div>
+
+          <div class="config-scroll">
+            <div id="config-event">
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>分析事件</strong>
+                  <span class="count">已选 <b id="event-selected-count">2</b> 个</span>
+                </div>
+                <div class="search-box">
+                  <input id="event-search" placeholder="搜索事件名称或标识" />
+                </div>
+                <div class="option-group-label">行为事件</div>
+                <div class="option-list" id="event-options">
+                  <button class="option-row active" data-event="支付成功">
+                    <span class="option-check">✓</span><span>支付成功</span><small>behavior</small>
+                  </button>
+                  <button class="option-row active" data-event="提现申请">
+                    <span class="option-check">✓</span><span>提现申请</span><small>behavior</small>
+                  </button>
+                  <button class="option-row" data-event="注册完成">
+                    <span class="option-check">✓</span><span>注册完成</span><small>behavior</small>
+                  </button>
+                  <button class="option-row" data-event="会员开通">
+                    <span class="option-check">✓</span><span>会员开通</span><small>behavior</small>
+                  </button>
+                  <button class="option-row" data-event="首页浏览">
+                    <span class="option-check">✓</span><span>首页浏览</span><small>behavior</small>
+                  </button>
+                </div>
+                <div class="option-group-label" style="margin-top:8px">系统事件</div>
+                <div class="option-list" style="max-height:82px">
+                  <button class="option-row" data-event="$AppView">
+                    <span class="option-check">✓</span><span>$AppView</span><small>auto</small>
+                  </button>
+                  <button class="option-row" data-event="$PageStay">
+                    <span class="option-check">✓</span><span>$PageStay</span><small>auto</small>
+                  </button>
+                </div>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>分析属性</strong>
+                  <span class="count">用于分组 / 筛选</span>
+                </div>
+                <div class="option-group-label">事件属性</div>
+                <div class="property-grid">
+                  <button class="property-chip event active">渠道 <span class="property-scope">事件</span></button>
+                  <button class="property-chip event">支付方式 <span class="property-scope">事件</span></button>
+                  <button class="property-chip event">订单金额 <span class="property-scope">事件</span></button>
+                  <button class="property-chip event">活动来源 <span class="property-scope">事件</span></button>
+                </div>
+                <div class="option-group-label" style="margin-top:8px">用户属性</div>
+                <div class="property-grid">
+                  <button class="property-chip active">会员等级 <span class="property-scope">用户</span></button>
+                  <button class="property-chip">城市 <span class="property-scope">用户</span></button>
+                  <button class="property-chip">首单渠道 <span class="property-scope">用户</span></button>
+                  <button class="property-chip">设备品牌 <span class="property-scope">用户</span></button>
+                </div>
+                <div class="property-hint">属性来自项目模板，支持事件维度与用户维度；用户属性由行为持续沉淀。</div>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>指标配置</strong>
+                  <span class="count">每个指标独立筛选</span>
+                </div>
+                <div class="metric-list" id="event-metrics">
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">1</span>
+                      <select><option>总次数</option><option>去重用户数</option><option>人均次数</option><option>支付金额 SUM</option><option>支付金额 P50</option><option>支付金额 P90</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">事件 <select><option>支付成功</option><option>提现申请</option></select></div>
+                    <div class="metric-filters">
+                      <div class="metric-filter-row">
+                        <span class="scope-tag">事件</span>
+                        <select class="mf-field">
+                          <option>事件值</option><option>事件次数</option><option>平台</option><option>渠道</option><option>支付金额</option><option>支付方式</option>
+                        </select>
+                        <select class="mf-op">
+                          <option>大于等于</option><option>等于</option><option>不等于</option><option>大于</option><option>小于</option><option>小于等于</option><option>属于</option><option>不属于</option><option>包含</option>
+                        </select>
+                        <input class="mf-value" value="100" />
+                        <button class="mf-remove">×</button>
+                      </div>
+                      <div class="metric-filter-row">
+                        <span class="scope-tag">事件</span>
+                        <select class="mf-field">
+                          <option>平台</option><option>事件值</option><option>渠道</option><option>支付方式</option><option>支付金额</option>
+                        </select>
+                        <select class="mf-op">
+                          <option>等于</option><option>不等于</option><option>属于</option><option>不属于</option><option>包含</option>
+                        </select>
+                        <input class="mf-value" value="Android" />
+                        <button class="mf-remove">×</button>
+                      </div>
+                      <button class="metric-add-filter">+ 添加筛选</button>
+                    </div>
+                  </div>
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">2</span>
+                      <select><option>去重用户数</option><option>总次数</option><option>人均次数</option><option>支付金额 P50</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">事件 <select><option>支付成功</option><option>会员开通</option></select></div>
+                    <div class="metric-filters">
+                      <div class="metric-filter-row">
+                        <span class="scope-tag user">用户</span>
+                        <select class="mf-field">
+                          <option>会员等级</option><option>城市</option><option>首单渠道</option><option>设备品牌</option><option>生命周期</option>
+                        </select>
+                        <select class="mf-op">
+                          <option>属于</option><option>不属于</option><option>等于</option><option>不等于</option><option>为空</option><option>不为空</option>
+                        </select>
+                        <input class="mf-value" value="VIP3, VIP4" />
+                        <button class="mf-remove">×</button>
+                      </div>
+                      <button class="metric-add-filter">+ 添加筛选</button>
+                    </div>
+                  </div>
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">3</span>
+                      <select><option>支付金额 P50</option><option>支付金额 P90</option><option>支付金额 SUM</option><option>支付金额 AVG</option><option>支付转化率</option><option>总次数</option><option>去重用户数</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">事件 <select><option>支付成功</option><option>提现申请</option></select></div>
+                    <div class="metric-filters">
+                      <div class="metric-filter-row">
+                        <span class="scope-tag">事件</span>
+                        <select class="mf-field">
+                          <option>支付金额</option><option>事件值</option><option>平台</option><option>渠道</option><option>支付方式</option>
+                        </select>
+                        <select class="mf-op">
+                          <option>大于</option><option>大于等于</option><option>等于</option><option>不等于</option><option>小于</option><option>小于等于</option><option>范围</option>
+                        </select>
+                        <input class="mf-value" value="0" />
+                        <button class="mf-remove">×</button>
+                      </div>
+                      <button class="metric-add-filter">+ 添加筛选</button>
+                    </div>
+                  </div>
+                </div>
+                <button class="add-row" id="add-event-metric">+ 添加指标</button>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head"><strong>全局筛选</strong><span class="count">对所有指标生效</span></div>
+                <div id="event-global-filters">
+                  <div class="filter-rule">
+                    <select class="scope-select"><option>事件</option><option>用户</option></select>
+                    <select class="field-select"><option>平台</option><option>渠道</option><option>支付方式</option></select>
+                    <select class="op-select"><option>=</option><option>≠</option><option>属于</option></select>
+                    <input value="Android" />
+                    <button class="rule-remove">×</button>
+                  </div>
+                  <div class="filter-rule">
+                    <select class="scope-select"><option>用户</option><option>事件</option></select>
+                    <select class="field-select"><option>会员等级</option><option>城市</option><option>首单渠道</option></select>
+                    <select class="op-select"><option>属于</option><option>=</option><option>不为空</option></select>
+                    <input value="VIP3, VIP4" />
+                    <button class="rule-remove">×</button>
+                  </div>
+                  <div class="filter-rule">
+                    <select class="scope-select"><option>事件</option><option>用户</option></select>
+                    <select class="field-select"><option>事件时间</option><option>支付金额</option></select>
+                    <select class="op-select"><option>范围</option><option>&gt;</option><option>&lt;</option></select>
+                    <input value="12-06 ~ 12-12" />
+                    <button class="rule-remove">×</button>
+                  </div>
+                </div>
+                <button class="add-row" id="add-event-filter">+ 添加全局筛选</button>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head"><strong>分组维度</strong><span class="count">事件 / 用户 / 归因</span></div>
+                <div class="group-time">
+                  <span>时间粒度</span>
+                  <div class="segmented" id="event-granularity">
+                    <button class="active">按天</button><button>按周</button><button>按月</button>
+                  </div>
+                </div>
+                <div class="group-list" id="event-group-dims">
+                  <div class="group-row">
+                    <select class="group-scope"><option value="event">事件</option><option value="user">用户</option><option value="attribution">归因</option></select>
+                    <select class="group-field">
+                      <option>渠道</option><option>平台</option><option>支付方式</option><option>活动来源</option><option>事件类型</option>
+                    </select>
+                    <button class="group-remove">×</button>
+                  </div>
+                  <div class="group-row">
+                    <select class="group-scope"><option value="user">用户</option><option value="event">事件</option><option value="attribution">归因</option></select>
+                    <select class="group-field">
+                      <option>会员等级</option><option>城市</option><option>首单渠道</option><option>设备品牌</option><option>生命周期</option>
+                    </select>
+                    <button class="group-remove">×</button>
+                  </div>
+                </div>
+                <button class="add-row" id="add-event-group">+ 添加分组维度</button>
+                <div class="group-hint">维度来自当前项目的事件属性、用户属性与归因结果，可多维度交叉聚合；默认叠加时间粒度。</div>
+              </section>
+            </div>
+
+            <div id="config-property" class="hidden">
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>用户宇宙</strong>
+                  <span class="count">profile ∪ event_fact</span>
+                </div>
+                <div class="ua2-universe">
+                  <div class="ua2-universe-top">
+                    <div><strong>124,860</strong><span>时间窗内去重用户</span></div>
+                    <span class="chip green">已识别 69.2%</span>
+                  </div>
+                  <div class="ua2-universe-bar"><i style="width:69.2%"></i><i style="width:30.8%"></i></div>
+                  <div class="ua2-universe-legend">
+                    <span><i></i>画像用户 86,420</span>
+                    <span><i></i>匿名事件用户 38,440</span>
+                  </div>
+                </div>
+                <div class="property-hint">用户宇宙 = user_profile ∪ event_fact 当前时间窗去重用户；匿名用户无画像也进入人群、留存、行为和归因。</div>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>业务口径</strong>
+                  <span class="count">留存 / 价值</span>
+                </div>
+                <div class="ua2-business-grid">
+                  <label class="ua2-business-field"><span>付费事件</span><select><option>用户付费</option><option>订单事件</option><option>未配置</option></select></label>
+                  <label class="ua2-business-field"><span>付费金额属性</span><select><option>付费总额(分)</option><option>event_value</option><option>订单金额</option></select></label>
+                  <label class="ua2-business-field"><span>高价值门槛</span><input value="10000" /></label>
+                  <label class="ua2-business-field"><span>回访事件</span><select><option>任意事件</option><option>用户登录</option><option>用户付费</option></select></label>
+                </div>
+                <div class="option-group-label" style="margin-top:8px">留存窗口 · 首次活跃后 N 天回访</div>
+                <div class="ua2-window-row">
+                  <button class="ua2-window active">7 日</button>
+                  <button class="ua2-window active">14 日</button>
+                  <button class="ua2-window active">30 日</button>
+                  <button class="ua2-window active">180 日</button>
+                  <button class="ua2-window active">365 日</button>
+                </div>
+                <div class="property-hint">付费金额属性来自所选事件绑定的属性；未绑定时留空并使用 event_value。未配置付费口径时不计算付费用户、ARPU/ARPPU；留存窗口超出分析期时标记数据不足，不补 0。</div>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>画像属性</strong>
+                  <span class="count">用户 / 设备</span>
+                </div>
+                <div class="property-grid">
+                  <button class="property-chip active">用户角色 <span class="property-scope">用户</span></button>
+                  <button class="property-chip active">企业名称 <span class="property-scope">用户</span></button>
+                  <button class="property-chip active">用户名 <span class="property-scope">用户</span></button>
+                  <button class="property-chip">用户姓名 <span class="property-scope">用户</span></button>
+                  <button class="property-chip">游戏等级 <span class="property-scope">用户</span></button>
+                </div>
+                <div class="property-hint">画像字段来自 user_profile.properties；事件属性只用于行为与指标筛选，不进入用户主体。</div>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>人群与归因筛选</strong>
+                  <span class="count">全局生效</span>
+                </div>
+                <div id="property-global-filters">
+                  <div class="filter-rule">
+                    <select class="scope-select"><option>用户</option><option>事件</option><option>归因</option></select>
+                    <select class="field-select"><option>用户角色</option><option>企业名称</option><option>游戏等级</option><option>用户姓名</option></select>
+                    <select class="op-select"><option>等于</option><option>包含</option><option>属于</option></select>
+                    <input value="超级管理员" />
+                    <button class="rule-remove">×</button>
+                  </div>
+                  <div class="filter-rule">
+                    <select class="scope-select"><option>用户</option><option>事件</option><option>归因</option></select>
+                    <select class="field-select"><option>企业名称</option><option>用户角色</option><option>最近活跃</option></select>
+                    <select class="op-select"><option>包含</option><option>等于</option><option>不为空</option></select>
+                    <input value="超级云" />
+                    <button class="rule-remove">×</button>
+                  </div>
+                </div>
+                <button class="add-row" id="add-property-filter">+ 添加筛选</button>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head">
+                  <strong>指标配置</strong>
+                  <span class="count">用户 × 行为 × 价值</span>
+                </div>
+                <div class="metric-list" id="property-metrics">
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">1</span>
+                      <select><option>用户数</option><option>活跃用户数</option><option>新增用户数</option><option>回流用户数</option><option>匿名用户数</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">人群 <select><option>全部用户</option><option>已识别用户</option><option>匿名用户</option></select></div>
+                  </div>
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">2</span>
+                      <select><option>付费用户数</option><option>ARPU</option><option>ARPPU</option><option>付费率</option><option>高价值用户数</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">口径 <select><option>用户付费</option><option>订单事件</option><option>未配置</option></select></div>
+                  </div>
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">3</span>
+                      <select><option>7 日留存（仅整体）</option><option>14 日留存（仅整体）</option><option>30 日留存（仅整体）</option><option>180 日留存（仅整体）</option><option>365 日留存（仅整体）</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">回访 <select><option>任意事件</option><option>用户登录</option></select></div>
+                  </div>
+                  <div class="metric-card">
+                    <div class="metric-head">
+                      <span class="metric-index">4</span>
+                      <select><option>人均事件数</option><option>人均活跃天数</option><option>人均会话数</option><option>平均会话时长</option></select>
+                      <button class="metric-remove">×</button>
+                    </div>
+                    <div class="metric-scope">行为 <select><option>全部事件</option><option>用户登录</option><option>用户付费</option></select></div>
+                  </div>
+                </div>
+                <button class="add-row" id="add-property-metric">+ 添加指标</button>
+              </section>
+
+              <section class="config-section">
+                <div class="section-head"><strong>分组维度</strong><span class="count">用户 / 归因</span></div>
+                <div class="group-list" id="property-group-dims">
+                  <div class="group-row">
+                    <select class="group-scope"><option value="user">用户</option><option value="event">事件</option><option value="attribution">归因</option></select>
+                    <select class="group-field"><option>用户角色</option><option>企业名称</option><option>游戏等级</option><option>用户姓名</option></select>
+                    <button class="group-remove">×</button>
+                  </div>
+                  <div class="group-row">
+                    <select class="group-scope"><option value="attribution">归因</option><option value="user">用户</option><option value="event">事件</option></select>
+                    <select class="group-field"><option>媒体渠道</option><option>广告计划</option><option>广告组</option><option>创意</option><option>匹配类型</option></select>
+                    <button class="group-remove">×</button>
+                  </div>
+                </div>
+                <button class="add-row" id="add-property-group">+ 添加分组维度</button>
+                <div class="group-hint">在同一用户宇宙下交叉画像、行为与归因来源，继续下钻为可运营、可投放的人群。</div>
+              </section>
+            </div>
+          </div>
+
+          <div class="config-footer">
+            <button class="btn ghost" id="reset-config">重置</button>
+            <button class="btn primary" id="run-analysis">开始分析</button>
+          </div>
+        </aside>
+
+        <section class="result-area" id="result-area">
+          <div id="result-event">
+            <div class="card result-head">
+              <div>
+                <h2>支付成功 · 提现申请</h2>
+                <p><span class="project-name">旭日剧院</span> · 近 7 天 · 按渠道 &amp; 会员等级 · 数据更新于 10:28</p>
+              </div>
+              <div class="result-actions">
+                <button class="icon-btn" title="保存分析">♡</button>
+                <button class="icon-btn" title="全屏">⛶</button>
+                <button class="btn small ghost">图表说明</button>
+              </div>
+            </div>
+
+            <div class="kpi-row" style="margin-top:12px">
+              <div class="kpi"><span>触发用户数</span><strong class="num">8,642</strong><em class="up">↑ 12.4% 对比上周期</em></div>
+              <div class="kpi"><span>事件总次数</span><strong class="num">32,480</strong><em class="up">↑ 8.1% 对比上周期</em></div>
+              <div class="kpi"><span>人均次数</span><strong class="num">3.76</strong><em class="down">↓ 2.3% 对比上周期</em></div>
+              <div class="kpi"><span>支付金额 P50</span><strong class="num">¥128.00</strong><em class="up">↑ 4.8% 对比上周期</em></div>
+            </div>
+
+            <div class="insight" style="margin-top:12px">
+              <span class="insight-ico">✦</span>
+              <div>
+                <strong>自动洞察</strong>
+                <p>Android 渠道贡献 58% 的支付事件，VIP3+ 用户人均支付 2.4 次，高于整体 37%；提现申请在华东地区出现异常增长。</p>
+              </div>
+              <button class="link">查看明细</button>
+            </div>
+
+            <div class="card compare-card comparison-block" style="margin-top:12px">
+              <div class="compare-card-head">
+                <div><strong>周期对比</strong><span class="chip green compare-mode-chip">环比上一周期</span></div>
+                <button class="link open-compare">对比详情 →</button>
+              </div>
+              <div class="compare-mini-grid">
+                <div class="compare-mini"><span>事件总次数</span><b class="num">32,480</b><small>上期 30,046 · <em class="up">+8.1%</em></small><span class="signif good">95% CI 4.2%~12.0% · 显著</span></div>
+                <div class="compare-mini"><span>触发用户数</span><b class="num">8,642</b><small>上期 7,690 · <em class="up">+12.4%</em></small><span class="signif good">95% CI 8.2%~16.1% · 显著</span></div>
+                <div class="compare-mini"><span>人均次数</span><b class="num">3.76</b><small>上期 3.85 · <em class="down">-2.3%</em></small><span class="signif neutral">95% CI -5.1%~0.6% · 波动范围</span></div>
+                <div class="compare-mini"><span>支付金额 P50</span><b class="num">¥128</b><small>上期 ¥122 · <em class="up">+4.8%</em></small><span class="signif neutral">95% CI -1.2%~10.8% · 波动范围</span></div>
+              </div>
+            </div>
+
+            <div class="card chart-card" style="margin-top:12px">
+              <div class="chart-head">
+                <div>
+                  <h3 id="event-chart-title">事件趋势</h3>
+                  <p>支付成功 / 提现申请 · 按天 · 全局筛选 + 指标筛选已生效</p>
+                </div>
+                <div class="chart-tabs" data-chart-group="event">
+                  <button class="chart-tab active" data-chart="trend">趋势</button>
+                  <button class="chart-tab" data-chart="bar">对比</button>
+                  <button class="chart-tab" data-chart="pie">占比</button>
+                  <button class="chart-tab" data-chart="funnel">漏斗</button>
+                </div>
+              </div>
+              <div class="chart-legend" id="event-legend">
+                <span class="legend-item"><i class="legend-dot" style="background:#0f9d6e"></i>支付成功</span>
+                <span class="legend-item"><i class="legend-dot" style="background:#7c3aed"></i>提现申请</span>
+                <span class="legend-item"><i class="legend-dot" style="background:#2563eb"></i><span class="compare-phase-label">上一周期</span></span>
+              </div>
+              <div class="chart-canvas" id="event-chart"></div>
+              <div class="chart-foot"><span>点击图例可切换系列 · 数据为示例</span><span>指标独立计算后按维度聚合</span></div>
+            </div>
+
+            <div class="card table-card" style="margin-top:12px">
+              <div class="table-head">
+                <div><strong>分组明细</strong><div class="hint">渠道 × 会员等级 · 每行均为独立指标结果</div></div>
+                <div class="actions">
+                  <button class="btn small ghost">切换指标</button>
+                  <button class="btn small">导出 CSV</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>分组</th><th>触发用户</th><th>事件次数</th><th>去重用户</th><th>人均次数</th><th>金额 P50</th><th>趋势</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><div class="t-bold">Android · VIP3+</div><div class="t-sub">渠道 / 会员等级</div></td>
+                      <td class="num">3,218</td><td class="num">12,640</td><td class="num">2,960</td><td class="num">4.27</td><td class="num">¥168.00</td>
+                      <td><svg class="spark" viewBox="0 0 68 20"><path d="M1 16 L10 12 L19 14 L28 8 L37 10 L46 5 L55 7 L67 2" fill="none" stroke="#0f9d6e" stroke-width="1.8" stroke-linecap="round"/></svg></td>
+                    </tr>
+                    <tr>
+                      <td><div class="t-bold">Android · 普通</div><div class="t-sub">渠道 / 会员等级</div></td>
+                      <td class="num">4,020</td><td class="num">9,860</td><td class="num">3,780</td><td class="num">2.61</td><td class="num">¥58.00</td>
+                      <td><svg class="spark" viewBox="0 0 68 20"><path d="M1 14 L10 15 L19 11 L28 13 L37 9 L46 12 L55 8 L67 10" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"/></svg></td>
+                    </tr>
+                    <tr>
+                      <td><div class="t-bold">iOS · VIP3+</div><div class="t-sub">渠道 / 会员等级</div></td>
+                      <td class="num">2,184</td><td class="num">6,420</td><td class="num">2,010</td><td class="num">3.19</td><td class="num">¥198.00</td>
+                      <td><svg class="spark" viewBox="0 0 68 20"><path d="M1 15 L10 13 L19 9 L28 11 L37 7 L46 8 L55 4 L67 3" fill="none" stroke="#0f9d6e" stroke-width="1.8" stroke-linecap="round"/></svg></td>
+                    </tr>
+                    <tr>
+                      <td><div class="t-bold">iOS · 普通</div><div class="t-sub">渠道 / 会员等级</div></td>
+                      <td class="num">2,660</td><td class="num">3,560</td><td class="num">2,442</td><td class="num">1.46</td><td class="num">¥42.00</td>
+                      <td><svg class="spark" viewBox="0 0 68 20"><path d="M1 12 L10 14 L19 13 L28 15 L37 10 L46 12 L55 9 L67 11" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linecap="round"/></svg></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="table-foot"><span>共 4 组 · 指标独立计算</span><span>更新于 10:28</span></div>
+            </div>
+          </div>
+
+          <div id="result-property" class="hidden">
+            <div class="card result-head">
+              <div>
+                <h2>用户分析 · 画像工作台 <span class="chip green" style="margin-left:6px;vertical-align:middle">用户宇宙 124,860</span></h2>
+                <p><span class="project-name">旭日剧院</span> · 近 7 天 · profile ∪ event_fact · 画像 / 行为 / 留存 / 归因 · 更新于 10:28</p>
+              </div>
+              <div class="result-actions">
+                <button class="icon-btn" title="保存分析">♡</button>
+                <button class="icon-btn" title="全屏">⛶</button>
+                <button class="btn small" id="ua2-open-user">查看用户画像</button>
+              </div>
+            </div>
+
+            <div class="ua2-kpi-grid">
+              <div class="ua2-kpi green"><div class="ua2-kpi-label">用户总数</div><div class="ua2-kpi-value"><strong>124,860</strong><span>人</span></div><div class="ua2-kpi-meta">画像 86,420 · 匿名 38,440</div></div>
+              <div class="ua2-kpi blue"><div class="ua2-kpi-label">活跃用户</div><div class="ua2-kpi-value"><strong>98,240</strong><span>78.7%</span></div><div class="ua2-kpi-meta"><span class="up">↑ 6.2%</span> 环比上一周期</div></div>
+              <div class="ua2-kpi violet"><div class="ua2-kpi-label">已识别用户</div><div class="ua2-kpi-value"><strong>86,420</strong><span>69.2%</span></div><div class="ua2-kpi-meta"><span class="up">↑ 16.3%</span> 识别率提升</div></div>
+              <div class="ua2-kpi green"><div class="ua2-kpi-label">新增用户</div><div class="ua2-kpi-value"><strong>12,480</strong><span>10.0%</span></div><div class="ua2-kpi-meta"><span class="up">↑ 4.8%</span> 首次活跃</div></div>
+              <div class="ua2-kpi amber"><div class="ua2-kpi-label">付费用户</div><div class="ua2-kpi-value"><strong>8,240</strong><span>6.6%</span></div><div class="ua2-kpi-meta"><span class="up">↑ 3.1%</span> ARPU ¥32.8</div></div>
+              <div class="ua2-kpi blue"><div class="ua2-kpi-label">7 日留存</div><div class="ua2-kpi-value"><strong>34.6%</strong><span>26.8% D14</span></div><div class="ua2-kpi-meta"><span class="up">↑ 1.8pp</span> 队列回访</div></div>
+            </div>
+
+            <div class="ua2-audience">
+              <div class="ua2-aud-card"><div class="label"><span>活跃用户</span><span>100%</span></div><b>98,240</b><small>周期内有事件</small><div class="ua2-aud-bar"><i style="width:78.7%"></i></div></div>
+              <div class="ua2-aud-card"><div class="label"><span>新增用户</span><span>10.0%</span></div><b>12,480</b><small>首次活跃在周期内</small><div class="ua2-aud-bar"><i style="width:10%"></i></div></div>
+              <div class="ua2-aud-card"><div class="label"><span>回流用户</span><span>19.5%</span></div><b>24,360</b><small>周期前已访问</small><div class="ua2-aud-bar"><i style="width:19.5%"></i></div></div>
+              <div class="ua2-aud-card"><div class="label"><span>沉默用户</span><span>21.3%</span></div><b>26,620</b><small>周期内无事件</small><div class="ua2-aud-bar"><i style="width:21.3%"></i></div></div>
+              <div class="ua2-aud-card amber"><div class="label"><span>付费用户</span><span>6.6%</span></div><b>8,240</b><small>周期内产生付费</small><div class="ua2-aud-bar"><i style="width:6.6%"></i></div></div>
+              <div class="ua2-aud-card violet"><div class="label"><span>高价值用户</span><span>14.7%</span></div><b>18,420</b><small>达到高价值门槛</small><div class="ua2-aud-bar"><i style="width:14.7%"></i></div></div>
+            </div>
+
+            <div class="card ua2-insight">
+              <div class="ua2-insight-head">
+                <div class="ua2-insight-title"><strong>用户洞察</strong><span>用户宇宙 124,860 · 画像 86,420 · 匿名 38,440</span></div>
+                <div class="ua2-tabs">
+                  <button class="ua2-tab active" data-ua2-tab="retention">留存</button>
+                  <button class="ua2-tab" data-ua2-tab="behavior">行为</button>
+                  <button class="ua2-tab" data-ua2-tab="profile">画像</button>
+                  <button class="ua2-tab" data-ua2-tab="attribution">归因</button>
+                  <button class="ua2-tab" data-ua2-tab="users">人群明细</button>
+                </div>
+              </div>
+
+              <div class="ua2-panel active" data-ua2-panel="retention">
+                <div class="ua2-window-grid">
+                  <div class="ua2-window-card"><div class="label"><span>7 日留存</span><span>D7</span></div><strong>34.6%</strong><small>回访 8,642 / 队列 24,980</small><div class="bar"><i style="width:34.6%"></i></div></div>
+                  <div class="ua2-window-card"><div class="label"><span>14 日留存</span><span>D14</span></div><strong>21.8%</strong><small>回访 5,440 / 队列 24,960</small><div class="bar"><i style="width:21.8%"></i></div></div>
+                  <div class="ua2-window-card"><div class="label"><span>30 日留存</span><span>D30</span></div><strong>12.4%</strong><small>回访 3,100 / 队列 25,000</small><div class="bar"><i style="width:12.4%"></i></div></div>
+                  <div class="ua2-window-card insufficient"><div class="label"><span>180 日留存</span><span>D180</span></div><strong>—</strong><small>数据不足</small><div class="bar"><i style="width:0%"></i></div></div>
+                  <div class="ua2-window-card insufficient"><div class="label"><span>365 日留存</span><span>D365</span></div><strong>—</strong><small>数据不足</small><div class="bar"><i style="width:0%"></i></div></div>
+                </div>
+                <div class="ua2-retention-body">
+                  <div class="ua2-subcard">
+                    <div class="ua2-subhead"><strong>留存队列</strong><span>首次活跃日期 × 窗口</span></div>
+                    <div class="table-wrap">
+                      <table class="ua2-cohort">
+                        <thead><tr><th>首次活跃</th><th>队列用户</th><th>D7</th><th>D14</th><th>D30</th><th>D180</th><th>D365</th></tr></thead>
+                        <tbody>
+                          <tr><td>12-08</td><td>2,460</td><td class="heat-cell" style="background:#d4f1e4">34.2%</td><td style="background:#eef9f4">21.4%</td><td style="background:#f5fcf8">12.1%</td><td class="insufficient">数据不足</td><td class="insufficient">数据不足</td></tr>
+                          <tr><td>12-06</td><td>2,340</td><td class="heat-cell" style="background:#d4f1e4">34.6%</td><td style="background:#eef9f4">20.8%</td><td style="background:#f5fcf8">11.8%</td><td class="insufficient">数据不足</td><td class="insufficient">数据不足</td></tr>
+                          <tr><td>12-04</td><td>2,560</td><td class="heat-cell" style="background:#d4f1e4">33.8%</td><td style="background:#eef9f4">21.1%</td><td style="background:#f5fcf8">12.6%</td><td class="insufficient">数据不足</td><td class="insufficient">数据不足</td></tr>
+                          <tr><td>12-02</td><td>2,480</td><td class="heat-cell" style="background:#d4f1e4">35.1%</td><td style="background:#eef9f4">22.6%</td><td style="background:#f5fcf8">13.2%</td><td class="insufficient">数据不足</td><td class="insufficient">数据不足</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="coverage-foot"><span>D7 留存均值 <b>34.6%</b></span><span>活动来源高于自然来源 9.4pp</span></div>
+                  </div>
+                  <div class="ua2-subcard">
+                    <div class="ua2-subhead"><strong>活跃与价值分层</strong><span>人群资产</span></div>
+                    <div class="ua2-tier-list">
+                      <div class="ua2-tier-row"><span>高活跃</span><div class="ua2-tier-bar"><i style="width:22.9%"></i></div><span>28,640 · 22.9%</span></div>
+                      <div class="ua2-tier-row"><span>中活跃</span><div class="ua2-tier-bar"><i style="width:33.8%"></i></div><span>42,180 · 33.8%</span></div>
+                      <div class="ua2-tier-row"><span>低活跃</span><div class="ua2-tier-bar"><i style="width:22.0%"></i></div><span>27,420 · 22.0%</span></div>
+                      <div class="ua2-tier-row"><span>沉默</span><div class="ua2-tier-bar"><i style="width:21.3%"></i></div><span>26,620 · 21.3%</span></div>
+                      <div class="ua2-tier-row value"><span>高价值</span><div class="ua2-tier-bar"><i style="width:14.7%"></i></div><span>18,420 · 14.7%</span></div>
+                      <div class="ua2-tier-row value"><span>未付费</span><div class="ua2-tier-bar"><i style="width:38.8%"></i></div><span>48,440 · 38.8%</span></div>
+                    </div>
+                    <div class="property-hint">活跃阈值：≥14 天高活跃、≥7 天中活跃、>0 天低活跃；价值阈值按付费金额计算。</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ua2-panel" data-ua2-panel="behavior">
+                <div class="ua2-behavior-top">
+                  <div class="ua2-stat"><span>人均事件数</span><strong>12.4</strong></div>
+                  <div class="ua2-stat"><span>人均活跃天数</span><strong>3.2</strong></div>
+                  <div class="ua2-stat"><span>人均会话数</span><strong>5.6</strong></div>
+                </div>
+                <div class="ua2-behavior-grid">
+                  <div class="ua2-subcard">
+                    <div class="ua2-subhead"><strong>高频事件</strong><span>用户 / 次数</span></div>
+                    <div class="ua2-rank-list">
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>支付成功</span><b>8,240 / 18,420</b></div><div class="ua2-rank-bar"><i style="width:100%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>用户登录</span><b>72,480 / 182,400</b></div><div class="ua2-rank-bar"><i style="width:82%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>页面停留</span><b>64,320 / 356,800</b></div><div class="ua2-rank-bar"><i style="width:72%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>功能点击</span><b>58,900 / 210,600</b></div><div class="ua2-rank-bar"><i style="width:64%"></i></div></div>
+                    </div>
+                  </div>
+                  <div class="ua2-subcard">
+                    <div class="ua2-subhead"><strong>高频页面 / 功能</strong><span>用户 / 次数</span></div>
+                    <div class="ua2-rank-list">
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>首页</span><b>98,400 / 286,200</b></div><div class="ua2-rank-bar blue"><i style="width:100%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>会员中心</span><b>42,180 / 96,800</b></div><div class="ua2-rank-bar blue"><i style="width:58%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>支付页</span><b>18,420 / 32,600</b></div><div class="ua2-rank-bar blue"><i style="width:32%"></i></div></div>
+                      <div class="ua2-rank-row"><div class="ua2-rank-label"><span>活动中心</span><b>12,680 / 24,100</b></div><div class="ua2-rank-bar blue"><i style="width:24%"></i></div></div>
+                    </div>
+                  </div>
+                  <div class="ua2-subcard">
+                    <div class="ua2-subhead"><strong>活跃趋势</strong><span>活跃 / 新增</span></div>
+                    <div class="ua2-trend-bars">
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:52%"></i><i style="height:18%"></i></div><span>12-08</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:58%"></i><i style="height:12%"></i></div><span>12-09</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:48%"></i><i style="height:10%"></i></div><span>12-10</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:64%"></i><i style="height:14%"></i></div><span>12-11</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:74%"></i><i style="height:9%"></i></div><span>12-12</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:88%"></i><i style="height:20%"></i></div><span>12-13</span></div>
+                      <div class="ua2-day"><div class="ua2-day-bars"><i style="height:96%"></i><i style="height:16%"></i></div><span>12-14</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ua2-panel" data-ua2-panel="profile">
+                <div class="ua2-profile-grid">
+                  <div class="panel-card card">
+                    <div class="panel-head"><div><h3>身份覆盖</h3><p>user_identity · user_id / anonymous_id</p></div><span class="chip green">分母 124,860</span></div>
+                    <div class="progress-list">
+                      <div class="progress-row"><span class="progress-label">user_id</span><span class="progress-track"><span class="progress-fill" style="width:69.2%"></span></span><span class="progress-value"><b>86,420</b> · 69.2%</span></div>
+                      <div class="progress-row"><span class="progress-label">anonymous_id</span><span class="progress-track"><span class="progress-fill violet" style="width:38.4%"></span></span><span class="progress-value"><b>47,940</b> · 38.4%</span></div>
+                      <div class="progress-row"><span class="progress-label">device_id</span><span class="progress-track"><span class="progress-fill blue" style="width:92.1%"></span></span><span class="progress-value"><b>114,996</b> · 92.1%</span></div>
+                    </div>
+                  </div>
+                  <div class="panel-card card">
+                    <div class="panel-head"><div><h3>画像完整度</h3><p>user_profile.properties · 动态画像字段</p></div><span class="chip violet">覆盖率 82%</span></div>
+                    <div class="progress-list">
+                      <div class="progress-row"><span class="progress-label">用户角色</span><span class="progress-track"><span class="progress-fill" style="width:82%"></span></span><span class="progress-value"><b>102,385</b> · 82%</span></div>
+                      <div class="progress-row"><span class="progress-label">企业名称</span><span class="progress-track"><span class="progress-fill blue" style="width:76%"></span></span><span class="progress-value"><b>94,894</b> · 76%</span></div>
+                      <div class="progress-row"><span class="progress-label">用户姓名</span><span class="progress-track"><span class="progress-fill violet" style="width:63%"></span></span><span class="progress-value"><b>78,662</b> · 63%</span></div>
+                      <div class="progress-row"><span class="progress-label">游戏等级</span><span class="progress-track"><span class="progress-fill amber" style="width:58%"></span></span><span class="progress-value"><b>72,419</b> · 58%</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="ua2-dist-grid">
+                  <div class="ua2-dist-card"><div class="ua2-dist-head"><strong>用户角色</strong><span>覆盖 82%</span></div><div class="ua2-rank-list"><div class="ua2-rank-row"><div class="ua2-rank-label"><span>超级管理员</span><b>42,180</b></div><div class="ua2-rank-bar"><i style="width:82%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>运营</span><b>21,460</b></div><div class="ua2-rank-bar"><i style="width:42%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>企业管理员</span><b>12,840</b></div><div class="ua2-rank-bar"><i style="width:25%"></i></div></div></div></div>
+                  <div class="ua2-dist-card"><div class="ua2-dist-head"><strong>企业名称</strong><span>覆盖 76%</span></div><div class="ua2-rank-list"><div class="ua2-rank-row"><div class="ua2-rank-label"><span>超级云管理员</span><b>48,420</b></div><div class="ua2-rank-bar"><i style="width:76%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>北京元智策</span><b>12,680</b></div><div class="ua2-rank-bar"><i style="width:20%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>其他企业</span><b>8,240</b></div><div class="ua2-rank-bar"><i style="width:14%"></i></div></div></div></div>
+                  <div class="ua2-dist-card"><div class="ua2-dist-head"><strong>游戏等级</strong><span>覆盖 58%</span></div><div class="ua2-rank-list"><div class="ua2-rank-row"><div class="ua2-rank-label"><span>VIP3+</span><b>8,240</b></div><div class="ua2-rank-bar"><i style="width:58%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>VIP2</span><b>12,480</b></div><div class="ua2-rank-bar"><i style="width:28%"></i></div></div><div class="ua2-rank-row"><div class="ua2-rank-label"><span>普通</span><b>51,680</b></div><div class="ua2-rank-bar"><i style="width:16%"></i></div></div></div></div>
+                </div>
+              </div>
+
+              <div class="ua2-panel" data-ua2-panel="attribution">
+                <div class="ua2-attribution-head">
+                  <div><strong>用户来源归因</strong><div class="hint">FIRST 有效归因结果 · 按用户去重 · 媒体 / 渠道 / 计划 / 创意</div></div>
+                  <span class="chip green">转化用户 6,240</span>
+                </div>
+                <div class="table-card card">
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>媒体</th><th>渠道</th><th>计划 / 创意</th><th>用户数</th><th>归因用户</th><th>转化用户</th><th>转化率</th></tr></thead>
+                      <tbody>
+                        <tr><td class="t-bold">巨量引擎</td><td>信息流</td><td><div class="t-bold">计划 A · 素材 01</div><div class="t-sub">campaignId c1 · creativeId cr1</div></td><td class="num">12,480</td><td class="num">8,640</td><td class="num">2,140</td><td class="num">24.8%</td></tr>
+                        <tr><td class="t-bold">腾讯广告</td><td>视频号</td><td><div class="t-bold">计划 B · 素材 03</div><div class="t-sub">campaignId c2 · creativeId cr3</div></td><td class="num">8,260</td><td class="num">5,780</td><td class="num">1,020</td><td class="num">17.6%</td></tr>
+                        <tr><td class="t-bold">自然流量</td><td>自然</td><td><div class="t-sub">无广告计划</div></td><td class="num">30,000</td><td class="num">30,000</td><td class="num">3,600</td><td class="num">12.0%</td></tr>
+                        <tr><td class="t-bold">未匹配</td><td>—</td><td><div class="t-sub">无有效归因结果</div></td><td class="num">18,420</td><td class="num">0</td><td class="num">—</td><td class="num">—</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="table-foot"><span>归因维度支持 platform / channel / campaignId / adgroupId / promotionId / creativeId / materialId / matchType</span><span>暂无有效归因时展示空态</span></div>
+                </div>
+                <div class="ua2-subcard" style="margin-top:10px"><div class="ua2-subhead"><strong>归因洞察</strong><span>FIRST</span></div><div class="hint">活动来源用户 7 日留存 41.2%，比自然来源高 9.4pp；巨量引擎贡献 34.2% 的付费转化用户。</div></div>
+              </div>
+
+              <div class="ua2-panel" data-ua2-panel="users">
+                <div class="table-card card">
+                  <div class="table-head"><div><strong>人群用户</strong><div class="hint">用户宇宙 124,860 · 点击用户查看画像</div></div><div class="actions"><button class="btn small ghost">创建人群包</button><button class="btn small">导出 CSV</button></div></div>
+                  <div class="table-wrap">
+                    <table class="ua2-user-table">
+                      <thead><tr><th>用户</th><th>画像</th><th>活跃</th><th>价值</th><th>事件</th><th>活跃天数</th><th>会话</th><th>来源归因</th></tr></thead>
+                      <tbody>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>王sir</strong><span>2018604064531648513</span></div></td><td>运营 · 超级云</td><td><span class="ua2-tag amber">低活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>4</td><td>2</td><td>2</td><td class="muted">未匹配</td></tr>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>超级管理员-分身</strong><span>2104830859029815297</span></div></td><td>超级管理员 · 超级云</td><td><span class="ua2-tag amber">中活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>12</td><td>5</td><td>7</td><td class="muted">未匹配</td></tr>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>匿名用户</strong><span>f60ee6f4-…-896067bbccfb</span></div></td><td class="muted">无画像属性</td><td><span class="ua2-tag amber">低活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>135</td><td>2</td><td>3</td><td class="muted">未匹配</td></tr>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>匿名用户</strong><span>5ba4a039-…-eeeb1cc9aa80</span></div></td><td class="muted">无画像属性</td><td><span class="ua2-tag amber">低活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>29</td><td>3</td><td>5</td><td class="muted">未匹配</td></tr>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>wbbwang</strong><span>2131548941651808258</span></div></td><td>企业管理员 · 元智策</td><td><span class="ua2-tag amber">低活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>1</td><td>1</td><td>1</td><td class="muted">未匹配</td></tr>
+                        <tr class="ua2-user-row"><td><div class="ua2-user-ident"><strong>超级管理员</strong><span>1978027156751781891</span></div></td><td>超级管理员 · 超级云</td><td><span class="ua2-tag amber">中活跃</span></td><td><span class="ua2-tag gray">未付费</span></td><td>3</td><td>3</td><td>4</td><td class="muted">未匹配</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="table-foot"><span>共 124,860 位用户 · 6 条示例</span><span>第 1 / 20,810 页</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="compare-overlay">
+  <div class="compare-drawer">
+    <div class="compare-head">
+      <div>
+        <h3>周期对比详情</h3>
+        <p id="compare-subtitle">当前周期 12-06 ~ 12-12 · 环比上一周期 · 置信度 95%</p>
+      </div>
+      <button class="compare-close" id="compare-close">×</button>
+    </div>
+    <div class="compare-body">
+      <div class="compare-meta-row">
+        <span class="chip green">当前 12-06 ~ 12-12</span>
+        <span class="chip compare-baseline-label">上一周期 11-29 ~ 12-05</span>
+        <span class="chip">置信度 95%</span>
+        <span class="chip amber">数据完整度 94%</span>
+      </div>
+
+      <div class="card table-card" id="compare-event-table">
+        <div class="table-head"><div><strong>核心指标对比</strong><div class="hint">当前周期 vs 上一周期 · 指标独立计算</div></div></div>
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead><tr><th>指标</th><th>当前</th><th>上期</th><th>变化</th><th>95% CI</th><th>显著性</th></tr></thead>
+            <tbody>
+              <tr><td class="t-bold">事件总次数</td><td>32,480</td><td>30,046</td><td class="change-up">+8.1%</td><td>4.2% ~ 12.0%</td><td><span class="signif-tag good">显著提升</span></td></tr>
+              <tr><td class="t-bold">触发用户数</td><td>8,642</td><td>7,690</td><td class="change-up">+12.4%</td><td>8.2% ~ 16.1%</td><td><span class="signif-tag good">显著提升</span></td></tr>
+              <tr><td class="t-bold">人均次数</td><td>3.76</td><td>3.85</td><td class="change-down">-2.3%</td><td>-5.1% ~ 0.6%</td><td><span class="signif-tag neutral">波动范围</span></td></tr>
+              <tr><td class="t-bold">支付金额 P50</td><td>¥128</td><td>¥122</td><td class="change-up">+4.8%</td><td>-1.2% ~ 10.8%</td><td><span class="signif-tag neutral">波动范围</span></td></tr>
+              <tr><td class="t-bold">支付转化率</td><td>18.6%</td><td>19.8%</td><td class="change-down">-1.2pp</td><td>-2.8pp ~ 0.4pp</td><td><span class="signif-tag neutral">波动范围</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card table-card hidden" id="compare-user-table">
+        <div class="table-head"><div><strong>用户指标对比</strong><div class="hint">当前人群 vs 上一周期同口径人群</div></div></div>
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead><tr><th>指标</th><th>当前</th><th>上期</th><th>变化</th><th>95% CI</th><th>显著性</th></tr></thead>
+            <tbody>
+              <tr><td class="t-bold">用户总数</td><td>124,860</td><td>113,920</td><td class="change-up">+9.6%</td><td>6.1% ~ 13.2%</td><td><span class="signif-tag good">显著</span></td></tr>
+              <tr><td class="t-bold">已识别用户</td><td>86,420</td><td>74,300</td><td class="change-up">+16.3%</td><td>12.4% ~ 20.2%</td><td><span class="signif-tag good">显著</span></td></tr>
+              <tr><td class="t-bold">身份合并率</td><td>61.2%</td><td>58.8%</td><td class="change-up">+2.4pp</td><td>0.8pp ~ 4.0pp</td><td><span class="signif-tag good">显著</span></td></tr>
+              <tr><td class="t-bold">高价值用户占比</td><td>26.8%</td><td>23.6%</td><td class="change-up">+3.2pp</td><td>1.1pp ~ 5.3pp</td><td><span class="signif-tag good">显著</span></td></tr>
+              <tr><td class="t-bold">7 日留存</td><td>34.6%</td><td>32.8%</td><td class="change-up">+1.8pp</td><td>-0.3pp ~ 3.9pp</td><td><span class="signif-tag neutral">波动范围</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card decomp-card">
+        <div class="panel-head">
+          <div><h3>变化拆解</h3><p>总量变化 = 人群结构效应 + 行为效率效应</p></div>
+          <span class="chip green">总变化 +8.1%</span>
+        </div>
+        <div class="decomp-bar">
+          <span style="width:68%;background:#0f9d6e">结构效应 +5.4pp</span>
+          <span style="width:32%;background:#2563eb">效率效应 +2.7pp</span>
+        </div>
+        <div class="decomp-list">
+          <span>高价值人群占比 <b>+3.2pp</b></span>
+          <span>活动来源占比 <b>+2.4pp</b></span>
+          <span>人均触发次数 <b>-2.3%</b></span>
+          <span>支付转化率 <b>-1.2pp</b></span>
+        </div>
+      </div>
+
+      <div class="compare-reco">
+        <strong>策略建议 · 可执行结论</strong>
+        <p>事件总量提升主要由 Android 高价值人群和活动来源结构增长驱动，而非整体效率提升。建议保持当前预算，将 Android VIP3+ 人群加入扩量实验，并以增量 ROAS 为主指标验证，避免仅依据观测转化率加预算。</p>
+      </div>
+
+      <div class="compare-actions">
+        <button class="btn ghost" id="compare-export">导出对比</button>
+        <button class="btn primary" id="compare-experiment">创建 AB 实验</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-text">分析已更新</span></div>
+
+<div class="ua2-overlay hidden" id="ua2-user-overlay">
+  <div class="ua2-drawer">
+    <div class="ua2-drawer-head"><strong>用户画像</strong><button class="ua2-drawer-close" id="ua2-user-close">×</button></div>
+    <div class="ua2-drawer-body">
+      <div class="ua2-user-hero">
+        <div class="ua2-user-avatar">超</div>
+        <div class="ua2-user-main">
+          <div class="ua2-user-name"><strong>超级管理员-分身</strong><span class="ua2-tag amber">中活跃</span><span class="ua2-tag gray">未付费</span></div>
+          <div class="ua2-user-ids"><span class="mono">2129935553277300736</span><span>user_id 2104830859029815297</span></div>
+          <div class="ua2-id-tags"><span class="ua2-tag gray">user_id</span><span class="ua2-tag gray">anonymous_id</span></div>
+        </div>
+      </div>
+      <div class="ua2-user-metrics">
+        <div class="ua2-user-metric"><span>事件数</span><strong>12</strong></div>
+        <div class="ua2-user-metric"><span>活跃天数</span><strong>5</strong></div>
+        <div class="ua2-user-metric"><span>会话数</span><strong>7</strong></div>
+        <div class="ua2-user-metric"><span>平均会话</span><strong>2.6 分钟</strong></div>
+        <div class="ua2-user-metric"><span>付费金额</span><strong>—</strong></div>
+        <div class="ua2-user-metric"><span>来源归因</span><strong style="font-size:9px">未匹配</strong></div>
+      </div>
+      <div class="ua2-drawer-section">
+        <h4>画像属性</h4>
+        <div class="ua2-property-grid">
+          <div class="ua2-property"><span>用户角色</span><b>超级管理员</b></div>
+          <div class="ua2-property"><span>企业名称</span><b>超级云管理员</b></div>
+          <div class="ua2-property"><span>用户姓名</span><b>超级管理员-分身</b></div>
+          <div class="ua2-property"><span>用户名</span><b>admin@qq.com</b></div>
+          <div class="ua2-property"><span>企业ID</span><b>1978027156751781889</b></div>
+          <div class="ua2-property"><span>用户ID</span><b>2104830859029815297</b></div>
+        </div>
+      </div>
+      <div class="ua2-drawer-section">
+        <h4>高频事件</h4>
+        <div class="ua2-rank-list">
+          <div class="ua2-rank-row"><div class="ua2-rank-label"><span>$PageStay</span><b>6</b></div><div class="ua2-rank-bar"><i style="width:100%"></i></div></div>
+          <div class="ua2-rank-row"><div class="ua2-rank-label"><span>$UiClick</span><b>3</b></div><div class="ua2-rank-bar"><i style="width:50%"></i></div></div>
+          <div class="ua2-rank-row"><div class="ua2-rank-label"><span>$AppLogin</span><b>2</b></div><div class="ua2-rank-bar"><i style="width:34%"></i></div></div>
+        </div>
+      </div>
+      <div class="ua2-drawer-section">
+        <h4>常访问页面</h4>
+        <div class="ua2-rank-list">
+          <div class="ua2-rank-row"><div class="ua2-rank-label"><span>/ocpx/ocpxtask</span><b>4</b></div><div class="ua2-rank-bar blue"><i style="width:100%"></i></div></div>
+          <div class="ua2-rank-row"><div class="ua2-rank-label"><span>/ocpx/analysis</span><b>3</b></div><div class="ua2-rank-bar blue"><i style="width:76%"></i></div></div>
+        </div>
+      </div>
+      <div class="ua2-drawer-section">
+        <h4>每日活跃</h4>
+        <div class="ua2-daily-strip">
+          <div class="ua2-daily-cell"><i style="height:35%"></i><span>12-08</span></div>
+          <div class="ua2-daily-cell"><i style="height:10%"></i><span>12-09</span></div>
+          <div class="ua2-daily-cell"><i style="height:0%"></i><span>12-10</span></div>
+          <div class="ua2-daily-cell"><i style="height:0%"></i><span>12-11</span></div>
+          <div class="ua2-daily-cell"><i style="height:20%"></i><span>12-12</span></div>
+          <div class="ua2-daily-cell"><i style="height:45%"></i><span>12-13</span></div>
+          <div class="ua2-daily-cell"><i style="height:70%"></i><span>12-14</span></div>
+        </div>
+      </div>
+      <div class="ua2-drawer-section">
+        <h4>近期行为</h4>
+        <div class="ua2-timeline">
+          <div class="ua2-timeline-row"><i class="ua2-timeline-dot"></i><div class="ua2-timeline-main"><div class="ua2-timeline-head"><b>$AppLogin</b><span>2026-12-14 10:11:48</span></div><p>用户登录 · web</p></div></div>
+          <div class="ua2-timeline-row"><i class="ua2-timeline-dot"></i><div class="ua2-timeline-main"><div class="ua2-timeline-head"><b>$PageStay</b><span>2026-12-14 10:10:32</span></div><p>https://web.driverfuture.top/#/ocpx/analysis</p></div></div>
+          <div class="ua2-timeline-row"><i class="ua2-timeline-dot"></i><div class="ua2-timeline-main"><div class="ua2-timeline-head"><b>$UiClick</b><span>2026-12-13 16:22:08</span></div><p>OcpxAnalysis · 总览 · menu_click</p></div></div>
+          <div class="ua2-timeline-row"><i class="ua2-timeline-dot"></i><div class="ua2-timeline-main"><div class="ua2-timeline-head"><b>$PageStay</b><span>2026-12-12 15:59:42</span></div><p>https://web.driverfuture.top/#/ocpx/ocpxtask</p></div></div>
+        </div>
+      </div>
+      <div class="ua2-drawer-note">归因结果来自 attribution_result；当前用户暂无有效归因，展示为未匹配。用户详情支持画像缺失的匿名用户。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const colors = ['#0f9d6e','#7c3aed','#2563eb','#b45309','#0e7490','#dc2626','#98a2b3'];
+  const $ = (s, root) => (root || document).querySelector(s);
+  const $$ = (s, root) => Array.from((root || document).querySelectorAll(s));
+
+  const COMPARE_META = {
+    prev: { mode: '环比上一周期', phase: '上一周期', baseline: '上一周期 11-29 ~ 12-05' },
+    yoy: { mode: '同比去年同期', phase: '去年同期', baseline: '去年同期 2025-12-06 ~ 12-12' },
+    custom: { mode: '自定义基线', phase: '自定义基线', baseline: '自定义基线 11-01 ~ 11-14' }
+  };
+  let compareMode = 'prev';
+
+  function toast(text) {
+    const el = $('#toast');
+    $('#toast-text').textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function axis(svg, W, H, P, maxValue, labels) {
+    let html = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = P.t + (H - P.t - P.b) * i / 4;
+      const value = Math.round(maxValue * (4 - i) / 4);
+      html += `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="#edf1f6" stroke-width="1"/>`;
+      html += `<text x="${P.l-10}" y="${y+4}" text-anchor="end" fill="#98a2b3" font-size="10">${value >= 1000 ? (value/1000).toFixed(1)+'k' : value}</text>`;
+    }
+    labels.forEach((label, i) => {
+      const x = P.l + (W - P.l - P.r) * i / (labels.length - 1 || 1);
+      html += `<text x="${x}" y="${H-12}" text-anchor="middle" fill="#98a2b3" font-size="10">${label}</text>`;
+    });
+    return html;
+  }
+
+  function lineChart(el, labels, series, options) {
+    const W = 920, H = 300, P = { l: 52, r: 24, t: 18, b: 34 };
+    const max = Math.max(...series.flatMap(s => s.data)) * 1.16;
+    let html = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+    html += '<defs><linearGradient id="areaGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f9d6e" stop-opacity=".18"/><stop offset="100%" stop-color="#0f9d6e" stop-opacity="0"/></linearGradient></defs>';
+    html += axis(null, W, H, P, max, labels);
+    series.forEach((s, si) => {
+      const pts = s.data.map((v, i) => {
+        const x = P.l + (W - P.l - P.r) * i / (labels.length - 1 || 1);
+        const y = P.t + (H - P.t - P.b) * (1 - v / max);
+        return [x, y];
+      });
+      if (si === 0) {
+        const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ');
+        html += `<path d="${path} L ${pts[pts.length-1][0]} ${H-P.b} L ${pts[0][0]} ${H-P.b} Z" fill="url(#areaGreen)"/>`;
+      }
+      html += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${s.dashed ? ' stroke-dasharray="5 4"' : ''}/>`;
+      pts.forEach((p, i) => {
+        html += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff" stroke="${s.color}" stroke-width="2"><title>${s.name} ${labels[i]}：${s.data[i].toLocaleString()}</title></circle>`;
+      });
+    });
+    html += '</svg>';
+    el.innerHTML = html;
+  }
+
+  function barChart(el, labels, series, stacked) {
+    const W = 920, H = 300, P = { l: 52, r: 24, t: 18, b: 34 };
+    const max = Math.max(...series.flatMap(s => s.data)) * 1.18;
+    let html = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+    html += axis(null, W, H, P, max, labels);
+    const innerW = W - P.l - P.r;
+    const groupW = innerW / labels.length;
+    const barW = stacked ? groupW * .42 : groupW * .55 / series.length;
+    labels.forEach((label, i) => {
+      const start = P.l + groupW * i + (groupW - (stacked ? barW : barW * series.length)) / 2;
+      let base = H - P.b;
+      series.forEach((s, si) => {
+        const h = (H - P.t - P.b) * s.data[i] / max;
+        const x = stacked ? start : start + barW * si;
+        const y = base - h;
+        html += `<rect x="${x}" y="${y}" width="${Math.max(barW - 2, 4)}" height="${h}" rx="3" fill="${s.color}" opacity="${si === 0 ? .9 : .55}"><title>${s.name} ${label}：${s.data[i].toLocaleString()}</title></rect>`;
+        if (stacked) base = y;
+      });
+    });
+    html += '</svg>';
+    el.innerHTML = html;
+  }
+
+  function donut(el, data) {
+    const W = 920, H = 300, cx = W / 2, cy = H / 2 - 4, r = 76, sw = 30;
+    const total = data.reduce((a, b) => a + b.value, 0);
+    const C = 2 * Math.PI * r;
+    let offset = 0;
+    let html = `<svg viewBox="0 0 ${W} ${H}">`;
+    data.forEach((d) => {
+      const pct = d.value / total;
+      html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="${sw}" stroke-dasharray="${pct * C - 3} ${C}" stroke-dashoffset="${-offset * C}" transform="rotate(-90 ${cx} ${cy})"><title>${d.label} ${(pct*100).toFixed(1)}%</title></circle>`;
+      offset += pct;
+    });
+    html += `<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#1f2937" font-size="22" font-weight="650">${total.toLocaleString()}</text>`;
+    html += `<text x="${cx}" y="${cy+17}" text-anchor="middle" fill="#98a2b3" font-size="10">覆盖用户</text>`;
+    data.forEach((d, i) => {
+      const y = 60 + i * 34;
+      html += `<rect x="${W/2+160}" y="${y-10}" width="9" height="9" rx="3" fill="${d.color}"/>`;
+      html += `<text x="${W/2+177}" y="${y-1}" fill="#526071" font-size="11">${d.label}</text>`;
+      html += `<text x="${W/2+177}" y="${y+13}" fill="#98a2b3" font-size="10">${(d.value/total*100).toFixed(1)}% · ${d.value.toLocaleString()}</text>`;
+    });
+    html += '</svg>';
+    el.innerHTML = html;
+  }
+
+  function funnel(el, steps) {
+    const W = 920, H = 300, top = 22, stepH = 44, maxW = 630;
+    let html = `<svg viewBox="0 0 ${W} ${H}">`;
+    steps.forEach((s, i) => {
+      const w1 = maxW * s.value / steps[0].value;
+      const w2 = maxW * (steps[i+1] ? steps[i+1].value / steps[0].value : s.value / steps[0].value * .86);
+      const y = top + i * (stepH + 8);
+      const x1 = (W - w1) / 2, x2 = (W - w1)/2 + w1;
+      const x3 = (W - w2)/2 + w2, x4 = (W - w2)/2;
+      html += `<path d="M${x1} ${y} L${x2} ${y} L${x3} ${y+stepH} L${x4} ${y+stepH} Z" fill="${colors[i]}" opacity=".84"><title>${s.label}：${s.value.toLocaleString()}</title></path>`;
+      html += `<text x="${W/2}" y="${y+stepH/2+4}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${s.label} · ${s.value.toLocaleString()}</text>`;
+      if (i > 0) {
+        const rate = (s.value / steps[i-1].value * 100).toFixed(1);
+        html += `<text x="${W/2+maxW/2+34}" y="${y+stepH/2+4}" fill="#667085" font-size="10">转化 ${rate}%</text>`;
+      }
+    });
+    html += '</svg>';
+    el.innerHTML = html;
+  }
+
+  const eventLabels = ['12-06','12-07','12-08','12-09','12-10','12-11','12-12'];
+  const eventSeries = [
+    { name: '支付成功', color: '#0f9d6e', data: [3200, 3600, 4100, 3900, 4600, 5100, 4800] },
+    { name: '提现申请', color: '#7c3aed', data: [2400, 2800, 2900, 3200, 3500, 4100, 3900] },
+    { name: '对比周期', color: '#2563eb', data: [2800, 3000, 3300, 3600, 3800, 4200, 4100] }
+  ];
+
+  function renderEventChart(type) {
+    const el = $('#event-chart');
+    const title = $('#event-chart-title');
+    if (type === 'trend') {
+      title.textContent = '事件趋势';
+      lineChart(el, eventLabels, [
+        eventSeries[0],
+        eventSeries[1],
+        { ...eventSeries[2], name: COMPARE_META[compareMode].phase, dashed: true }
+      ]);
+    } else if (type === 'bar') {
+      title.textContent = '渠道对比';
+      barChart(el, ['Android','iOS','Web','Harmony'], [
+        { name: '支付成功', color: '#0f9d6e', data: [14600, 9200, 5800, 2880] },
+        { name: '提现申请', color: '#7c3aed', data: [6800, 4200, 2600, 1200] }
+      ], false);
+    } else if (type === 'pie') {
+      title.textContent = '渠道事件占比';
+      donut(el, [
+        { label: 'Android', value: 14600, color: '#0f9d6e' },
+        { label: 'iOS', value: 9200, color: '#7c3aed' },
+        { label: 'Web', value: 5800, color: '#2563eb' },
+        { label: 'Harmony', value: 2880, color: '#b45309' }
+      ]);
+    } else {
+      title.textContent = '支付行为漏斗';
+      funnel(el, [
+        { label: '进入支付页', value: 12800 },
+        { label: '提交订单', value: 9600 },
+        { label: '支付成功', value: 6400 },
+        { label: '复购', value: 2180 }
+      ]);
+    }
+  }
+
+  const propertyLabels = ['普通','VIP1','VIP2','VIP3+','未开通'];
+  const propertySeries = [
+    { name: '用户数', color: '#0f9d6e', data: [72960, 18260, 12480, 8000, 21160] },
+    { name: '活跃用户', color: '#2563eb', data: [52400, 14100, 10900, 7200, 9800] },
+    { name: '付费用户', color: '#7c3aed', data: [4520, 4120, 3860, 2620, 232] }
+  ];
+
+  function setPropertyLegend(type) {
+    const legend = $('#property-legend');
+    if (!legend) return;
+    const items = {
+      bar: [['#0f9d6e','用户数'],['#2563eb','活跃用户'],['#7c3aed','付费用户']],
+      trend: [['#0f9d6e','新增用户'],['#2563eb','活跃用户'],['#7c3aed','付费用户'],['#b45309',COMPARE_META[compareMode].phase]],
+      pie: [['#0f9d6e','活动'],['#7c3aed','自然'],['#2563eb','广告'],['#b45309','邀请']],
+      cross: [['#0f9d6e','高价值人群'],['#2563eb','成长人群'],['#b45309','普通人群']]
+    };
+    legend.innerHTML = (items[type] || items.bar)
+      .map(([color, label]) => `<span class="legend-item"><i class="legend-dot" style="background:${color}"></i>${label}</span>`)
+      .join('');
+  }
+
+  function renderPropertyChart(type) {
+    const el = $('#property-chart');
+    const title = $('#property-chart-title');
+    if (!el || !title) return;
+    setPropertyLegend(type);
+    if (type === 'bar') {
+      title.textContent = '人群规模与结构';
+      barChart(el, propertyLabels, propertySeries, false);
+    } else if (type === 'trend') {
+      title.textContent = '用户增长与活跃趋势';
+      lineChart(el, eventLabels, [
+        { name: '新增用户', color: '#0f9d6e', data: [8200, 8400, 8100, 8800, 9100, 9400, 9600] },
+        { name: '活跃用户', color: '#2563eb', data: [52400, 53100, 52800, 54200, 55100, 56300, 57400] },
+        { name: '付费用户', color: '#7c3aed', data: [4520, 4680, 4810, 4960, 5120, 5280, 5410] },
+        { name: COMPARE_META[compareMode].phase, color: '#b45309', data: [7800, 7900, 8040, 8210, 8460, 8670, 8900], dashed: true }
+      ]);
+    } else if (type === 'pie') {
+      title.textContent = '人群来源构成';
+      donut(el, [
+        { label: '活动', value: 57400, color: '#0f9d6e' },
+        { label: '自然', value: 30000, color: '#7c3aed' },
+        { label: '广告', value: 25000, color: '#2563eb' },
+        { label: '邀请', value: 12460, color: '#b45309' }
+      ]);
+    } else {
+      title.textContent = '首单渠道 × 人群价值';
+      barChart(el, ['活动','自然','广告','邀请'], [
+        { name: '高价值人群', color: '#0f9d6e', data: [5200, 4100, 3600, 2800] },
+        { name: '成长人群', color: '#2563eb', data: [8600, 7200, 6400, 4800] },
+        { name: '普通人群', color: '#b45309', data: [15400, 12300, 9800, 7200] }
+      ], true);
+    }
+  }
+
+  function setMode(mode) {
+    $$('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $('#config-event').classList.toggle('hidden', mode !== 'event');
+    $('#config-property').classList.toggle('hidden', mode !== 'property');
+    $('#result-event').classList.toggle('hidden', mode !== 'event');
+    $('#result-property').classList.toggle('hidden', mode !== 'property');
+    $('.crumb span').textContent = mode === 'event' ? '事件分析' : '用户分析';
+    $('.result-area').scrollTop = 0;
+  }
+
+  function setCompareMode(mode) {
+    compareMode = COMPARE_META[mode] ? mode : 'prev';
+    const meta = COMPARE_META[compareMode];
+    $$('.compare-mode-label').forEach(el => el.textContent = meta.mode);
+    $$('.compare-mode-chip').forEach(el => el.textContent = meta.mode);
+    $$('.compare-phase-label').forEach(el => el.textContent = meta.phase);
+    $$('.compare-baseline-label').forEach(el => el.textContent = meta.baseline);
+    $$('.compare-mini small').forEach(el => {
+      el.innerHTML = el.innerHTML.replace(/^(上期|上一周期|去年同期|自定义基线)/, meta.phase);
+    });
+    $$('.compare-table th').forEach(th => {
+      if (['上期', '上一周期', '去年同期', '自定义基线'].includes(th.textContent.trim())) th.textContent = meta.phase;
+    });
+    $('#compare-subtitle').textContent = `当前周期 12-06 ~ 12-12 · ${meta.mode} · 置信度 95%`;
+    const eventActive = $('#result-event .chart-tab.active');
+    const userActive = $('#result-property .chart-tab.active');
+    if (!$('#result-event').classList.contains('hidden') && eventActive) renderEventChart(eventActive.dataset.chart);
+    if (!$('#result-property').classList.contains('hidden') && userActive) renderPropertyChart(userActive.dataset.chart);
+  }
+
+  function openCompare() {
+    const userMode = !$('#config-property').classList.contains('hidden');
+    $('#compare-event-table').classList.toggle('hidden', userMode);
+    $('#compare-user-table').classList.toggle('hidden', !userMode);
+    $('#compare-overlay').classList.remove('hidden');
+    setCompareMode(compareMode);
+  }
+
+  function closeCompare() {
+    $('#compare-overlay').classList.add('hidden');
+  }
+
+  $$('.open-compare').forEach(btn => btn.addEventListener('click', openCompare));
+  $('#compare-close').addEventListener('click', closeCompare);
+  $('#compare-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'compare-overlay') closeCompare();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeCompare();
+  });
+  $('#compare-mode').addEventListener('change', (e) => {
+    setCompareMode(e.target.value);
+    toast('对比方式已切换：' + COMPARE_META[compareMode].mode);
+  });
+  $('#compare-export').addEventListener('click', () => toast('已生成周期对比导出任务'));
+  $('#compare-experiment').addEventListener('click', () => toast('已创建 AB 实验草稿'));
+
+  $$('.mode-tab').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  $$('[data-chart-group="event"] .chart-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('[data-chart-group="event"] .chart-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderEventChart(btn.dataset.chart);
+    });
+  });
+  $$('[data-chart-group="property"] .chart-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('[data-chart-group="property"] .chart-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderPropertyChart(btn.dataset.chart);
+    });
+  });
+
+  $$('.option-row[data-event]').forEach(row => {
+    row.addEventListener('click', () => {
+      row.classList.toggle('active');
+      $('#event-selected-count').textContent = $$('.option-row[data-event].active').length;
+    });
+  });
+
+  $$('.property-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      chip.classList.toggle('active');
+      toast(chip.classList.contains('active') ? '已加入分析属性' : '已移出分析属性');
+    });
+  });
+
+  const GROUP_FIELDS = {
+    event: ['渠道', '平台', '支付方式', '活动来源', '事件类型', '来源页面'],
+    user: ['用户角色', '企业名称', '用户名', '用户姓名', '游戏等级', '用户渠道', '企业ID'],
+    attribution: ['媒体渠道', '广告计划', '广告组', '创意', '归因模型', '匹配类型']
+  };
+
+  function groupFieldOptions(scope) {
+    return (GROUP_FIELDS[scope] || GROUP_FIELDS.event)
+      .map(field => `<option>${field}</option>`)
+      .join('');
+  }
+
+  function syncGroupRow(row) {
+    const scope = $('.group-scope', row).value;
+    $('.group-field', row).innerHTML = groupFieldOptions(scope);
+  }
+
+  function bindGroupRow(row) {
+    $('.group-scope', row).onchange = () => syncGroupRow(row);
+    $('.group-remove', row).onclick = () => row.remove();
+  }
+
+  function addGroupRow(containerId, scope) {
+    const wrap = document.getElementById(containerId);
+    const row = document.createElement('div');
+    row.className = 'group-row';
+    row.innerHTML = `
+      <select class="group-scope"><option value="event">事件</option><option value="user">用户</option><option value="attribution">归因</option></select>
+      <select class="group-field">${groupFieldOptions(scope)}</select>
+      <button class="group-remove">×</button>`;
+    $('.group-scope', row).value = scope;
+    wrap.appendChild(row);
+    bindGroupRow(row);
+    toast('已添加分组维度');
+  }
+
+  $$('.group-row').forEach(bindGroupRow);
+  $('#add-event-group').addEventListener('click', () => addGroupRow('event-group-dims', 'event'));
+  $('#add-property-group').addEventListener('click', () => addGroupRow('property-group-dims', 'user'));
+
+  $$('.segmented').forEach(seg => {
+    seg.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        seg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+
+  $('#event-search').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    $$('.option-row[data-event]').forEach(row => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+
+  function filterRowHtml(scope) {
+    const user = scope === 'user';
+    const fields = user
+      ? '<option>用户角色</option><option>企业名称</option><option>用户名</option><option>用户姓名</option><option>游戏等级</option><option>用户渠道</option>'
+      : '<option>事件值</option><option>事件次数</option><option>平台</option><option>渠道</option><option>支付金额</option><option>支付方式</option><option>活动来源</option>';
+    const operators = user
+      ? '<option>属于</option><option>不属于</option><option>等于</option><option>不等于</option><option>为空</option><option>不为空</option>'
+      : '<option>等于</option><option>不等于</option><option>大于</option><option>大于等于</option><option>小于</option><option>小于等于</option><option>属于</option><option>不属于</option><option>包含</option>';
+    return `<div class="metric-filter-row">
+      <span class="scope-tag ${user ? 'user' : ''}">${user ? '用户' : '事件'}</span>
+      <select class="mf-field">${fields}</select>
+      <select class="mf-op">${operators}</select>
+      <input class="mf-value" placeholder="请输入值" />
+      <button class="mf-remove">×</button>
+    </div>`;
+  }
+
+  function bindMetricFilterRow(row) {
+    const btn = $('.mf-remove', row);
+    if (btn) btn.onclick = () => row.remove();
+  }
+
+  function bindRemove(root) {
+    $$('.metric-remove', root).forEach(btn => {
+      btn.onclick = () => btn.closest('.metric-card').remove();
+    });
+    $$('.rule-remove', root).forEach(btn => {
+      btn.onclick = () => btn.closest('.filter-rule').remove();
+    });
+    $$('.metric-filter-row', root).forEach(bindMetricFilterRow);
+    $$('.metric-add-filter', root).forEach(btn => {
+      btn.onclick = () => {
+        const card = btn.closest('.metric-card');
+        const wrap = $('.metric-filters', card);
+        const holder = document.createElement('div');
+        holder.innerHTML = filterRowHtml(card.closest('#property-metrics') ? 'user' : 'event');
+        const row = holder.firstElementChild;
+        wrap.insertBefore(row, btn);
+        bindMetricFilterRow(row);
+      };
+    });
+  }
+
+  function addMetric(mode) {
+    const list = mode === 'event' ? $('#event-metrics') : $('#property-metrics');
+    const index = $$('.metric-card', list).length + 1;
+    const card = document.createElement('div');
+    card.className = 'metric-card';
+    card.innerHTML = `
+      <div class="metric-head">
+        <span class="metric-index">${index}</span>
+        <select><option>${mode === 'event' ? '去重用户数' : '覆盖用户数'}</option><option>总次数</option><option>人均次数</option></select>
+        <button class="metric-remove">×</button>
+      </div>
+      <div class="metric-scope">${mode === 'event' ? '事件' : '属性'} <select><option>${mode === 'event' ? '支付成功' : '会员等级'}</option><option>全部</option></select></div>
+      <div class="metric-filters">${filterRowHtml(mode === 'property' ? 'user' : 'event')}<button class="metric-add-filter">+ 添加筛选</button></div>`;
+    list.appendChild(card);
+    bindRemove(card);
+    toast('已添加指标');
+  }
+
+  function addGlobalFilter(mode) {
+    const wrap = mode === 'event' ? $('#event-global-filters') : $('#property-global-filters');
+    const row = document.createElement('div');
+    row.className = 'filter-rule';
+    row.innerHTML = `
+      <select class="scope-select"><option>事件</option><option>用户</option></select>
+      <select class="field-select"><option>平台</option><option>渠道</option><option>用户角色</option><option>企业名称</option></select>
+      <select class="op-select"><option>=</option><option>≠</option><option>属于</option></select>
+      <input value="请选择值" />
+      <button class="rule-remove">×</button>`;
+    wrap.appendChild(row);
+    bindRemove(row);
+    toast('已添加全局筛选');
+  }
+
+  $('#add-event-metric').addEventListener('click', () => addMetric('event'));
+  $('#add-property-metric').addEventListener('click', () => addMetric('property'));
+  $('#add-event-filter').addEventListener('click', () => addGlobalFilter('event'));
+  $('#add-property-filter').addEventListener('click', () => addGlobalFilter('property'));
+
+  $$('.metric-list').forEach(bindRemove);
+  $$('#event-global-filters, #property-global-filters').forEach(bindRemove);
+
+  $('#project-select').addEventListener('change', (e) => {
+    $$('.project-name').forEach(el => el.textContent = e.target.value);
+    toast('已切换项目：' + e.target.value);
+  });
+
+  $('#run-analysis').addEventListener('click', () => {
+    const area = $('#result-area');
+    area.classList.add('analyzing');
+    setTimeout(() => {
+      area.classList.remove('analyzing');
+      const mode = $('#config-event').classList.contains('hidden') ? 'property' : 'event';
+      if (mode === 'event') renderEventChart($('[data-chart-group="event"] .chart-tab.active').dataset.chart);
+      else renderPropertyChart($('[data-chart-group="property"] .chart-tab.active').dataset.chart);
+      toast('分析已更新 · 所有指标已独立计算');
+    }, 760);
+  });
+
+  $('#reset-config').addEventListener('click', () => {
+    toast('已恢复默认分析条件');
+  });
+  $('#refresh-btn').addEventListener('click', () => toast('数据已刷新'));
+  $('#export-btn').addEventListener('click', () => toast('已生成导出任务'));
+  $$('.icon-btn').forEach(btn => btn.addEventListener('click', () => toast('原型交互：' + btn.title)));
+
+  function activateChart(group, type) {
+    const scope = document.querySelector(`[data-chart-group="${group}"]`);
+    const btn = scope && scope.querySelector(`.chart-tab[data-chart="${type}"]`);
+    if (!btn) return;
+    scope.querySelectorAll('.chart-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (group === 'event') renderEventChart(type);
+    else renderPropertyChart(type);
+  }
+
+  const query = new URLSearchParams(location.search);
+  const initialMode = query.get('mode') === 'property' ? 'property' : 'event';
+  setMode(initialMode);
+  renderEventChart('trend');
+  renderPropertyChart('bar');
+  if (query.get('chart')) activateChart(initialMode, query.get('chart'));
+  $$('.kpi em').forEach(em => {
+    if (em.textContent.includes('对比上周期')) {
+      em.innerHTML = em.innerHTML.replace('对比上周期', '<span class="compare-mode-label">环比上一周期</span>');
+    }
+  });
+  setCompareMode('prev');
+  if (query.get('compare')) {
+    $('#compare-mode').value = query.get('compare');
+    setCompareMode(query.get('compare'));
+  }
+  if (query.get('compare_open') === '1') openCompare();
+})();
+</script>
+<script>
+(function () {
+  const pageTitle = document.querySelector('.page-head h1');
+  const pageDesc = document.querySelector('.page-head p');
+  function syncUserPageHead(mode) {
+    if (!pageTitle || !pageDesc) return;
+    if (mode === 'property') {
+      pageTitle.textContent = '用户分析';
+      pageDesc.textContent = '从用户行为、画像、留存与归因还原人群价值，定位可运营、可投放的用户。';
+    } else {
+      pageTitle.textContent = '分析';
+      pageDesc.textContent = '从埋点事件还原应用内行为，按项目维度沉淀事件与用户属性洞察。';
+    }
+  }
+  const initialMode = new URLSearchParams(location.search).get('mode') === 'property' ? 'property' : 'event';
+  syncUserPageHead(initialMode);
+  document.querySelectorAll('.mode-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { syncUserPageHead(btn.dataset.mode); });
+  });
+
+  const userTabs = Array.from(document.querySelectorAll('[data-ua2-tab]'));
+  const userPanels = Array.from(document.querySelectorAll('[data-ua2-panel]'));
+  userTabs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const key = btn.dataset.ua2Tab;
+      userTabs.forEach(function (item) { item.classList.toggle('active', item === btn); });
+      userPanels.forEach(function (panel) { panel.classList.toggle('active', panel.dataset.ua2Panel === key); });
+    });
+  });
+
+  const overlay = document.getElementById('ua2-user-overlay');
+  function openUserDrawer() { if (overlay) overlay.classList.remove('hidden'); }
+  function closeUserDrawer() { if (overlay) overlay.classList.add('hidden'); }
+  document.querySelectorAll('.ua2-user-row').forEach(function (row) {
+    row.addEventListener('click', openUserDrawer);
+  });
+  const openUserBtn = document.getElementById('ua2-open-user');
+  if (openUserBtn) openUserBtn.addEventListener('click', openUserDrawer);
+  const closeUserBtn = document.getElementById('ua2-user-close');
+  if (closeUserBtn) closeUserBtn.addEventListener('click', closeUserDrawer);
+  if (overlay) overlay.addEventListener('click', function (event) { if (event.target === overlay) closeUserDrawer(); });
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeUserDrawer(); });
+
+  document.querySelectorAll('.ua2-window').forEach(function (btn) {
+    btn.addEventListener('click', function () { btn.classList.toggle('active'); });
+  });
+})();
+</script>
+</body>
+</html>

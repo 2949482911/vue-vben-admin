@@ -8,11 +8,35 @@ import type { TemplateDto } from "#/api/models";
 import SubscribeModal from '../adreportdata/subscribeModal.vue'
 
 const props = withDefaults(defineProps<{
-  /** 模板类型：base=基础(广告)报表，material=素材报表 */
+  /** 模板类型：base=基础(广告)报表，material=素材报表，event=事件分析，user=用户分析 */
   type?: string;
+  showSubscribe?: boolean;
 }>(), {
   type: 'base',
+  showSubscribe: true,
 });
+
+const TYPE_LABELS: Record<string, string> = {
+  base: '广告报表',
+  event: '事件分析',
+  material: '素材报表',
+  user: '用户分析',
+};
+
+const TYPE_COLORS: Record<string, string> = {
+  base: 'default',
+  event: 'green',
+  material: 'blue',
+  user: 'purple',
+};
+
+function typeLabel(type?: string) {
+  return TYPE_LABELS[type || 'base'] || type || '—';
+}
+
+function typeColor(type?: string) {
+  return TYPE_COLORS[type || 'base'] || 'default';
+}
 
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnPressEscape: true,
@@ -137,15 +161,19 @@ const [Grid, gridApi] = useVbenVxeGrid({ gridEvents, gridOptions});
           </Button>
         </template>
         <template #type="{ row }">
-          <Tag :color="row.type === 'material' ? 'blue' : 'default'">
-            {{ row.type === 'material' ? '素材报表' : '广告报表' }}
+          <Tag :color="typeColor(row.type)">
+            {{ typeLabel(row.type) }}
           </Tag>
         </template>
         <template #action="{ row }">
           <Button type="link" @click="openCreateModal(row)">
             使用模板
           </Button>
-          <Button type="link" @click="openSubscribeModal(row)">
+          <Button
+            v-if="showSubscribe"
+            type="link"
+            @click="openSubscribeModal(row)"
+          >
             报表订阅
           </Button>
         </template>

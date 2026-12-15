@@ -194,7 +194,10 @@
     "event_template": "Event templates",
     "property_template": "Attribute templates",
     "callback_config": "Callback Config",
-    "callback_template": "Callback Template"
+    "callback_template": "Callback Template",
+    "analysis": "Analysis",
+    "event_analysis": "Event Analysis",
+    "property_analysis": "User Analysis"
   },
   "ai_asset": {
     "title": "Ai Asset Workspace",

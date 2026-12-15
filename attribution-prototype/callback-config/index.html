@@ -1,0 +1,1542 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>归因回传配置 · 静态原型</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e9f1;
+    --border-strong: #d7dce7;
+    --primary: #0f9d6e;
+    --primary-dark: #0b7f59;
+    --primary-soft: #e8f7f0;
+    --primary-border: #c7ebdd;
+    --blue: #2563eb;
+    --blue-soft: #eef4ff;
+    --violet: #7c3aed;
+    --violet-soft: #f3edff;
+    --amber: #b45309;
+    --amber-soft: #fff7e8;
+    --red: #dc2626;
+    --red-soft: #fff1f1;
+    --cyan: #0e7490;
+    --cyan-soft: #ecfeff;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 10px 28px -22px rgba(16, 24, 40, 0.25);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+
+  /* layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 218px; flex: none; padding: 20px 14px;
+    background: var(--card); border-right: 1px solid var(--border);
+    position: sticky; top: 0; height: 100vh;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
+  .brand-mark {
+    width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 15px; background: linear-gradient(140deg, #12b07c, #0b7f59);
+    border-radius: 10px; box-shadow: 0 6px 16px -10px rgba(15, 157, 110, .85);
+  }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+  .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .nav-label { padding: 0 8px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #9aa3b2; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px;
+    border: 1px solid transparent; border-radius: 9px; background: transparent; color: #475467;
+    text-align: left; font-size: 13px;
+  }
+  .nav-item:hover { background: #f7f9fc; }
+  .nav-item.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 600; }
+  .nav-ico { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; border-radius: 6px; background: #eef2f7; color: #526071; }
+  .nav-item.active .nav-ico { color: var(--primary-dark); background: #d4f1e4; }
+  .side-card { margin-top: auto; padding: 12px; background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px; }
+  .side-card strong { display: block; font-size: 12px; }
+  .side-card p { margin: 5px 0 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    height: 56px; flex: none; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.85); border-bottom: 1px solid var(--border); backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .crumb { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; gap: 10px; align-items: center; }
+  .avatar { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: #334155; border-radius: 999px; font-size: 11px; }
+  .page { padding: 22px 24px 28px; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* common */
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
+  .page-head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px;
+    border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; color: #344054; font-size: 12px;
+  }
+  .btn:hover { border-color: #c2cad8; background: #fbfcfe; }
+  .btn.primary { color: #fff; background: var(--primary); border-color: var(--primary); box-shadow: 0 6px 14px -10px rgba(15,157,110,.8); }
+  .btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn.ghost { background: #fbfcfe; }
+  .btn.danger { color: var(--red); }
+  .btn.small { height: 28px; padding: 0 10px; font-size: 11px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; background: #f2f5f9; color: #526071; font-size: 11px; font-weight: 500; }
+  .chip.green { color: var(--primary-dark); background: var(--primary-soft); }
+  .chip.blue { color: #1d4ed8; background: var(--blue-soft); }
+  .chip.amber { color: var(--amber); background: var(--amber-soft); }
+  .chip.red { color: var(--red); background: var(--red-soft); }
+  .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: #475467; background: #fff; white-space: nowrap; }
+  .tag.green { color: var(--primary-dark); border-color: var(--primary-border); background: var(--primary-soft); }
+  .tag.blue { color: #1d4ed8; border-color: #d6e4ff; background: var(--blue-soft); }
+  .tag.amber { color: var(--amber); border-color: #f3dfb8; background: var(--amber-soft); }
+  .tag.red { color: var(--red); border-color: #f5cccc; background: var(--red-soft); }
+  .tag.violet { color: var(--violet); border-color: #e4d6ff; background: var(--violet-soft); }
+  .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+  .dot.green { background: var(--primary); box-shadow: 0 0 0 3px rgba(15,157,110,.12); }
+  .dot.blue { background: var(--blue); }
+  .dot.orange { background: #f59e0b; }
+  .dot.gray { background: #98a2b3; }
+  .muted { color: var(--muted); }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* stats */
+  .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+  .stat { padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 11px; box-shadow: var(--shadow); }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .stat strong { display: block; margin-top: 5px; font-size: 21px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat em { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); font-style: normal; }
+  .stat em.green { color: var(--primary-dark); }
+
+  /* filters */
+  .filter-card { padding: 14px 16px; margin-bottom: 14px; }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
+  .field > label { font-size: 11px; color: var(--muted); }
+  input, select, textarea {
+    height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,157,110,.10); }
+  select { padding-right: 26px; }
+  .filter-row .spacer { flex: 1; }
+
+  /* table */
+  .table-card { overflow: hidden; }
+  .table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--border); }
+  .table-head strong { font-size: 14px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 11px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 11px; font-weight: 600; color: var(--muted); background: #fafbfd; letter-spacing: .02em; }
+  tbody tr:hover { background: #fbfcfe; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .t-name { font-weight: 600; font-size: 12.5px; }
+  .t-sub { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+  .t-mono { font-family: var(--mono); font-size: 11px; color: #475467; }
+  .media-cell { display: flex; gap: 7px; align-items: center; }
+  .link { padding: 0; border: 0; background: none; color: var(--primary-dark); font-size: 12px; }
+  .link:hover { text-decoration: underline; }
+  .link.danger { color: var(--red); }
+  .op-cell { display: flex; gap: 12px; align-items: center; }
+  .table-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+  .pager { display: flex; gap: 5px; align-items: center; }
+  .pager button { min-width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #475467; font-size: 11px; }
+  .pager button.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .pager button:disabled { opacity: .45; cursor: default; }
+
+  /* switch */
+  .switch { position: relative; display: inline-flex; width: 32px; height: 18px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #d5dbe5; border-radius: 999px; transition: background .18s; }
+  .switch span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: #fff; border-radius: 999px; transition: transform .18s; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .switch input:checked + span { background: var(--primary); }
+  .switch input:checked + span::after { transform: translateX(14px); }
+
+  /* editor */
+  .editor-head { align-items: center; }
+  .editor-title { display: flex; gap: 10px; align-items: center; }
+  .icon-btn { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; color: #475467; }
+  .icon-btn:hover { background: #f7f9fc; }
+  .editor-layout { display: grid; grid-template-columns: 250px minmax(0,1fr); gap: 16px; align-items: start; }
+  .editor-rail { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 12px; }
+  .rail-card { padding: 14px; }
+  .rail-title { font-size: 12px; font-weight: 650; margin-bottom: 9px; }
+  .rail-summary { display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; }
+  .rail-summary div { display: flex; justify-content: space-between; gap: 8px; }
+  .rail-summary span { color: var(--muted); }
+  .rail-groups { display: flex; flex-direction: column; gap: 3px; }
+  .rail-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 7px; font-size: 12px; color: #475467; background: transparent; border: 0; text-align: left; }
+  .rail-group:hover { background: #f7f9fc; }
+  .rail-group.active { color: var(--primary-dark); background: var(--primary-soft); font-weight: 600; }
+  .rail-group small { color: var(--muted); font-size: 10px; }
+  .rail-add { width: 100%; margin-top: 6px; height: 30px; border: 1px dashed var(--border-strong); border-radius: 7px; background: #fbfcfe; color: var(--primary-dark); font-size: 11.5px; }
+  .rail-add:hover { border-color: var(--primary-border); background: var(--primary-soft); }
+  .rail-template { width: 100%; margin-top: 8px; height: 30px; border: 1px solid var(--primary-border); border-radius: 7px; color: var(--primary-dark); background: var(--primary-soft); font-size: 11.5px; }
+  .rail-tip { padding: 10px 12px; font-size: 10.5px; line-height: 1.6; color: var(--muted); background: #fafbfd; border: 1px dashed var(--border); border-radius: 9px; }
+  .editor-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+  .card-head p { margin: 3px 0 0; font-size: 11px; color: var(--muted); }
+  .card-body { padding: 16px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 16px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .field input, .field select { width: 100%; }
+  .seg { display: inline-flex; padding: 2px; background: #f2f5f9; border: 1px solid var(--border); border-radius: 8px; gap: 2px; }
+  .seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #526071; font-size: 11.5px; }
+  .seg button.active { color: var(--primary-dark); background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.08); font-weight: 600; }
+  .seg.small button { height: 22px; padding: 0 8px; font-size: 10.5px; }
+
+  /* ===== 事件映射 ===== */
+  .mapping-card { margin-bottom: 16px; }
+  .mapping-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .mapping-event-field { flex: 1; min-width: 300px; }
+  .mapping-source { display: flex; gap: 8px; align-items: center; padding: 7px 10px; background: #f5f8ff; border: 1px solid #dbe7ff; border-radius: 8px; }
+  .mapping-source div { display: flex; flex-direction: column; gap: 1px; }
+  .mapping-source strong { font-size: 11.5px; font-weight: 600; color: #1d4ed8; }
+  .mapping-source small { font-size: 10px; color: #6b7a90; }
+  .mapping-note { margin-top: 10px; padding: 8px 10px; font-size: 11px; color: #526071; background: #f8fafc; border: 1px dashed var(--border); border-radius: 8px; }
+  .mapping-summary { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  .multi-select { position: relative; }
+  .ms-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 34px; padding: 5px 10px; font-size: 12px; color: #344054; text-align: left; cursor: pointer; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+  .ms-trigger:hover, .ms-trigger:focus { border-color: var(--primary-border); outline: none; }
+  .ms-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ms-caret { flex: none; color: var(--muted); }
+  .ms-menu { position: absolute; top: calc(100% + 4px); right: 0; left: 0; z-index: 30; max-height: 280px; padding: 6px; overflow: auto; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(16,24,40,.12); }
+  .ms-menu.hidden { display: none; }
+  .ms-option { display: flex; gap: 9px; align-items: center; padding: 8px; font-size: 12px; color: #344054; cursor: pointer; border-radius: 7px; }
+  .ms-option:hover { background: #f7f9fc; }
+  .ms-option input { width: auto; margin: 0; }
+  .ms-option small { color: var(--muted); }
+  .mapping-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .mapping-row { display: grid; grid-template-columns: minmax(230px, 1fr) 28px minmax(220px, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; background: #fbfcfe; border: 1px solid var(--border); border-radius: 9px; }
+  .mapping-row.is-unmapped { background: #fffbf3; border-color: #f3dfb8; }
+  .mapping-event { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; min-width: 0; }
+  .mapping-event b { font-family: var(--mono); font-size: 11.5px; color: #344054; }
+  .mapping-event small { font-size: 11px; color: var(--muted); }
+  .mapping-arrow { font-size: 15px; color: var(--muted); text-align: center; }
+  .mapping-select { display: flex; flex-direction: column; gap: 4px; }
+  .mapping-select label { font-size: 10px; color: var(--muted); }
+  .mapping-select select { width: 100%; }
+  .mapping-status { white-space: nowrap; }
+  .mapping-empty { padding: 20px 12px; font-size: 12px; color: var(--muted); text-align: center; background: #f8fafc; border: 1px dashed var(--border); border-radius: 9px; }
+  .map-pairs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .map-pair { display: inline-flex; gap: 4px; align-items: center; padding: 2px 6px; font-size: 10.5px; color: #475467; background: #f7f9fc; border: 1px solid #eef1f5; border-radius: 6px; }
+  .map-pair .t-mono { font-size: 10px; }
+  .map-pair em { font-style: normal; color: #98a2b3; }
+  .map-more { font-size: 10.5px; color: var(--muted); }
+  .map-preview-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .map-preview-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 7px 9px; font-size: 11.5px; background: #f8fafc; border-radius: 7px; }
+  .map-preview-row b { font-family: var(--mono); font-weight: 500; }
+  .map-preview-row em { font-style: normal; color: var(--muted); }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px -2px; }
+  .section-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  .section-head p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+
+  /* group card */
+  .group-card { overflow: hidden; }
+  .group-card.is-disabled .group-body { opacity: .52; pointer-events: none; }
+  .group-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: #fcfdff; }
+  .group-index { width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--primary-soft); color: var(--primary-dark); font-size: 11px; font-weight: 650; }
+  .group-name { width: 150px; height: 28px; padding: 0 8px; border-color: transparent; background: transparent; font-weight: 600; font-size: 13px; }
+  .group-name:hover, .group-name:focus { border-color: var(--border-strong); background: #fff; }
+  .group-head .spacer { flex: 1; }
+  .group-head .logic-label { font-size: 10.5px; color: var(--muted); }
+  .group-body { padding: 14px; }
+  .subhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+  .subhead span { font-size: 10.5px; color: var(--muted); font-weight: 400; }
+  .filter-list { display: flex; flex-direction: column; gap: 8px; }
+  .filter-row { display: grid; grid-template-columns: minmax(170px,1.4fr) minmax(125px,0.9fr) minmax(170px,1.35fr) 108px 30px; gap: 8px; align-items: start; }
+  .filter-row > .field { min-width: 0; }
+  .filter-row input, .filter-row select { width: 100%; height: 31px; }
+  .filter-row .field-hint { margin-top: 1px; font-size: 9.5px; color: var(--muted); min-height: 12px; }
+  .window-wrap { display: flex; align-items: center; gap: 5px; }
+  .window-wrap input { width: 62px; }
+  .window-wrap span { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .range-inputs { display: flex; align-items: center; gap: 6px; }
+  .range-inputs input { min-width: 0; }
+  .range-inputs span { color: var(--muted); font-size: 11px; }
+  .muted-input { display: flex; align-items: center; height: 31px; padding: 0 9px; font-size: 11px; color: var(--muted); background: #f8fafc; border: 1px dashed var(--border-strong); border-radius: 8px; }
+  .link-btn { margin-top: 9px; padding: 0; border: 0; background: none; color: var(--primary-dark); font-size: 11.5px; }
+  .link-btn:hover { text-decoration: underline; }
+  .filter-row .remove { width: 30px; height: 31px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #98a2b3; font-size: 14px; }
+  .filter-row .remove:hover { color: var(--red); background: var(--red-soft); border-color: #f5cccc; }
+
+  /* ratio */
+  .ratio { margin-top: 2px; }
+  .ratio-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .ratio-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+  .ratio-head p { margin: 3px 0 0; font-size: 10.5px; color: var(--muted); }
+  .ratio .mode-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ratio .mode-seg button { height: 30px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 7px; background: #fff; color: #475467; font-size: 11.5px; }
+  .ratio .mode-seg button:hover { border-color: #c2cad8; background: #fbfcfe; }
+  .ratio .mode-seg button.active { color: var(--primary-dark); border-color: var(--primary-border); background: var(--primary-soft); font-weight: 600; }
+  .ratio .mode-seg button.active.is-none { color: var(--amber); border-color: #f0d7a9; background: var(--amber-soft); }
+  .ratio .param { display: none; }
+  .ratio[data-mode="ALL"] .param-all { display: block; }
+  .ratio[data-mode="NONE"] .param-none { display: flex; }
+  .ratio[data-mode="RANDOM"] .param-random { display: flex; }
+  .ratio[data-mode="CYCLE"] .param-cycle { display: flex; }
+  .param { flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 9px 11px; border-radius: 8px; font-size: 11px; }
+  .param-all { color: var(--muted); background: #f8fafc; border: 1px dashed var(--border-strong); }
+  .param-none { color: var(--amber); background: var(--amber-soft); border: 1px solid #f3dfb8; }
+  .param-random { background: #f5f8ff; border: 1px solid #dce7ff; color: #475467; }
+  .param-cycle { background: #f7f9fc; border: 1px solid var(--border); color: #475467; }
+  .param-random input, .param-cycle input { width: 66px; height: 28px; }
+  .param label { font-size: 10.5px; color: var(--muted); }
+  .param .unit { font-size: 10.5px; color: var(--muted); }
+  .param .hint { flex-basis: 100%; font-size: 10px; }
+  .value-mode-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .value-mode-row > span:first-child { font-size: 11px; color: var(--muted); }
+  .value-mode-row .hint { font-size: 10px; }
+  .ratio[data-mode="NONE"] .value-mode-row { opacity: .45; pointer-events: none; }
+  .group-remark { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .group-remark input { flex: 1; height: 30px; }
+  .group-remark span { flex: none; font-size: 10.5px; color: var(--muted); }
+
+  .default-ratio { overflow: hidden; }
+  .default-ratio .card-body { padding: 14px 16px; }
+  .empty-state { padding: 28px; text-align: center; color: var(--muted); font-size: 12px; }
+
+  .editor-footer { position: sticky; bottom: 0; z-index: 10; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; margin-top: 4px; background: rgba(255,255,255,.92); border: 1px solid var(--border); border-radius: 11px; box-shadow: 0 -8px 24px -24px rgba(16,24,40,.4); backdrop-filter: blur(8px); }
+
+  /* templates */
+  .tabs { display: flex; gap: 22px; padding: 0 16px; border-bottom: 1px solid var(--border); background: #fff; border-radius: var(--radius) var(--radius) 0 0; }
+  .tab { padding: 13px 0 11px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 12.5px; }
+  .tab.active { color: var(--primary-dark); border-bottom-color: var(--primary); font-weight: 650; }
+  .template-list-card { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 0; }
+  .template-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .template-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .template-toolbar .left { display: flex; gap: 8px; align-items: center; }
+  .pre-badge { color: var(--primary-dark); border-color: var(--primary-border); background: var(--primary-soft); }
+  .custom-badge { color: #1d4ed8; border-color: #d6e4ff; background: var(--blue-soft); }
+
+  /* modal + toast */
+  .modal-mask { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(15,23,42,.35); }
+  .modal { width: min(560px, 100%); max-height: 86vh; overflow: auto; background: #fff; border-radius: 14px; box-shadow: 0 24px 60px -24px rgba(15,23,42,.45); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--border); }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  .modal-body { padding: 18px; font-size: 12px; line-height: 1.65; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+  .modal-summary { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .modal-summary > div { padding: 9px 11px; background: #f8fafc; border-radius: 8px; }
+  .modal-summary span { display: block; font-size: 10.5px; color: var(--muted); }
+  .modal-summary strong { display: block; margin-top: 3px; font-size: 12px; }
+  .overwrite { margin-top: 14px; }
+  .overwrite strong { font-size: 12px; }
+  .overwrite ul { margin: 7px 0 0; padding-left: 18px; color: #475467; }
+  .overwrite li { margin: 2px 0; }
+  #toast { position: fixed; left: 50%; bottom: 26px; z-index: 200; transform: translateX(-50%) translateY(12px); padding: 9px 14px; color: #fff; background: rgba(15,23,42,.88); border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; transition: all .2s; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1100px) {
+    .editor-layout { grid-template-columns: minmax(0,1fr); }
+    .editor-rail { position: static; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .rail-tip { grid-column: 1 / -1; }
+    .stat-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @media (max-width: 900px) {
+    .app { display: block; }
+    .sidebar { position: static; width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px 16px; flex-direction: row; align-items: center; gap: 18px; }
+    .brand-sub, .nav-label, .side-card { display: none; }
+    .nav { flex-direction: row; }
+    .page { padding: 18px 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .filter-row { grid-template-columns: 1fr 1fr; }
+    .filter-row .window-wrap { grid-column: 1 / 2; }
+    .filter-row .remove { justify-self: end; }
+    .editor-rail { grid-template-columns: 1fr; }
+    .mapping-row { grid-template-columns: 1fr; }
+    .mapping-arrow { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <div class="brand-name">Aegis 归因</div>
+        <div class="brand-sub">回传配置中心 · 原型</div>
+      </div>
+    </div>
+    <div class="nav-label">归因数据</div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="list"><span class="nav-ico">↩</span>回传配置</button>
+      <button class="nav-item" data-view="templates"><span class="nav-ico">▦</span>回传模板</button>
+    </nav>
+    <div class="side-card">
+      <strong>静态原型</strong>
+      <p>本页面全部使用 Mock 数据，不连接真实接口。Long ID 均以字符串展示。</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb" id="crumb">归因 / 回传配置</div>
+      <div class="topbar-right">
+        <span class="tag">桌面原型 · 1440</span>
+        <span class="avatar">管</span>
+        <span class="muted">超级管理员</span>
+      </div>
+    </header>
+
+    <div class="page">
+      <!-- ================= 列表 ================= -->
+      <section id="view-list" class="view active">
+        <div class="page-head">
+          <div>
+            <h1>回传配置</h1>
+            <p>按 项目 + 媒体 + 系统事件映射 配置回传条件、扣量比例与媒体事件。</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-action="goto-templates">应用模板</button>
+            <button class="btn primary" data-action="new-config">＋ 新建配置</button>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat"><span>配置总数</span><strong>12</strong><em class="green">启用 9 · 停用 3</em></div>
+          <div class="stat"><span>今日回传</span><strong>18,642</strong><em>成功 18,201 · 失败 441</em></div>
+          <div class="stat"><span>今日扣量</span><strong>2,318</strong><em>全部扣除 1,204 · 比例扣量 1,114</em></div>
+          <div class="stat"><span>模板复用</span><strong>7</strong><em>预置模板 5 · 自定义 2</em></div>
+        </div>
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <div class="field">
+              <label>项目</label>
+              <select id="filter-project">
+                <option value="">全部项目</option>
+                <option selected>ADS-web-行为采集</option>
+                <option>旭日剧院</option>
+                <option>全域-测试</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>媒体类型</label>
+              <select id="filter-media">
+                <option value="">全部媒体</option>
+                <option value="vivo">Vivo</option>
+                <option value="bytedance">巨量引擎</option>
+                <option value="tencent">腾讯广告</option>
+                <option value="oppo">OPPO</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>系统事件</label>
+              <select id="filter-event">
+                <option value="">全部事件</option>
+                <option value="$UserWithdraw">$UserWithdraw 用户提现</option>
+                <option value="$PayEvent">$PayEvent 用户付费</option>
+                <option value="$UserRegister">$UserRegister 用户注册</option>
+                <option value="$AppStart">$AppStart 应用启动</option>
+                <option value="$AdShow">$AdShow 广告展示</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>状态</label>
+              <select id="filter-status">
+                <option value="">全部状态</option>
+                <option value="1">启用</option>
+                <option value="9">停用</option>
+              </select>
+            </div>
+            <div class="spacer"></div>
+            <button class="btn ghost" data-action="reset-filters">重置</button>
+            <button class="btn primary" data-action="search-configs">搜索</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-head">
+            <strong>配置列表 <span class="chip" id="config-count">12</span></strong>
+            <span class="hint">条件组对全部事件映射整体生效，首个命中的条件组优先</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>配置名称</th>
+                  <th>媒体</th>
+                  <th>事件映射</th>
+                  <th>回传内容</th>
+                  <th>条件数</th>
+                  <th>状态</th>
+                  <th>更新时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="config-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span>共 12 条记录</span>
+            <div class="pager">
+              <button disabled>‹</button>
+              <button class="active">1</button>
+              <button>2</button>
+              <button>›</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 编辑 ================= -->
+      <section id="view-editor" class="view">
+        <div class="page-head editor-head">
+          <div class="editor-title">
+            <button class="icon-btn" data-action="back-list">←</button>
+            <div>
+              <h1 id="editor-title">新建回传配置</h1>
+              <p>系统事件与媒体事件一一映射，条件组对全部映射整体生效。</p>
+            </div>
+          </div>
+          <div class="actions">
+            <span class="tag amber">草稿</span>
+            <button class="btn ghost" data-action="save-draft">保存草稿</button>
+            <button class="btn primary" data-action="save-preview">保存并预览</button>
+          </div>
+        </div>
+
+        <div class="editor-layout">
+          <aside class="editor-rail">
+            <div class="card rail-card">
+              <div class="rail-title">配置概览</div>
+              <div class="rail-summary">
+                <div><span>媒体</span><b id="rail-media">Vivo</b></div>
+                <div><span>事件映射</span><b id="rail-map">3 组 · 已映射 3</b></div>
+                <div><span>回传内容</span><b id="rail-content">仅回传次数</b></div>
+                <div><span>条件组</span><b id="rail-count">2 组</b></div>
+              </div>
+            </div>
+            <div class="card rail-card">
+              <div class="rail-title">条件组</div>
+              <div class="rail-groups" id="rail-groups"></div>
+              <button class="rail-add" data-action="add-group">＋ 添加条件组</button>
+              <button class="rail-template" data-action="use-template">▦ 使用回传模板</button>
+            </div>
+            <div class="rail-tip">用户属性条件依赖用户画像落库；画像缺失时该条件不会命中。全部扣除仅记录扣量日志，不产生媒体回传。</div>
+          </aside>
+
+          <div class="editor-main">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>基本信息</h2>
+                  <p>同一项目 + 媒体 + 系统事件映射组合仅允许一条配置。</p>
+                </div>
+                <span class="tag green">必填已校验</span>
+              </div>
+              <div class="card-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>配置名称</label>
+                    <input id="cfg-name" value="Vivo-用户提现-激活" placeholder="请输入配置名称" />
+                  </div>
+                  <div class="field">
+                    <label>项目</label>
+                    <select><option selected>ADS-web-行为采集 (2087014689140715522)</option><option>旭日剧院 (2127956391841779714)</option></select>
+                  </div>
+                  <div class="field">
+                    <label>媒体类型</label>
+                    <select id="cfg-media"><option value="vivo" selected>Vivo</option><option value="bytedance">巨量引擎</option><option value="tencent">腾讯广告</option><option value="oppo">OPPO</option><option value="kuaishou">快手</option><option value="huawei">华为</option></select>
+                  </div>
+                  <div class="field">
+                    <label>媒体账户</label>
+                    <select><option>全部账户（跟随点击账户）</option><option>adv_10086</option></select>
+                  </div>
+                  <div class="field">
+                    <label>默认回传内容</label>
+                    <div class="seg" data-role="default-content">
+                      <button class="active" data-content="COUNT_ONLY">仅回传次数</button>
+                      <button data-content="ORIGINAL">按原数值回传</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>优先级</label>
+                    <input type="number" value="100" />
+                  </div>
+                  <div class="field">
+                    <label>回传窗口</label>
+                    <input type="number" value="30" />
+                  </div>
+                  <div class="field full">
+                    <label>备注</label>
+                    <input placeholder="选填，用于说明该配置的业务用途" value="低价值提现场景，按事件值分档回传" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card mapping-card">
+              <div class="card-head">
+                <div>
+                  <h2>事件映射</h2>
+                  <p>从项目事件库多选系统事件，并为每个系统事件指定一个媒体事件，一一映射。</p>
+                </div>
+                <span class="chip green" id="mapping-chip">3 组映射</span>
+              </div>
+              <div class="card-body">
+                <div class="mapping-toolbar">
+                  <div class="field mapping-event-field">
+                    <label>系统事件（支持多选）</label>
+                    <div class="multi-select">
+                      <button type="button" class="ms-trigger" data-action="toggle-event-menu">
+                        <span class="ms-trigger-text" id="event-select-text">请选择系统事件</span>
+                        <span class="ms-caret">⌄</span>
+                      </button>
+                      <div class="ms-menu hidden" id="event-menu"></div>
+                    </div>
+                  </div>
+                  <div class="mapping-source">
+                    <span class="tag blue">数据来源</span>
+                    <div>
+                      <strong>OCPX 媒体事件接口</strong>
+                      <small>system_behavior_type_list · 不新增本地事件表</small>
+                    </div>
+                  </div>
+                </div>
+                <div class="mapping-note">
+                  系统事件包含当前项目下所有关联事件；媒体事件随媒体类型从 OCPX 行为类型接口获取。切换媒体平台会清空已选媒体事件。
+                </div>
+                <div class="mapping-summary">
+                  <span class="chip" id="mapping-summary">已选 3 个 · 已映射 3 个</span>
+                  <span class="hint">下方条件组对全部事件映射整体生效</span>
+                </div>
+                <div class="mapping-list" id="mapping-list"></div>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <div>
+                <h2>条件组（整体生效）</h2>
+                <p>条件组对上方所有系统事件映射整体生效；组内条件按 AND / OR 组合，组间首个命中生效。</p>
+              </div>
+              <span class="chip green" id="group-count-chip">2 组</span>
+            </div>
+            <div id="groups"></div>
+
+            <div class="card default-ratio">
+              <div class="card-head">
+                <div>
+                  <h2>默认比例</h2>
+                  <p>所有启用条件组都未命中时使用，保证兜底行为清晰可见。</p>
+                </div>
+                <span class="tag blue">兜底</span>
+              </div>
+              <div class="card-body" id="default-ratio"></div>
+            </div>
+
+            <div class="editor-footer">
+              <button class="btn ghost" data-action="back-list">取消</button>
+              <button class="btn ghost" data-action="use-template">使用模板</button>
+              <button class="btn primary" data-action="save-draft">保存配置</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 模板库 ================= -->
+      <section id="view-templates" class="view">
+        <div class="page-head">
+          <div>
+            <h1>回传模板库</h1>
+            <p>系统预置模板可直接应用；应用后生成项目级配置，条件与比例仍可调整。</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-action="create-template">＋ 新建模板 <span class="tag">规划</span></button>
+            <button class="btn primary" data-action="batch-apply">批量应用</button>
+          </div>
+        </div>
+
+        <div class="card template-list-card">
+          <div class="tabs">
+            <button class="tab active" data-tab="templates">回传模板</button>
+          </div>
+
+          <div id="tab-templates">
+            <div class="template-filters">
+              <div class="field">
+                <label>投放产品</label>
+                <select id="tpl-product"><option value="">不限</option><option selected>巨量引擎</option><option>Vivo</option><option>腾讯广告</option></select>
+              </div>
+              <div class="field">
+                <label>媒体类型</label>
+                <select id="tpl-media"><option value="">不限</option><option value="bytedance">巨量引擎</option><option value="vivo">Vivo</option><option value="tencent">腾讯广告</option><option value="oppo">OPPO</option></select>
+              </div>
+              <div class="field" style="min-width:220px">
+                <label>模板名称</label>
+                <input id="tpl-search" placeholder="搜索模板名称" />
+              </div>
+              <div class="spacer"></div>
+              <button class="btn ghost" data-action="reset-templates">重置</button>
+              <button class="btn primary" data-action="search-templates">搜索</button>
+            </div>
+
+            <div class="template-toolbar">
+              <div class="left">
+                <span class="chip green">预置 8</span>
+                <span class="chip blue">自定义 2</span>
+                <span class="hint">模板应用前会展示覆盖字段预览</span>
+              </div>
+              <span class="hint">共 <b id="tpl-count">10</b> 个模板</span>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>模板名称</th>
+                    <th>投放产品</th>
+                    <th>媒体平台</th>
+                    <th>事件映射</th>
+                    <th>回传内容</th>
+                    <th>备注</th>
+                    <th>创建人</th>
+                    <th>最近更新</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="template-tbody"></tbody>
+              </table>
+            </div>
+            <div class="table-foot">
+              <span>共 10 条记录</span>
+              <div class="pager">
+                <button disabled>‹</button><button class="active">1</button><button>2</button><button>›</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-media" class="hidden">
+            <div class="template-toolbar">
+              <div class="left">
+                <span class="chip blue">媒体事件不再单独落表</span>
+                <span class="hint">回传配置编辑页直接请求 OCPX 行为类型接口，按所选媒体平台返回可选事件。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="modal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">提示</h3>
+      <button class="icon-btn" data-action="close-modal">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" data-action="close-modal">取消</button>
+      <button class="btn primary" id="modal-confirm">确认</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const MEDIA_LABELS = { vivo: 'Vivo', bytedance: '巨量引擎', tencent: '腾讯广告', oppo: 'OPPO', kuaishou: '快手', huawei: '华为' };
+  const PLATFORM_OPTIONS = [
+    { value: 'vivo', label: 'Vivo' },
+    { value: 'bytedance', label: '巨量引擎' },
+    { value: 'tencent', label: '腾讯广告' },
+    { value: 'oppo', label: 'OPPO' },
+    { value: 'kuaishou', label: '快手' },
+    { value: 'huawei', label: '华为' }
+  ];
+
+  const SYSTEM_EVENTS = [
+    { code: '$UserWithdraw', label: '用户提现' },
+    { code: '$PayEvent', label: '用户付费' },
+    { code: '$UserRegister', label: '用户注册' },
+    { code: '$AppStart', label: '应用启动' },
+    { code: '$AppLogin', label: '用户登录' },
+    { code: '$AdShow', label: '广告展示' },
+    { code: '$VideoComplete', label: '激励视频完成' },
+    { code: '$LevelUp', label: '等级提升' },
+    { code: '$UserFirstRegister', label: '首次注册' }
+  ];
+
+  // 模拟 OCPX behavior_type_list 返回：value 为规范类型，label 为事件名称
+  const OCPX_EVENT_MAP = {
+    vivo: [
+      { value: 'active', label: '激活' },
+      { value: 'register', label: '注册' },
+      { value: 'pay', label: '付费' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'retention_2', label: '2日留存' },
+      { value: 'retention_7', label: '7日留存' },
+      { value: 'reactivation', label: '拉活' },
+      { value: 'page_view', label: '唤起' },
+      { value: 'in_app_uv', label: '应用访问' }
+    ],
+    bytedance: [
+      { value: 'active', label: '激活' },
+      { value: 'register', label: '注册' },
+      { value: 'pay', label: '付费' },
+      { value: 'in_app_pay', label: 'app内付费' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'retention_7', label: '7日留存' },
+      { value: 'reactivation', label: '拉活' },
+      { value: 'page_view', label: '唤起' },
+      { value: 'key_behavior', label: '关键行为' }
+    ],
+    tencent: [
+      { value: 'active', label: '激活' },
+      { value: 'register', label: '注册' },
+      { value: 'pay', label: '付费' },
+      { value: 'first_pay', label: '首次付费' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'down_order', label: '下单' },
+      { value: 'reactivation', label: '拉活' },
+      { value: 'view_key_page_uv', label: '关键页面访问人数' }
+    ],
+    oppo: [
+      { value: 'active', label: '激活' },
+      { value: 'register', label: '注册' },
+      { value: 'pay', label: '付费' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'reactivation', label: '拉活' },
+      { value: 'down_order', label: '下单' }
+    ],
+    kuaishou: [
+      { value: 'active', label: '激活' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'reactivation', label: '拉活' },
+      { value: 'callback', label: '召回' },
+      { value: 'page_view', label: '唤起' }
+    ],
+    huawei: [
+      { value: 'active', label: '激活' },
+      { value: 'register', label: '注册' },
+      { value: 'pay', label: '付费' },
+      { value: 'retention_1', label: '次日留存' },
+      { value: 'retention_7', label: '7日留存' },
+      { value: 'reactivation', label: '拉活' }
+    ]
+  };
+
+  const CONFIGS = [
+    { name: 'Vivo-用户提现-激活', media: 'vivo', mappings: [{ event: '$UserWithdraw', mediaEvent: 'active' }, { event: '$PayEvent', mediaEvent: 'pay' }, { event: '$UserRegister', mediaEvent: 'register' }], content: 'COUNT_ONLY', conditions: 2, status: 1, updated: '2026-12-09 10:42', priority: 100 },
+    { name: '巨量-付费分档回传', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$LevelUp', mediaEvent: 'key_behavior' }, { event: '$UserWithdraw', mediaEvent: 'in_app_pay' }], content: 'ORIGINAL', conditions: 3, status: 1, updated: '2026-12-09 09:18', priority: 90 },
+    { name: '腾讯-注册回传', media: 'tencent', mappings: [{ event: '$UserRegister', mediaEvent: 'register' }], content: 'COUNT_ONLY', conditions: 1, status: 9, updated: '2026-12-08 18:24', priority: 120 },
+    { name: 'Vivo-次日留存扣量', media: 'vivo', mappings: [{ event: '$AppStart', mediaEvent: 'retention_1' }, { event: '$AppLogin', mediaEvent: 'retention_2' }], content: 'COUNT_ONLY', conditions: 2, status: 1, updated: '2026-12-08 16:02', priority: 100 },
+    { name: '巨量-大额付费全传', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'in_app_pay' }, { event: '$UserWithdraw', mediaEvent: 'pay' }], content: 'ORIGINAL', conditions: 1, status: 1, updated: '2026-12-08 14:35', priority: 80 },
+    { name: 'OPPO-激活回传', media: 'oppo', mappings: [{ event: '$UserFirstRegister', mediaEvent: 'active' }], content: 'COUNT_ONLY', conditions: 0, status: 9, updated: '2026-12-07 20:11', priority: 100 },
+    { name: 'Vivo-高价值付费全传', media: 'vivo', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$LevelUp', mediaEvent: 'in_app_uv' }], content: 'ORIGINAL', conditions: 2, status: 1, updated: '2026-12-07 17:46', priority: 70 },
+    { name: '巨量-注册低价值扣量', media: 'bytedance', mappings: [{ event: '$UserRegister', mediaEvent: 'register' }, { event: '$AppStart', mediaEvent: 'retention_1' }, { event: '$LevelUp', mediaEvent: 'key_behavior' }], content: 'COUNT_ONLY', conditions: 3, status: 1, updated: '2026-12-07 15:12', priority: 110 },
+    { name: '腾讯-次留回传', media: 'tencent', mappings: [{ event: '$AppStart', mediaEvent: 'retention_1' }, { event: '$UserWithdraw', mediaEvent: 'reactivation' }], content: 'COUNT_ONLY', conditions: 1, status: 1, updated: '2026-12-06 19:30', priority: 100 },
+    { name: 'OPPO-付费回传', media: 'oppo', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$UserRegister', mediaEvent: 'register' }], content: 'ORIGINAL', conditions: 2, status: 1, updated: '2026-12-06 11:08', priority: 90 },
+    { name: 'Vivo-随机扣量试验', media: 'vivo', mappings: [{ event: '$UserWithdraw', mediaEvent: 'active' }], content: 'COUNT_ONLY', conditions: 1, status: 9, updated: '2026-12-05 18:55', priority: 130 },
+    { name: '巨量-循环回传 M10N3', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$VideoComplete', mediaEvent: 'page_view' }], content: 'COUNT_ONLY', conditions: 1, status: 1, updated: '2026-12-05 16:20', priority: 95 }
+  ];
+
+  const TEMPLATES = [
+    { name: '付费分档策略', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$UserWithdraw', mediaEvent: 'in_app_pay' }, { event: '$LevelUp', mediaEvent: 'key_behavior' }], content: '按原数值', remark: '游戏内的付费档位划分...', creator: '系统', updated: '2026-12-09 09:22', conditions: 3 },
+    { name: '大额分单回传', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'in_app_pay' }, { event: '$UserWithdraw', mediaEvent: 'pay' }], content: '按原数值', remark: '根据大额档位拆分多笔...', creator: '系统', updated: '2026-12-08 18:33', conditions: 2 },
+    { name: '微投巨量回传变现金额', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$AdShow', mediaEvent: 'active' }], content: '按原数值', remark: '需接入微信 IAA 插件并上报...', creator: '系统', updated: '2026-12-08 16:36', conditions: 1 },
+    { name: 'IPU+24小时LTV', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$AdShow', mediaEvent: 'active' }, { event: '$PayEvent', mediaEvent: 'pay' }], content: '按原数值', remark: '以激励视频广告为例...', creator: '系统', updated: '2026-12-08 15:58', conditions: 2 },
+    { name: 'IPU+ECPM摸高回传', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$AdShow', mediaEvent: 'active' }, { event: '$VideoComplete', mediaEvent: 'page_view' }], content: '按原数值', remark: '激励视频广告最高 eCPM...', creator: '系统', updated: '2026-12-08 15:03', conditions: 2 },
+    { name: '巨量非闭环回传-非巨量', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }], content: '仅回传次数', remark: '仅适用于微投巨量...', creator: '系统', updated: '2026-12-08 15:16', conditions: 1 },
+    { name: '注册24h内付费全传', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$UserRegister', mediaEvent: 'register' }], content: '按原数值', remark: '付费事件发生时间距离...', creator: '系统', updated: '2026-12-08 14:46', conditions: 2 },
+    { name: '注册7日内分段回传', builtIn: true, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'in_app_pay' }, { event: '$AppStart', mediaEvent: 'retention_1' }, { event: '$UserWithdraw', mediaEvent: 'pay' }], content: '按原数值', remark: '根据付费发生时间距离...', creator: '系统', updated: '2026-12-08 14:53', conditions: 3 },
+    { name: 'B1-单组已配置', builtIn: false, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }], content: '仅回传次数', remark: '项目自定义模板', creator: '兰郑健', updated: '2026-12-08 15:01', conditions: 1 },
+    { name: '付费分档策略-项目版', builtIn: false, product: '巨量引擎', media: 'bytedance', mappings: [{ event: '$PayEvent', mediaEvent: 'pay' }, { event: '$UserWithdraw', mediaEvent: 'in_app_pay' }], content: '按原数值', remark: '游戏内的付费档位划分...', creator: '佳欣', updated: '2026-12-08 14:58', conditions: 2 }
+  ];
+
+  const FIELD_GROUPS = [
+    { label: '系统字段', fields: [
+      { field: 'eventValue', label: '事件值', type: 'NUMBER' },
+      { field: 'eventCount', label: '事件次数', type: 'NUMBER' },
+      { field: 'eventTime', label: '事件时间', type: 'DATETIME' },
+      { field: 'campaignId', label: '广告计划 ID', type: 'STRING' },
+      { field: 'adgroupId', label: '广告组 ID', type: 'STRING' },
+      { field: 'promotionId', label: '广告 ID', type: 'STRING' },
+      { field: 'materialId', label: '素材 ID', type: 'STRING' },
+      { field: 'userUid', label: '用户全局 ID', type: 'STRING' }
+    ]},
+    { label: '事件属性', fields: [
+      { field: 'properties.channel', label: '渠道 properties.channel', type: 'STRING' },
+      { field: 'properties.section_type', label: '关卡类型 properties.section_type', type: 'STRING' },
+      { field: 'properties.section_value', label: '关卡价值 properties.section_value', type: 'NUMBER' },
+      { field: 'properties.quest_type', label: '任务类型 properties.quest_type', type: 'STRING' },
+      { field: 'properties.amount', label: '付费金额 properties.amount', type: 'NUMBER' }
+    ]},
+    { label: '用户属性', fields: [
+      { field: 'user.level', label: '用户等级 user.level', type: 'NUMBER' },
+      { field: 'user.eventCount', label: '用户事件数 user.eventCount', type: 'NUMBER' },
+      { field: 'user.lastEventName', label: '最近事件 user.lastEventName', type: 'STRING' },
+      { field: 'user.firstSeen', label: '首次出现 user.firstSeen', type: 'DATETIME' },
+      { field: 'user.userId', label: '用户 ID user.userId', type: 'STRING' }
+    ]}
+  ];
+
+  const FIELD_MAP = {};
+  FIELD_GROUPS.forEach(g => g.fields.forEach(f => FIELD_MAP[f.field] = f));
+
+  const OPS = {
+    NUMBER: [['EQ','等于'],['NE','不等于'],['GT','大于'],['GTE','大于等于'],['LT','小于'],['LTE','小于等于'],['BETWEEN','范围'],['IN','属于'],['NOT_IN','不属于'],['IS_NULL','为空'],['IS_NOT_NULL','不为空']],
+    DATETIME: [['EQ','等于'],['NE','不等于'],['GT','晚于'],['GTE','不早于'],['LT','早于'],['LTE','不晚于'],['BETWEEN','范围'],['IS_NULL','为空'],['IS_NOT_NULL','不为空']],
+    STRING: [['EQ','等于'],['NE','不等于'],['IN','属于'],['NOT_IN','不属于'],['CONTAINS','包含'],['LIKE','模糊匹配'],['NOT_LIKE','不匹配'],['STARTS_WITH','开头是'],['ENDS_WITH','结尾是'],['REGEX','正则匹配'],['IS_NULL','为空'],['IS_NOT_NULL','不为空']]
+  };
+
+  let groups = [
+    {
+      name: '条件一', enabled: true, logic: 'AND',
+      filters: [
+        { field: 'eventValue', operator: 'LT', value: '100', windowHours: 24 },
+        { field: 'properties.channel', operator: 'IN', value: 'douyin,vivo', windowHours: 24 }
+      ],
+      ratio: { mode: 'ALL', randomPercent: 100, cycleSize: 10, cycleCount: 3, valueMode: 'COUNT_ONLY' },
+      remark: '低价值提现全量回传'
+    },
+    {
+      name: '条件二', enabled: true, logic: 'AND',
+      filters: [
+        { field: 'user.level', operator: 'GTE', value: '10', windowHours: 72 },
+        { field: 'properties.section_type', operator: 'EQ', value: 'main', windowHours: 72 }
+      ],
+      ratio: { mode: 'CYCLE', randomPercent: 100, cycleSize: 10, cycleCount: 2, valueMode: 'ORIGINAL' },
+      remark: '高价值用户循环回传'
+    }
+  ];
+
+  let templateFilter = { name: '', media: '' };
+  let configFilter = { media: '', event: '', status: '' };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+  function showToast(text) {
+    const toast = $('#toast');
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  function switchView(view) {
+    $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
+    $$('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === view));
+    const crumbs = { list: '归因 / 回传配置', editor: '归因 / 回传配置 / 编辑', templates: '归因 / 回传模板库' };
+    $('#crumb').textContent = crumbs[view] || '归因';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (view === 'editor' && !$('#groups').children.length) renderGroups();
+  }
+
+  function mediaClass(media) {
+    return media === 'vivo' ? 'blue' : media === 'tencent' ? 'blue' : media === 'bytedance' ? 'orange' : media === 'oppo' ? 'green' : 'gray';
+  }
+
+  function mediaLabel(media) {
+    return MEDIA_LABELS[media] || media;
+  }
+
+  function mediaEventLabel(media, value) {
+    if (!value) return '待选择';
+    const option = (OCPX_EVENT_MAP[media] || []).find(item => item.value === value);
+    return option ? option.label : value;
+  }
+
+  function mapPairsHtml(media, mappings) {
+    const list = mappings || [];
+    if (!list.length) return '<span class="muted">未配置映射</span>';
+    const visible = list.slice(0, 2).map(item => `<span class="map-pair"><span class="t-mono">${esc(item.event)}</span><em>→</em><span>${esc(mediaEventLabel(media, item.mediaEvent))}</span></span>`).join('');
+    const more = list.length > 2 ? `<span class="map-more">+${list.length - 2}</span>` : '';
+    return `<div class="map-pairs">${visible}${more}</div>`;
+  }
+
+  function systemEventLabel(code) {
+    const event = SYSTEM_EVENTS.find(item => item.code === code);
+    return event ? event.label : code;
+  }
+
+  function renderConfigs() {
+    const rows = CONFIGS.filter(c => {
+      if (configFilter.media && c.media !== configFilter.media) return false;
+      if (configFilter.event && !(c.mappings || []).some(item => item.event === configFilter.event)) return false;
+      if (configFilter.status && String(c.status) !== configFilter.status) return false;
+      return true;
+    });
+    $('#config-tbody').innerHTML = rows.map(c => `
+      <tr>
+        <td>
+          <div class="t-name">${esc(c.name)}</div>
+          <div class="t-sub">优先级 ${c.priority} · 窗口 30 天 · ${(c.mappings || []).length} 组映射</div>
+        </td>
+        <td><span class="media-cell"><span class="dot ${mediaClass(c.media)}"></span>${esc(mediaLabel(c.media))}</span></td>
+        <td>${mapPairsHtml(c.media, c.mappings)}</td>
+        <td>${c.content === 'ORIGINAL' ? '<span class="tag blue">按原数值</span>' : '<span class="tag">仅回传次数</span>'}</td>
+        <td><span class="chip">${c.conditions} 组</span></td>
+        <td><label class="switch"><input type="checkbox" ${c.status === 1 ? 'checked' : ''} data-action="toggle-status"><span></span></label></td>
+        <td class="muted">${esc(c.updated)}</td>
+        <td class="op-cell">
+          <button class="link" data-action="edit-config" data-name="${esc(c.name)}">编辑</button>
+          <button class="link" data-action="apply-template">应用模板</button>
+          <button class="link danger" data-action="delete-config" data-name="${esc(c.name)}">删除</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="8"><div class="empty-state">没有符合条件的配置</div></td></tr>';
+    $('#config-count').textContent = rows.length;
+  }
+
+  function renderTemplates() {
+    const rows = TEMPLATES.filter(t => {
+      if (templateFilter.name && !t.name.includes(templateFilter.name)) return false;
+      if (templateFilter.media && t.media !== templateFilter.media) return false;
+      return true;
+    });
+    $('#template-tbody').innerHTML = rows.map(t => `
+      <tr>
+        <td>
+          <div class="t-name">
+            <span class="tag ${t.builtIn ? 'pre-badge' : 'custom-badge'}">${t.builtIn ? '预置' : '自定义'}</span>
+            ${esc(t.name)}
+          </div>
+          <div class="t-sub">${t.conditions} 个条件组 · ${(t.mappings || []).length} 组事件映射 · v1</div>
+        </td>
+        <td>${esc(t.product)}</td>
+        <td><span class="media-cell"><span class="dot ${mediaClass(t.media)}"></span>${esc(mediaLabel(t.media))}</span></td>
+        <td>${mapPairsHtml(t.media, t.mappings)}</td>
+        <td>${t.content}</td>
+        <td class="muted" title="${esc(t.remark)}">${esc(t.remark.length > 18 ? t.remark.slice(0, 18) + '…' : t.remark)}</td>
+        <td class="muted">${esc(t.creator)}</td>
+        <td class="muted">${esc(t.updated)}</td>
+        <td class="op-cell">
+          <button class="link" data-action="apply-template-item" data-name="${esc(t.name)}">应用</button>
+          <button class="link" data-action="template-detail" data-name="${esc(t.name)}">详情</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="9"><div class="empty-state">没有符合条件的模板</div></td></tr>';
+    $('#tpl-count').textContent = rows.length;
+  }
+
+  function fieldOptions(selected) {
+    return FIELD_GROUPS.map(group => `<optgroup label="${group.label}">${group.fields.map(f => `<option value="${f.field}" ${f.field === selected ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</optgroup>`).join('');
+  }
+
+  function operatorOptions(type, selected) {
+    return (OPS[type] || OPS.STRING).map(([code, label]) => `<option value="${code}" ${code === selected ? 'selected' : ''}>${label}</option>`).join('');
+  }
+
+  function fieldHint(field) {
+    if (field.startsWith('user.')) return '依赖用户画像，画像缺失时不命中';
+    if (field.startsWith('properties.')) return '来自事件属性';
+    return '';
+  }
+
+  function valueControl(field, operator, value) {
+    if (operator === 'IS_NULL' || operator === 'IS_NOT_NULL') return '<div class="muted-input">无需填写</div>';
+    if (operator === 'BETWEEN') {
+      const [min = '', max = ''] = String(value || '').split(',');
+      return `<div class="range-inputs"><input data-role="value-min" placeholder="最小值" value="${esc(min)}"><span>~</span><input data-role="value-max" placeholder="最大值" value="${esc(max)}"></div>`;
+    }
+    const type = FIELD_MAP[field] ? FIELD_MAP[field].type : 'STRING';
+    if (operator === 'IN' || operator === 'NOT_IN') {
+      return `<input data-role="value" placeholder="多个值逗号分隔，如 douyin,vivo" value="${esc(value || '')}">`;
+    }
+    if (type === 'NUMBER') return `<input type="number" data-role="value" value="${esc(value || '')}" placeholder="请输入数值">`;
+    if (type === 'DATETIME') return `<input data-role="value" value="${esc(value || '')}" placeholder="yyyy-MM-dd HH:mm:ss">`;
+    return `<input data-role="value" value="${esc(value || '')}" placeholder="请输入值">`;
+  }
+
+  function filterHtml(filter) {
+    const field = filter.field || 'eventValue';
+    const type = FIELD_MAP[field] ? FIELD_MAP[field].type : 'STRING';
+    const operator = filter.operator || (OPS[type] && OPS[type][0] ? OPS[type][0][0] : 'EQ');
+    return `<div class="filter-row" data-role="filter">
+      <div class="field">
+        <select data-role="field">${fieldOptions(field)}</select>
+        <div class="field-hint">${esc(fieldHint(field))}</div>
+      </div>
+      <select data-role="operator">${operatorOptions(type, operator)}</select>
+      <div data-role="value">${valueControl(field, operator, filter.value)}</div>
+      <div class="window-wrap"><input type="number" value="${esc(filter.windowHours || 24)}" placeholder="24"><span>小时内</span></div>
+      <button class="remove" data-action="remove-filter" title="删除条件">×</button>
+    </div>`;
+  }
+
+  function ratioHtml(ratio, scope) {
+    ratio = ratio || {};
+    const mode = ratio.mode || 'ALL';
+    const valueMode = ratio.valueMode || 'COUNT_ONLY';
+    const isDefault = scope === 'default';
+    return `<div class="ratio" data-mode="${mode}" data-value-mode="${valueMode}">
+      <div class="ratio-head">
+        <div><h3>回传比例</h3><p>${isDefault ? '所有条件组未命中时使用' : '条件组命中后执行的回传/扣量规则'}</p></div>
+        ${isDefault ? '<span class="tag blue">兜底</span>' : ''}
+      </div>
+      <div class="mode-seg">
+        <button data-mode="ALL" class="${mode === 'ALL' ? 'active' : ''}">全部回传</button>
+        <button data-mode="NONE" class="${mode === 'NONE' ? 'active is-none' : ''}">全部扣除</button>
+        <button data-mode="RANDOM" class="${mode === 'RANDOM' ? 'active' : ''}">随机回传</button>
+        <button data-mode="CYCLE" class="${mode === 'CYCLE' ? 'active' : ''}">循环回传</button>
+      </div>
+      <div class="param param-all">全部回传：命中后不扣量，按原规则提交媒体回传。</div>
+      <div class="param param-none">全部扣除：命中后不回传媒体，仅记录扣量日志；不会产生任何媒体请求。</div>
+      <div class="param param-random">
+        <label>随机系数</label><input type="number" min="0" max="100" value="${esc(ratio.randomPercent ?? 100)}" data-role="random-percent"><span class="unit">%</span>
+        <span class="hint">按概率回传，真实回传比例会无限接近设定值。</span>
+      </div>
+      <div class="param param-cycle">
+        <label>循环窗口 M</label><input type="number" min="1" value="${esc(ratio.cycleSize ?? 10)}" data-role="cycle-size">
+        <label>回传 N</label><input type="number" min="1" value="${esc(ratio.cycleCount ?? 3)}" data-role="cycle-count">
+        <span class="hint">每 M 次回传 N 次，其余扣除。</span>
+      </div>
+      <div class="value-mode-row">
+        <span>回传内容</span>
+        <div class="seg small value-mode-seg">
+          <button data-value-mode="COUNT_ONLY" class="${valueMode === 'COUNT_ONLY' ? 'active' : ''}">仅回传次数</button>
+          <button data-value-mode="ORIGINAL" class="${valueMode === 'ORIGINAL' ? 'active' : ''}">按原数值</button>
+        </div>
+        <span class="hint">跟随配置默认值</span>
+      </div>
+    </div>`;
+  }
+
+  function groupHtml(group, index) {
+    return `<div class="card group-card" id="group-${index}" data-group="${index}" data-logic="${group.logic}">
+      <div class="group-head">
+        <span class="group-index">${index + 1}</span>
+        <input class="group-name" value="${esc(group.name)}" data-role="group-name" aria-label="条件组名称">
+        <span class="spacer"></span>
+        <span class="logic-label">组内逻辑</span>
+        <div class="seg small logic-seg">
+          <button data-logic="AND" class="${group.logic === 'AND' ? 'active' : ''}">AND</button>
+          <button data-logic="OR" class="${group.logic === 'OR' ? 'active' : ''}">OR</button>
+        </div>
+        <label class="switch"><input type="checkbox" ${group.enabled ? 'checked' : ''} data-role="group-enabled"><span></span></label>
+        <button class="icon-btn" data-action="remove-group" title="删除条件组">×</button>
+      </div>
+      <div class="group-body">
+        <div class="subhead">筛选条件 <span data-role="logic-hint">所有条件按 ${group.logic} 组合</span></div>
+        <div class="filter-list" data-role="filters">${group.filters.map(filterHtml).join('')}</div>
+        <button class="link-btn" data-action="add-filter">＋ 添加筛选条件</button>
+        <div class="divider"></div>
+        ${ratioHtml(group.ratio, 'group')}
+        <div class="group-remark"><span>备注</span><input value="${esc(group.remark || '')}" placeholder="条件组备注，选填"></div>
+      </div>
+    </div>`;
+  }
+
+  function renderGroups() {
+    $('#groups').innerHTML = groups.map(groupHtml).join('');
+    renderRail();
+  }
+
+  function renderRail() {
+    const cards = $$('.group-card');
+    const rail = $('#rail-groups');
+    rail.innerHTML = cards.map((card, index) => {
+      const name = $('[data-role="group-name"]', card).value || `条件${index + 1}`;
+      const count = $$('[data-role="filter"]', card).length;
+      return `<button class="rail-group" data-action="jump-group" data-index="${index}">${esc(name)}<small>${count} 条</small></button>`;
+    }).join('');
+    $('#rail-count').textContent = cards.length + ' 组';
+    $('#group-count-chip').textContent = cards.length + ' 组';
+  }
+
+  function updateGroupLogic(card, logic) {
+    card.dataset.logic = logic;
+    const hint = $('[data-role="logic-hint"]', card);
+    if (hint) hint.textContent = `所有条件按 ${logic} 组合`;
+  }
+
+  function readFilters(card) {
+    return $$('[data-role="filter"]', card).map(row => ({
+      field: $('[data-role="field"]', row).value,
+      operator: $('[data-role="operator"]', row).value,
+      value: $('[data-role="value"]', row) ? $('[data-role="value"]', row).value : '',
+      windowHours: $('.window-wrap input', row).value
+    }));
+  }
+
+  function resetFilterValue(row) {
+    const field = $('[data-role="field"]', row).value;
+    const operator = $('[data-role="operator"]', row).value;
+    const holder = $('[data-role="value"]', row);
+    holder.innerHTML = valueControl(field, operator, '');
+  }
+
+  function openModal(title, body, confirmLabel, onConfirm) {
+    $('#modal-title').textContent = title;
+    $('#modal-body').innerHTML = body;
+    $('#modal-confirm').textContent = confirmLabel || '确认';
+    $('#modal-confirm').onclick = function () {
+      closeModal();
+      if (onConfirm) onConfirm();
+    };
+    $('#modal').classList.remove('hidden');
+  }
+
+  function closeModal() { $('#modal').classList.add('hidden'); }
+
+  function templateBody(template, applying) {
+    const mappingRows = (template.mappings || []).map(item => `
+      <div class="map-preview-row">
+        <span class="tag blue">系统事件</span>
+        <b>${esc(item.event)}</b>
+        <span>${esc(systemEventLabel(item.event))}</span>
+        <em>→</em>
+        <span class="tag green">媒体事件</span>
+        <b>${esc(mediaEventLabel(template.media, item.mediaEvent))}</b>
+        <em>${esc(item.mediaEvent)}</em>
+      </div>`).join('');
+    return `<div class="modal-summary">
+      <div><span>模板名称</span><strong>${esc(template.name)}</strong></div>
+      <div><span>媒体</span><strong>${esc(mediaLabel(template.media))}</strong></div>
+      <div><span>事件映射</span><strong>${(template.mappings || []).length} 组 · 一一映射</strong></div>
+      <div><span>回传内容</span><strong>${esc(template.content)}</strong></div>
+      <div><span>条件组</span><strong>${template.conditions} 组</strong></div>
+    </div>
+    <div class="overwrite">
+      <strong>事件映射预览</strong>
+      <div class="map-preview-list">${mappingRows || '<div class="muted">暂无映射</div>'}</div>
+    </div>
+    <div class="overwrite">
+      <strong>${applying ? '应用后将覆盖以下字段' : '模板内容'}</strong>
+      <ul>
+        <li>系统事件与媒体事件的一一映射（可通过编辑页继续调整）</li>
+        <li>回传内容与各条件组的回传比例、扣量参数</li>
+        <li>默认比例（未命中条件组时使用）</li>
+      </ul>
+    </div>
+    <div class="hint" style="margin-top:12px">${applying ? '应用后生成项目级配置，原有同名配置会被覆盖。' : esc(template.remark || '暂无备注')}</div>`;
+  }
+
+  let editorMappings = [
+    { event: '$UserWithdraw', mediaEvent: 'active' },
+    { event: '$PayEvent', mediaEvent: 'pay' },
+    { event: '$UserRegister', mediaEvent: 'register' }
+  ];
+
+  function renderEventMenu() {
+    const selected = new Set(editorMappings.map(item => item.event));
+    $('#event-menu').innerHTML = SYSTEM_EVENTS.map(item => `
+      <label class="ms-option">
+        <input type="checkbox" data-role="system-event" value="${esc(item.code)}" ${selected.has(item.code) ? 'checked' : ''}>
+        <span class="t-mono">${esc(item.code)}</span>
+        <small>${esc(item.label)}</small>
+      </label>`).join('');
+  }
+
+  function renderMappingSection() {
+    const media = $('#cfg-media').value;
+    const options = OCPX_EVENT_MAP[media] || [];
+    const mapped = editorMappings.filter(item => item.mediaEvent).length;
+    const unmapped = editorMappings.length - mapped;
+    $('#event-select-text').textContent = editorMappings.length ? `已选 ${editorMappings.length} 个系统事件` : '请选择系统事件';
+    $('#mapping-chip').textContent = `${editorMappings.length} 组映射`;
+    $('#mapping-summary').className = `chip ${unmapped > 0 ? 'amber' : 'green'}`;
+    $('#mapping-summary').textContent = `已选 ${editorMappings.length} 个 · 已映射 ${mapped} 个${unmapped > 0 ? ` · 待映射 ${unmapped} 个` : ''}`;
+    $('#rail-media').textContent = mediaLabel(media);
+    $('#rail-map').textContent = `${editorMappings.length} 组 · 已映射 ${mapped}`;
+    $('#mapping-list').innerHTML = editorMappings.length ? editorMappings.map(item => `
+      <div class="mapping-row ${item.mediaEvent ? '' : 'is-unmapped'}" data-event="${esc(item.event)}">
+        <div class="mapping-event">
+          <span class="tag blue">系统事件</span>
+          <b>${esc(item.event)}</b>
+          <small>${esc(systemEventLabel(item.event))}</small>
+        </div>
+        <span class="mapping-arrow">→</span>
+        <div class="mapping-select">
+          <label>媒体事件 · ${esc(mediaLabel(media))}</label>
+          <select data-role="media-event" data-event="${esc(item.event)}">
+            <option value="">请选择媒体事件</option>
+            ${options.map(option => `<option value="${esc(option.value)}" ${option.value === item.mediaEvent ? 'selected' : ''}>${esc(option.label)} · ${esc(option.value)}</option>`).join('')}
+          </select>
+        </div>
+        ${item.mediaEvent ? '<span class="tag green mapping-status">已映射</span>' : '<span class="tag amber mapping-status">待映射</span>'}
+        <button class="remove" data-action="remove-mapping" data-event="${esc(item.event)}" title="移除映射">×</button>
+      </div>`).join('') : '<div class="mapping-empty">请从上方选择系统事件，系统会自动生成一一映射行</div>';
+    renderEventMenu();
+  }
+
+  function openEditor(name) {
+    const isEdit = Boolean(name);
+    const config = isEdit ? CONFIGS.find(item => item.name === name) : null;
+    const media = config ? config.media : 'vivo';
+    $('#editor-title').textContent = isEdit ? '编辑回传配置' : '新建回传配置';
+    $('#cfg-name').value = isEdit ? name : '';
+    $('#cfg-media').value = media;
+    $('#event-menu').classList.add('hidden');
+    editorMappings = config
+      ? config.mappings.map(item => ({ ...item }))
+      : [
+          { event: '$UserWithdraw', mediaEvent: 'active' },
+          { event: '$PayEvent', mediaEvent: 'pay' },
+          { event: '$UserRegister', mediaEvent: 'register' }
+        ];
+    $('#editor-title').closest('.editor-head').querySelector('.tag.amber').textContent = isEdit ? '编辑中' : '草稿';
+    switchView('editor');
+    renderMappingSection();
+    renderGroups();
+  }
+
+  $('#modal').addEventListener('click', function (event) {
+    if (event.target === $('#modal')) closeModal();
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.multi-select')) {
+      $('#event-menu').classList.add('hidden');
+    }
+    const nav = event.target.closest('[data-view]');
+    if (nav) { switchView(nav.dataset.view); return; }
+
+    const tab = event.target.closest('[data-tab]');
+    if (tab) {
+      $$('.tab').forEach(el => el.classList.toggle('active', el === tab));
+      $('#tab-templates').classList.toggle('hidden', tab.dataset.tab !== 'templates');
+      $('#tab-media').classList.toggle('hidden', tab.dataset.tab !== 'media');
+      return;
+    }
+
+    const logicBtn = event.target.closest('.logic-seg button');
+    if (logicBtn) {
+      const card = logicBtn.closest('.group-card');
+      $$('.logic-seg button', card).forEach(el => el.classList.toggle('active', el === logicBtn));
+      updateGroupLogic(card, logicBtn.dataset.logic);
+      return;
+    }
+
+    const modeBtn = event.target.closest('.mode-seg button');
+    if (modeBtn) {
+      const ratio = modeBtn.closest('.ratio');
+      ratio.dataset.mode = modeBtn.dataset.mode;
+      $$('.mode-seg button', ratio).forEach(el => {
+        el.classList.toggle('active', el === modeBtn);
+        el.classList.toggle('is-none', el === modeBtn && el.dataset.mode === 'NONE');
+      });
+      return;
+    }
+
+    const valueModeBtn = event.target.closest('.value-mode-seg button');
+    if (valueModeBtn) {
+      const ratio = valueModeBtn.closest('.ratio');
+      ratio.dataset.valueMode = valueModeBtn.dataset.valueMode;
+      $$('.value-mode-seg button', ratio).forEach(el => el.classList.toggle('active', el === valueModeBtn));
+      return;
+    }
+
+    const contentBtn = event.target.closest('[data-role="default-content"] button');
+    if (contentBtn) {
+      $$('[data-role="default-content"] button').forEach(el => el.classList.toggle('active', el === contentBtn));
+      $('#rail-content').textContent = contentBtn.dataset.content === 'ORIGINAL' ? '按原数值' : '仅回传次数';
+      return;
+    }
+
+    const actionEl = event.target.closest('[data-action]');
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+
+    if (action === 'new-config') { openEditor(null); return; }
+    if (action === 'edit-config') { openEditor(actionEl.dataset.name); return; }
+    if (action === 'back-list') { switchView('list'); return; }
+    if (action === 'toggle-event-menu') {
+      $('#event-menu').classList.toggle('hidden');
+      renderEventMenu();
+      return;
+    }
+    if (action === 'remove-mapping') {
+      editorMappings = editorMappings.filter(item => item.event !== actionEl.dataset.event);
+      renderMappingSection();
+      return;
+    }
+    if (action === 'goto-templates') { switchView('templates'); return; }
+    if (action === 'use-template') { switchView('templates'); showToast('请选择模板后点击「应用」'); return; }
+    if (action === 'add-group') {
+      const next = { name: '条件' + ($$('.group-card').length + 1), enabled: true, logic: 'AND', filters: [{ field: 'eventValue', operator: 'GT', value: '', windowHours: 24 }], ratio: { mode: 'RANDOM', randomPercent: 50, cycleSize: 10, cycleCount: 3, valueMode: 'COUNT_ONLY' }, remark: '' };
+      groups.push(next);
+      const holder = $('#groups');
+      holder.insertAdjacentHTML('beforeend', groupHtml(next, $$('.group-card').length));
+      renderRail();
+      return;
+    }
+    if (action === 'remove-group') {
+      const card = actionEl.closest('.group-card');
+      openModal('删除条件组', '删除后该组的条件与比例配置将不再生效，是否继续？', '删除', function () {
+        card.remove();
+        renderRail();
+        showToast('条件组已删除（原型）');
+      });
+      return;
+    }
+    if (action === 'jump-group') {
+      const card = $$('.group-card')[Number(actionEl.dataset.index)];
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $$('.rail-group').forEach(el => el.classList.toggle('active', el === actionEl));
+      return;
+    }
+    if (action === 'add-filter') {
+      const list = $('[data-role="filters"]', actionEl.closest('.group-card'));
+      list.insertAdjacentHTML('beforeend', filterHtml({ field: 'eventValue', operator: 'GT', value: '', windowHours: 24 }));
+      renderRail();
+      return;
+    }
+    if (action === 'remove-filter') {
+      const row = actionEl.closest('.filter-row');
+      row.remove();
+      renderRail();
+      return;
+    }
+    if (action === 'apply-template-item') {
+      const template = TEMPLATES.find(t => t.name === actionEl.dataset.name) || TEMPLATES[0];
+      openModal('应用回传模板', templateBody(template, true), '确认应用', function () {
+        showToast('模板「' + template.name + '」已应用（原型）');
+      });
+      return;
+    }
+    if (action === 'template-detail') {
+      const template = TEMPLATES.find(t => t.name === actionEl.dataset.name) || TEMPLATES[0];
+      openModal('模板详情', templateBody(template, false), '关闭', null);
+      return;
+    }
+    if (action === 'apply-template') { switchView('templates'); return; }
+    if (action === 'delete-config') {
+      openModal('删除回传配置', '删除后线上配置立即停用且不可恢复，是否继续？', '删除', function () {
+        showToast('配置已删除（原型）');
+      });
+      return;
+    }
+    if (action === 'save-draft') { showToast('已保存草稿（原型，不落库）'); return; }
+    if (action === 'save-preview') {
+      const unmapped = editorMappings.filter(item => !item.mediaEvent).length;
+      if (unmapped > 0) {
+        showToast(`还有 ${unmapped} 个系统事件未映射媒体事件，请先完成一一映射（原型）`);
+        return;
+      }
+      const mapped = editorMappings.filter(item => item.mediaEvent).length;
+      const mappingDetails = editorMappings.map(item => `<div class="map-preview-row"><b>${esc(item.event)}</b><em>→</em><span>${esc(mediaEventLabel($('#cfg-media').value, item.mediaEvent))}</span></div>`).join('');
+      openModal('保存并预览', `<div class="modal-summary">
+        <div><span>配置名称</span><strong>${esc($('#cfg-name').value || '未命名配置')}</strong></div>
+        <div><span>媒体</span><strong>${esc(mediaLabel($('#cfg-media').value))}</strong></div>
+        <div><span>事件映射</span><strong>${editorMappings.length} 组 · 已映射 ${mapped} 组</strong></div>
+        <div><span>条件组</span><strong>${$$('.group-card').length} 组（整体生效）</strong></div>
+        <div><span>默认比例</span><strong>${$('#default-ratio .ratio').dataset.mode === 'NONE' ? '全部扣除' : $('#default-ratio .ratio').dataset.mode === 'RANDOM' ? '随机回传' : $('#default-ratio .ratio').dataset.mode === 'CYCLE' ? '循环回传' : '全部回传'}</strong></div>
+      </div><div class="overwrite"><strong>事件映射预览</strong><div class="map-preview-list">${mappingDetails || '<div class="muted">未选择系统事件</div>'}</div></div><div class="hint" style="margin-top:12px">原型仅做视觉预览，不发送保存请求。</div>`, '完成', function () { showToast('保存预览完成（原型）'); });
+      return;
+    }
+    if (action === 'search-configs') {
+      configFilter = { media: $('#filter-media').value, event: $('#filter-event').value, status: $('#filter-status').value };
+      renderConfigs();
+      return;
+    }
+    if (action === 'reset-filters') {
+      $('#filter-media').value = ''; $('#filter-event').value = ''; $('#filter-status').value = '';
+      configFilter = { media: '', event: '', status: '' };
+      renderConfigs();
+      return;
+    }
+    if (action === 'search-templates') {
+      templateFilter = { name: $('#tpl-search').value.trim(), media: $('#tpl-media').value };
+      renderTemplates();
+      return;
+    }
+    if (action === 'reset-templates') {
+      $('#tpl-search').value = ''; $('#tpl-media').value = '';
+      templateFilter = { name: '', media: '' };
+      renderTemplates();
+      return;
+    }
+    if (action === 'create-template') { showToast('模板新建为规划能力（原型）'); return; }
+    if (action === 'batch-apply') { showToast('批量应用为规划能力（原型）'); return; }
+    if (action === 'close-modal') { closeModal(); return; }
+  });
+
+  document.addEventListener('change', function (event) {
+    if (event.target.id === 'cfg-media') {
+      editorMappings.forEach(item => { item.mediaEvent = ''; });
+      renderMappingSection();
+      showToast('媒体平台已切换，请重新选择媒体事件（原型）');
+      return;
+    }
+    const systemEvent = event.target.closest('[data-role="system-event"]');
+    if (systemEvent) {
+      const code = systemEvent.value;
+      if (systemEvent.checked) {
+        if (!editorMappings.some(item => item.event === code)) {
+          editorMappings.push({ event: code, mediaEvent: '' });
+        }
+      } else {
+        editorMappings = editorMappings.filter(item => item.event !== code);
+      }
+      renderMappingSection();
+      return;
+    }
+    const mediaEventSelect = event.target.closest('[data-role="media-event"]');
+    if (mediaEventSelect) {
+      const mapping = editorMappings.find(item => item.event === mediaEventSelect.dataset.event);
+      if (mapping) mapping.mediaEvent = mediaEventSelect.value;
+      renderMappingSection();
+      return;
+    }
+    const fieldSelect = event.target.closest('[data-role="field"]');
+    if (fieldSelect) {
+      const row = fieldSelect.closest('.filter-row');
+      const type = FIELD_MAP[fieldSelect.value] ? FIELD_MAP[fieldSelect.value].type : 'STRING';
+      const opSelect = $('[data-role="operator"]', row);
+      const firstOp = OPS[type][0][0];
+      opSelect.innerHTML = operatorOptions(type, firstOp);
+      resetFilterValue(row);
+      const hint = $('.field-hint', row);
+      if (hint) hint.textContent = fieldHint(fieldSelect.value);
+      return;
+    }
+    const opSelect = event.target.closest('[data-role="operator"]');
+    if (opSelect) { resetFilterValue(opSelect.closest('.filter-row')); return; }
+    const enabled = event.target.closest('[data-role="group-enabled"]');
+    if (enabled) {
+      enabled.closest('.group-card').classList.toggle('is-disabled', !enabled.checked);
+      return;
+    }
+    if (event.target.matches('[data-action="toggle-status"]')) {
+      showToast(event.target.checked ? '配置已启用（原型）' : '配置已停用（原型）');
+    }
+  });
+
+  document.addEventListener('input', function (event) {
+    if (event.target.matches('[data-role="group-name"]')) renderRail();
+    if (event.target.id === 'tpl-search') {
+      templateFilter.name = event.target.value.trim();
+      renderTemplates();
+    }
+  });
+
+  $('#default-ratio').innerHTML = ratioHtml({ mode: 'ALL', valueMode: 'COUNT_ONLY' }, 'default');
+  renderConfigs();
+  renderTemplates();
+})();
+</script>
+</body>
+</html>

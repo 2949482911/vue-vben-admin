@@ -194,7 +194,10 @@
     "event_template": "事件模板",
     "property_template": "属性模板",
     "callback_config": "回传配置",
-    "callback_template": "回传模板"
+    "callback_template": "回传模板",
+    "analysis": "分析",
+    "event_analysis": "事件分析",
+    "property_analysis": "用户分析"
   },
   "ai_asset": {
     "title": "Ai 资产工作台",
