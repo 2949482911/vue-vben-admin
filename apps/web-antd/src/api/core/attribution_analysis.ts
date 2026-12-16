@@ -3,7 +3,9 @@ import type {
   AnalysisExportRequest,
   AnalysisExportResponse,
   AnalysisFieldValue,
+  AnalysisMetricMeta,
   AnalysisQueryResponse,
+  AnalysisScope,
   AnalysisUserListResponse,
   EventAnalysisRequest,
   UserAnalysisRequest,
@@ -16,6 +18,13 @@ import { BaseApi } from '#/api/core/baseapi';
 import { requestClient } from '#/api/request';
 
 class AttributionAnalysisApi extends BaseApi {
+  fetchMetrics(type: AnalysisScope) {
+    return requestClient.get<AnalysisMetricMeta[]>(
+      this.getServiceUrl('metrics'),
+      { params: { type } },
+    );
+  }
+
   queryEvent(data: EventAnalysisRequest) {
     return requestClient.post<AnalysisQueryResponse>(
       this.getServiceUrl('event/query'),

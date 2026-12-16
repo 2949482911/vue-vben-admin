@@ -88,11 +88,11 @@ const userFilters = ref<AnalysisFilter[]>([]);
 const metrics = ref<UserMetricDraft[]>([]);
 const dims = ref<Array<{ field: any; key: string; label: string }>>([]);
 
-const payEventConfigId = ref('');
+const payEventConfigIds = ref<string[]>([]);
 const payAmountAttrId = ref('');
 const highValueThreshold = ref<number | undefined>(10000);
-const retentionEventConfigId = ref('');
-const retentionWindows = ref<number[]>([7, 14, 30, 180, 365]);
+const retentionEventConfigIds = ref<string[]>([]);
+const retentionWindows = ref<number[]>([1, 2, 3, 4, 5, 6, 7, 14, 30, 180, 365]);
 const profileAttrIds = ref<string[]>([]);
 const activeTab = ref('retention');
 
@@ -128,40 +128,18 @@ const userScopeOptions = [
   { label: '归因用户', value: 'ATTRIBUTED' },
 ];
 
-const retentionWindowOptions = [7, 14, 30, 180, 365].map((window) => ({
+const retentionWindowOptions = [1, 2, 3, 4, 5, 6, 7, 14, 30, 180, 365].map((window) => ({
   label: `${window} 日`,
   value: window,
 }));
 
-const USER_METRICS: AnalysisMetricMeta[] = [
-  { aggregation: 'COUNT_DISTINCT', displayName: '用户数', key: 'user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '活跃用户数', key: 'active_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '新增用户数', key: 'new_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '回流用户数', key: 'returning_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '匿名用户数', key: 'anonymous_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '可识别用户数', key: 'identified_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '付费用户数', key: 'payer_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '付费率', key: 'paying_rate', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-  { aggregation: 'AVG', displayName: 'ARPU', key: 'arpu', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: 'ARPPU', key: 'arppu', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'SUM', displayName: '付费总额', key: 'total_amount', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '高价值用户数', key: 'high_value_user_count', kind: 'ATOMIC', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '人均事件数', key: 'user_avg_events', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '人均活跃天数', key: 'avg_active_days', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '人均会话数', key: 'avg_session_count', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '平均会话时长(分)', key: 'avg_session_duration', kind: 'DERIVED', scope: 'USER', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '7 日留存（仅整体）', key: 'retention_7', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-  { aggregation: 'AVG', displayName: '14 日留存（仅整体）', key: 'retention_14', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-  { aggregation: 'AVG', displayName: '30 日留存（仅整体）', key: 'retention_30', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-  { aggregation: 'AVG', displayName: '180 日留存（仅整体）', key: 'retention_180', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-  { aggregation: 'AVG', displayName: '365 日留存（仅整体）', key: 'retention_365', kind: 'DERIVED', scope: 'USER', unit: 'PERCENT' },
-];
+const userMetrics = ref<AnalysisMetricMeta[]>([]);
 
 const DEFAULT_METRIC_KEYS = [
   'user_count',
   'active_user_count',
   'payer_count',
-  'retention_7',
+  'avg_active_days',
 ];
 
 const OPERATORS_BY_TYPE: Record<string, string[]> = {
@@ -170,9 +148,25 @@ const OPERATORS_BY_TYPE: Record<string, string[]> = {
   STRING: ['EQ', 'NE', 'GT', 'GTE', 'LT', 'LTE', 'IN', 'NOT_IN', 'CONTAINS', 'IS_NULL', 'IS_NOT_NULL'],
 };
 
+const PREFERRED_USER_ATTRIBUTES = [
+  '$user_role',
+  '$tenant_name',
+  '$user_name',
+  '$user_real_name',
+  '$user_id',
+];
+
 function propertyFields(attributes: EventAttributeItem[]) {
+  const preferred = new Map(
+    PREFERRED_USER_ATTRIBUTES.map((name, index) => [name, index]),
+  );
   return attributes
     .filter((attr) => (attr.category || '').toUpperCase() === 'USER')
+    .sort((a, b) => {
+      const left = preferred.get(a.name) ?? 999;
+      const right = preferred.get(b.name) ?? 999;
+      return left - right;
+    })
     .map((attr) => {
       const dataType = ['DATE', 'NUMBER'].includes(String(attr.type).toUpperCase())
         ? String(attr.type).toUpperCase()
@@ -219,30 +213,40 @@ function eventBoundAttributes(event?: EventConfigItem | null) {
     .filter((attr): attr is EventAttributeItem => Boolean(attr));
 }
 
-function defaultAmountAttrId(event?: EventConfigItem | null) {
-  const candidates = eventBoundAttributes(event);
+function eventsByIds(ids: string[]) {
+  const set = new Set(ids.map(String));
+  return eventConfigs.value.filter((event) => set.has(String(event.id)));
+}
+
+function eventsBoundAttributes(events: EventConfigItem[]) {
+  const attrs = new Map<string, EventAttributeItem>();
+  for (const event of events) {
+    for (const attr of eventBoundAttributes(event)) {
+      attrs.set(String(attr.id), attr);
+    }
+  }
+  return [...attrs.values()];
+}
+
+function defaultAmountAttrId(events: EventConfigItem[]) {
+  const candidates = eventsBoundAttributes(events);
   const preferred =
     candidates.find((attr) => attr.name === '$pay_amount_sum')
     || candidates.find((attr) => /amount|pay|money/i.test(attr.name));
   return preferred ? String(preferred.id) : '';
 }
 
-const selectedPayEvent = computed(
-  () =>
-    eventConfigs.value.find(
-      (event) => String(event.id) === payEventConfigId.value,
-    ) || null,
-);
+const selectedPayEvents = computed(() => eventsByIds(payEventConfigIds.value));
 
 const amountPlaceholder = computed(() => {
-  if (!selectedPayEvent.value) return '默认取 event_value';
+  if (!selectedPayEvents.value.length) return '默认取 event_value';
   return amountAttrOptions.value.length
     ? '选择事件绑定属性'
-    : '当前事件未绑定属性，使用 event_value';
+    : '所选事件未绑定属性，使用 event_value';
 });
 
 const amountAttrOptions = computed(() =>
-  eventBoundAttributes(selectedPayEvent.value).map((attr) => ({
+  eventsBoundAttributes(selectedPayEvents.value).map((attr) => ({
     label: `${attributeLabel(attr)} · ${attr.name}`,
     value: String(attr.id),
   })),
@@ -268,7 +272,7 @@ const payAmountInsight = computed<UserValueInsightConfig | undefined>(() => {
   );
   return {
     amountField: amountAttr ? attributeField(amountAttr) : undefined,
-    eventConfigIds: payEventConfigId.value ? [payEventConfigId.value] : [],
+    eventConfigIds: [...payEventConfigIds.value],
     highValueThreshold: highValueThreshold.value,
   };
 });
@@ -282,7 +286,7 @@ const dimensionFields = computed(() =>
 );
 
 const metricOptions = computed(() =>
-  USER_METRICS.map((metric) => ({
+  userMetrics.value.map((metric) => ({
     label: metric.displayName,
     value: metric.key,
   })),
@@ -290,7 +294,7 @@ const metricOptions = computed(() =>
 
 const metricMetaMap = computed(() => {
   const map = new Map<string, AnalysisMetricMeta>();
-  for (const metric of USER_METRICS) {
+  for (const metric of userMetrics.value) {
     map.set(metric.key, metric);
   }
   return map;
@@ -315,7 +319,7 @@ function numberOrNull(value: unknown) {
 function percentText(numerator: unknown, denominator: unknown) {
   const top = numberOrNull(numerator);
   const bottom = numberOrNull(denominator);
-  if (top === null || !bottom) return null;
+  if (top === null || !bottom || top > bottom) return null;
   return `${((top / bottom) * 100).toFixed(1)}%`;
 }
 
@@ -483,7 +487,7 @@ async function loadSources() {
   if (!projectId.value) return;
   sourceLoading.value = true;
   try {
-    const [attributeResponse, eventResponse] = await Promise.all([
+    const [attributeResponse, eventResponse, metricResponse] = await Promise.all([
       eventAttributeApi.fetchAttributeList({
         category: '',
         displayName: '',
@@ -502,22 +506,30 @@ async function loadSources() {
         pageSize: 9999,
         projectId: projectId.value,
       }),
+      attributionAnalysisApi.fetchMetrics('USER'),
     ]);
     allAttributes.value = pickList<EventAttributeItem>(attributeResponse);
     eventConfigs.value = pickList<EventConfigItem>(eventResponse);
+    userMetrics.value = pickList<AnalysisMetricMeta>(metricResponse);
     fields.value = propertyFields(allAttributes.value);
     metrics.value = DEFAULT_METRIC_KEYS
-      .map((key) => USER_METRICS.find((metric) => metric.key === key))
+      .map((key) => userMetrics.value.find((metric) => metric.key === key))
       .filter((metric): metric is AnalysisMetricMeta => Boolean(metric))
       .map((metric, index) => fromMeta(metric, index));
     userFilters.value = [];
     dims.value = [];
     const payEvent =
-      eventConfigs.value.find((event) => event.eventName === '$PayEvent')
+      eventConfigs.value.find(
+        (event) =>
+          event.eventName === '$PayEvent'
+          && (event.eventValueType === 'MONEY'
+            || (event.attributeIds || []).length > 0),
+      )
       || eventConfigs.value.find((event) => event.eventValueType === 'MONEY')
+      || eventConfigs.value.find((event) => event.eventName === '$PayEvent')
       || eventConfigs.value.find((event) => /pay/i.test(event.eventName));
-    payEventConfigId.value = payEvent ? String(payEvent.id) : '';
-    payAmountAttrId.value = defaultAmountAttrId(payEvent);
+    payEventConfigIds.value = payEvent ? [String(payEvent.id)] : [];
+    payAmountAttrId.value = defaultAmountAttrId(payEvent ? [payEvent] : []);
     const profileDefaults = ['$user_role', '$tenant_name', '$user_name']
       .map((name) => allAttributes.value.find((attr) => attr.name === name))
       .filter((attr): attr is EventAttributeItem => Boolean(attr))
@@ -528,8 +540,8 @@ async function loadSources() {
           .filter((field) => field.dataType !== 'DATE')
           .slice(0, 3)
           .map((field) => field.field.id);
-    retentionEventConfigId.value = '';
-    retentionWindows.value = [7, 14, 30, 180, 365];
+    retentionEventConfigIds.value = [];
+    retentionWindows.value = [1, 2, 3, 4, 5, 6, 7, 14, 30, 180, 365];
     activeTab.value = 'retention';
     result.value = null;
   } finally {
@@ -542,11 +554,15 @@ function onProjectChange() {
 }
 
 function onPayEventChange(value: unknown) {
-  const event = eventConfigs.value.find(
-    (item) => String(item.id) === String(value ?? ''),
+  const ids = Array.isArray(value) ? value.map(String) : [];
+  payEventConfigIds.value = ids;
+  const events = eventsByIds(ids);
+  const allowed = new Set(
+    eventsBoundAttributes(events).map((attr) => String(attr.id)),
   );
-  payEventConfigId.value = event ? String(event.id) : '';
-  payAmountAttrId.value = defaultAmountAttrId(event);
+  if (!allowed.has(payAmountAttrId.value)) {
+    payAmountAttrId.value = defaultAmountAttrId(events);
+  }
 }
 
 function onMetricMetaChange(index: number, metaKey: string) {
@@ -559,7 +575,7 @@ function onMetricMetaChange(index: number, metaKey: string) {
 
 function addMetric() {
   const used = new Set(metrics.value.map((metric) => metric.metaKey));
-  const metric = USER_METRICS.find((item) => !used.has(item.key)) || USER_METRICS[0];
+  const metric = userMetrics.value.find((item) => !used.has(item.key)) || userMetrics.value[0];
   if (!metric) return;
   metrics.value = [...metrics.value, fromMeta(metric, metrics.value.length)];
 }
@@ -600,9 +616,7 @@ function buildInsights(): UserAnalysisInsights {
     .map((id) => allAttributes.value.find((attr) => String(attr.id) === id))
     .filter((attr): attr is EventAttributeItem => Boolean(attr))
     .map(attributeField);
-  const conversionEventIds = payEventConfigId.value
-    ? [payEventConfigId.value]
-    : [];
+  const conversionEventIds = [...payEventConfigIds.value];
   return {
     attribution: {
       acquisition: 'FIRST',
@@ -621,12 +635,10 @@ function buildInsights(): UserAnalysisInsights {
     },
     retention: {
       cohortUnit: 'DAY',
-      eventConfigIds: retentionEventConfigId.value
-        ? [retentionEventConfigId.value]
-        : [],
+      eventConfigIds: [...retentionEventConfigIds.value],
       windows: retentionWindows.value.length
         ? retentionWindows.value
-        : [7, 14, 30, 180, 365],
+        : [1, 2, 3, 4, 5, 6, 7, 14, 30, 180, 365],
     },
     value: payAmountInsight.value,
   };
@@ -692,10 +704,10 @@ function buildTemplateData() {
       highValueThreshold: highValueThreshold.value,
       metrics: metrics.value,
       payAmountAttrId: payAmountAttrId.value,
-      payEventConfigId: payEventConfigId.value,
+      payEventConfigIds: payEventConfigIds.value,
       profileAttrIds: profileAttrIds.value,
       projectId: projectId.value,
-      retentionEventConfigId: retentionEventConfigId.value,
+      retentionEventConfigIds: retentionEventConfigIds.value,
       retentionWindows: retentionWindows.value,
       userFilters: userFilters.value,
       userScope: userScope.value,
@@ -729,21 +741,32 @@ async function handleUseTemplate(row: TemplateDto) {
     }),
   );
   dims.value = (config.dims || []).map((dim: any) => ({ ...dim }));
-  payEventConfigId.value = config.payEventConfigId ?? payEventConfigId.value;
-  const templatePayEvent = eventConfigs.value.find(
-    (event) => String(event.id) === payEventConfigId.value,
+  const templatePayIds = Array.isArray(config.payEventConfigIds)
+    ? config.payEventConfigIds.map(String)
+    : config.payEventConfigId
+      ? [String(config.payEventConfigId)]
+      : payEventConfigIds.value;
+  payEventConfigIds.value = templatePayIds.filter((id: string) =>
+    eventConfigs.value.some((event) => String(event.id) === id),
   );
+  const templatePayEvents = eventsByIds(payEventConfigIds.value);
   const allowedAmountIds = new Set(
-    eventBoundAttributes(templatePayEvent).map((attr) => String(attr.id)),
+    eventsBoundAttributes(templatePayEvents).map((attr) => String(attr.id)),
   );
   payAmountAttrId.value =
     config.payAmountAttrId && allowedAmountIds.has(String(config.payAmountAttrId))
       ? String(config.payAmountAttrId)
-      : defaultAmountAttrId(templatePayEvent);
+      : defaultAmountAttrId(templatePayEvents);
   highValueThreshold.value =
     config.highValueThreshold ?? highValueThreshold.value;
-  retentionEventConfigId.value =
-    config.retentionEventConfigId ?? retentionEventConfigId.value;
+  const templateRetentionIds = Array.isArray(config.retentionEventConfigIds)
+    ? config.retentionEventConfigIds.map(String)
+    : config.retentionEventConfigId
+      ? [String(config.retentionEventConfigId)]
+      : retentionEventConfigIds.value;
+  retentionEventConfigIds.value = templateRetentionIds.filter((id: string) =>
+    eventConfigs.value.some((event) => String(event.id) === id),
+  );
   retentionWindows.value = Array.isArray(config.retentionWindows)
     ? config.retentionWindows.map(Number).filter((item: number) => Number.isFinite(item))
     : retentionWindows.value;
@@ -868,6 +891,20 @@ function tierColor(tier?: null | string) {
   if (tier === 'MEDIUM') return 'blue';
   if (tier === 'LOW') return 'orange';
   return 'default';
+}
+
+function cleanUserDisplayName(value: unknown) {
+  const text = value === null || value === undefined ? '' : String(value).trim();
+  if (!text || text.startsWith('a:')) return '';
+  return text;
+}
+
+function userCardName(user: AnalysisUserItem) {
+  const name = cleanUserDisplayName(user.displayName);
+  if (name) return name;
+  if (user.userId) return user.userId;
+  if (user.anonymousId) return `匿名用户 ${String(user.anonymousId).slice(0, 8)}`;
+  return user.userKey || user.userUid;
 }
 
 function userAttributionText(user: AnalysisUserItem) {
@@ -1004,12 +1041,14 @@ onMounted(async () => {
               </div>
               <div class="config-grid">
                 <div class="config-field">
-                  <span class="config-label">付费事件</span>
+                  <span class="config-label">付费事件（可多选）</span>
                   <Select
-                    v-model:value="payEventConfigId"
+                    v-model:value="payEventConfigIds"
                     :options="eventOptions"
                     allow-clear
                     class="config-control"
+                    :max-tag-count="1"
+                    mode="multiple"
                     option-filter-prop="label"
                     placeholder="未配置付费口径"
                     show-search
@@ -1038,12 +1077,14 @@ onMounted(async () => {
                   />
                 </div>
                 <div class="config-field">
-                  <span class="config-label">回访事件</span>
+                  <span class="config-label">回访事件（可多选）</span>
                   <Select
-                    v-model:value="retentionEventConfigId"
+                    v-model:value="retentionEventConfigIds"
                     :options="eventOptions"
                     allow-clear
                     class="config-control"
+                    :max-tag-count="1"
+                    mode="multiple"
                     option-filter-prop="label"
                     placeholder="任意事件回访"
                     show-search
@@ -1055,7 +1096,7 @@ onMounted(async () => {
                     v-model:value="retentionWindows"
                     :options="retentionWindowOptions"
                     class="config-control"
-                    max-tag-count="responsive"
+                    :max-tag-count="1"
                     mode="multiple"
                   />
                 </div>
@@ -1066,7 +1107,7 @@ onMounted(async () => {
                   v-model:value="profileAttrIds"
                   :options="profileAttrOptions"
                   class="config-control"
-                  max-tag-count="responsive"
+                  :max-tag-count="1"
                   mode="multiple"
                   option-filter-prop="label"
                   placeholder="选择要分析的用户属性"
@@ -1074,8 +1115,9 @@ onMounted(async () => {
                 />
               </div>
               <div class="config-hint">
-                付费金额属性来自所选事件绑定的属性，未绑定时留空并使用 event_value；
-                不配置付费口径时，不计算付费用户、ARPU/ARPPU，不补 0。
+                业务口径决定衍生指标语义：付费事件/金额/门槛影响付费用户、ARPU/ARPPU、价值分层；
+                回访事件与留存窗口影响留存；画像属性影响画像分布。事件可多选并按所选事件合并计算。
+                付费金额属性来自所选事件绑定属性，未绑定时使用 event_value；当前周期无对应数据时保持空态/0。
               </div>
             </section>
 
@@ -1289,7 +1331,7 @@ onMounted(async () => {
           >
             <div class="user-head">
               <strong>
-                {{ item.displayName || item.userId || item.anonymousId || item.userKey || item.userUid }}
+                {{ userCardName(item) }}
               </strong>
               <Tag
                 v-if="activityTierText(item.activityTier)"
@@ -1318,7 +1360,11 @@ onMounted(async () => {
               来源 {{ userAttributionText(item) }}
             </div>
             <div class="user-sub">
-              <span>最近事件 {{ item.lastEventName || '—' }}</span>
+              <span v-if="item.lastEventName">最近事件 {{ item.lastEventName }}</span>
+              <span v-else-if="item.topEvents?.length">
+                高频事件 {{ item.topEvents[0]?.eventName }}
+              </span>
+              <span v-else>最近事件 —</span>
               <span v-if="item.lastPage">最近页面 {{ item.lastPage }}</span>
               <span v-if="item.payAmount !== null && item.payAmount !== undefined">
                 付费 {{ formatValue(item.payAmount) }}

@@ -63,6 +63,7 @@ interface EventMetricDraft {
 const projects = ref<Array<{ label: string; value: string }>>([]);
 const projectId = ref('');
 const events = ref<EventConfigItem[]>([]);
+const eventMetrics = ref<AnalysisMetricMeta[]>([]);
 const fields = ref<AnalysisFieldMeta[]>([]);
 const sourceLoading = ref(false);
 const querying = ref(false);
@@ -136,15 +137,7 @@ const eventOptions = computed(() =>
   })),
 );
 
-const EVENT_METRICS: AnalysisMetricMeta[] = [
-  { aggregation: 'COUNT', displayName: '总次数', key: 'event_total_count', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'COUNT_DISTINCT', displayName: '去重用户数', key: 'event_distinct_users', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'COUNT_PER_USER', displayName: '人均次数', key: 'event_avg_times_per_user', kind: 'DERIVED', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'SUM', displayName: '事件值 SUM', key: 'event_value_sum', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'AVG', displayName: '事件值 AVG', key: 'event_value_avg', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'P50', displayName: '事件值 P50', key: 'event_value_p50', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-  { aggregation: 'P90', displayName: '事件值 P90', key: 'event_value_p90', kind: 'ATOMIC', scope: 'EVENT', unit: 'NUMBER' },
-];
+
 
 const OPERATORS_BY_TYPE: Record<string, string[]> = {
   DATE: ['EQ', 'NE', 'GT', 'GTE', 'LT', 'LTE', 'BETWEEN', 'IS_NULL', 'IS_NOT_NULL'],
@@ -202,31 +195,28 @@ function propertyFields(attributes: EventAttributeItem[]) {
 }
 
 const metricOptions = computed(() =>
-  EVENT_METRICS.map((metric) => ({
+  eventMetrics.value.map((metric) => ({
     label: metric.displayName,
     value: metric.key,
   })),
 );
 
-const PROPERTY_METRIC_KEYS = new Set([
-  'event_value_avg',
-  'event_value_p50',
-  'event_value_p90',
-  'event_value_sum',
-]);
+const propertyMetrics = computed(() =>
+  eventMetrics.value.filter((metric) =>
+    ['AVG', 'P50', 'P90', 'SUM'].includes(String(metric.aggregation).toUpperCase()),
+  ),
+);
 
 const propertyMetricOptions = computed(() =>
-  EVENT_METRICS.filter((metric) => PROPERTY_METRIC_KEYS.has(metric.key)).map(
-    (metric) => ({
-      label: metric.displayName,
-      value: metric.key,
-    }),
-  ),
+  propertyMetrics.value.map((metric) => ({
+    label: metric.displayName,
+    value: metric.key,
+  })),
 );
 
 const metricMetaMap = computed(() => {
   const map = new Map<string, AnalysisMetricMeta>();
-  for (const metric of EVENT_METRICS) {
+  for (const metric of eventMetrics.value) {
     map.set(metric.key, metric);
   }
   return map;
@@ -269,9 +259,9 @@ function onMetricTargetChange(index: number, targetType: 'event' | 'property') {
   if (!current) return;
   const metric =
     targetType === 'property'
-      ? EVENT_METRICS.find((item) => item.key === current.metaKey && PROPERTY_METRIC_KEYS.has(item.key)) ||
-        EVENT_METRICS.find((item) => item.key === 'event_value_sum')
-      : EVENT_METRICS[0];
+      ? propertyMetrics.value.find((item) => item.key === current.metaKey) ||
+        propertyMetrics.value[0]
+      : eventMetrics.value[0];
   if (!metric) return;
   const field =
     targetType === 'property'
@@ -417,7 +407,7 @@ async function loadSources() {
   if (!projectId.value) return;
   sourceLoading.value = true;
   try {
-    const [eventResponse, attributeResponse] = await Promise.all([
+    const [eventResponse, attributeResponse, metricResponse] = await Promise.all([
       eventConfigApi.fetchGetEventConfigList({
         page: 1,
         pageSize: 9999,
@@ -432,20 +422,24 @@ async function loadSources() {
         projectId: projectId.value,
         type: '',
       }),
+      attributionAnalysisApi.fetchMetrics('EVENT'),
     ]);
     events.value = pickList<EventConfigItem>(eventResponse);
+    eventMetrics.value = pickList<AnalysisMetricMeta>(metricResponse);
     fields.value = [
       ...eventFieldOptions(events.value),
       ...propertyFields(pickList<EventAttributeItem>(attributeResponse)),
     ];
-    metrics.value = [
-      fromMeta(
-        EVENT_METRICS[0]!,
-        0,
-        events.value[0] ? String(events.value[0].id) : undefined,
-        'event',
-      ),
-    ];
+    metrics.value = eventMetrics.value[0]
+      ? [
+          fromMeta(
+            eventMetrics.value[0],
+            0,
+            events.value[0] ? String(events.value[0].id) : undefined,
+            'event',
+          ),
+        ]
+      : [];
     globalFilters.value = [];
     dims.value = [];
     result.value = null;
@@ -487,7 +481,7 @@ function onMetricMetaChange(index: number, metaKey: string) {
 function addMetric() {
   const used = new Set(metrics.value.map((metric) => metric.metaKey));
   const metric =
-    EVENT_METRICS.find((item) => !used.has(item.key)) || EVENT_METRICS[0];
+    eventMetrics.value.find((item) => !used.has(item.key)) || eventMetrics.value[0];
   if (!metric) return;
   const eventConfigId =
     metrics.value[metrics.value.length - 1]?.eventConfigId ||

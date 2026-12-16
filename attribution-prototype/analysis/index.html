@@ -877,10 +877,10 @@
                   <span class="count">留存 / 价值</span>
                 </div>
                 <div class="ua2-business-grid">
-                  <label class="ua2-business-field"><span>付费事件</span><select><option>用户付费</option><option>订单事件</option><option>未配置</option></select></label>
+                  <label class="ua2-business-field"><span>付费事件（可多选）</span><select><option>用户付费</option><option>订单事件</option><option>未配置</option></select></label>
                   <label class="ua2-business-field"><span>付费金额属性</span><select><option>付费总额(分)</option><option>event_value</option><option>订单金额</option></select></label>
                   <label class="ua2-business-field"><span>高价值门槛</span><input value="10000" /></label>
-                  <label class="ua2-business-field"><span>回访事件</span><select><option>任意事件</option><option>用户登录</option><option>用户付费</option></select></label>
+                  <label class="ua2-business-field"><span>回访事件（可多选）</span><select><option>任意事件</option><option>用户登录</option><option>用户付费</option></select></label>
                 </div>
                 <div class="option-group-label" style="margin-top:8px">留存窗口 · 首次活跃后 N 天回访</div>
                 <div class="ua2-window-row">
@@ -890,7 +890,7 @@
                   <button class="ua2-window active">180 日</button>
                   <button class="ua2-window active">365 日</button>
                 </div>
-                <div class="property-hint">付费金额属性来自所选事件绑定的属性；未绑定时留空并使用 event_value。未配置付费口径时不计算付费用户、ARPU/ARPPU；留存窗口超出分析期时标记数据不足，不补 0。</div>
+                <div class="property-hint">业务口径决定衍生指标：付费事件/金额/门槛影响付费与价值分层，回访事件/留存窗口影响留存，画像属性影响画像分布。事件可多选并按所选事件合并计算；付费金额属性来自所选事件绑定属性，未绑定时使用 event_value。未配置付费口径时不计算付费用户、ARPU/ARPPU；留存窗口超出分析期时标记数据不足，不补 0。</div>
               </section>
 
               <section class="config-section">

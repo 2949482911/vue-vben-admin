@@ -33,12 +33,20 @@ const loading = ref(false);
 const detailData = ref<UserDetailResponse | null>(null);
 const failed = ref(false);
 
+function cleanName(value: unknown) {
+  const text = value === null || value === undefined ? '' : String(value).trim();
+  if (!text || text.startsWith('a:')) return '';
+  return text;
+}
+
 const displayName = computed(() => {
+  if (props.user && !props.user.userId && props.user.anonymousId) {
+    return `匿名用户 ${String(props.user.anonymousId).slice(0, 8)}`;
+  }
   return (
-    detailData.value?.profile?.displayName ||
-    props.user?.displayName ||
+    cleanName(detailData.value?.profile?.displayName) ||
+    cleanName(props.user?.displayName) ||
     props.user?.userId ||
-    props.user?.anonymousId ||
     props.user?.userUid ||
     '用户'
   );
@@ -105,6 +113,21 @@ function tierColor(tier?: null | string) {
   return 'default';
 }
 
+function activityTierLabel(tier?: null | string) {
+  if (tier === 'HIGH') return '高活跃';
+  if (tier === 'MEDIUM') return '中活跃';
+  if (tier === 'LOW') return '低活跃';
+  return '';
+}
+
+function valueTierLabel(tier?: null | string) {
+  if (tier === 'HIGH') return '高价值';
+  if (tier === 'MEDIUM') return '中价值';
+  if (tier === 'LOW') return '低价值';
+  if (tier === 'NON_PAYER') return '未付费';
+  return '';
+}
+
 async function loadDetail() {
   if (!props.open || !props.user?.userUid || !props.projectId) return;
   loading.value = true;
@@ -156,16 +179,16 @@ watch(
           <div class="detail-name-row">
             <strong>{{ displayName }}</strong>
             <Tag
-              v-if="props.user?.activityTier"
-              :color="tierColor(props.user.activityTier)"
+              v-if="activityTierLabel(props.user?.activityTier)"
+              :color="tierColor(props.user?.activityTier)"
             >
-              {{ props.user.activityTier === 'HIGH' ? '高活跃' : props.user.activityTier === 'MEDIUM' ? '中活跃' : '低活跃' }}
+              {{ activityTierLabel(props.user?.activityTier) }}
             </Tag>
             <Tag
-              v-if="(detailData?.value?.valueTier || props.user?.valueTier)"
+              v-if="valueTierLabel(detailData?.value?.valueTier || props.user?.valueTier)"
               :color="tierColor(detailData?.value?.valueTier || props.user?.valueTier)"
             >
-              {{ detailData?.value?.valueTier || props.user?.valueTier }}
+              {{ valueTierLabel(detailData?.value?.valueTier || props.user?.valueTier) }}
             </Tag>
           </div>
           <div class="detail-id-row">

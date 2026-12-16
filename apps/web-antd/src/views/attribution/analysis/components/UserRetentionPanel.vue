@@ -9,7 +9,7 @@ const props = defineProps<{
   retention?: null | UserRetentionInsight;
 }>();
 
-const DEFAULT_WINDOWS = [7, 14, 30, 180, 365];
+const DEFAULT_WINDOWS = [1, 2, 3, 4, 5, 6, 7, 14, 30, 180, 365];
 
 const windows = computed(() => {
   const configured = props.retention?.windows?.filter((item) => Number.isFinite(item));
