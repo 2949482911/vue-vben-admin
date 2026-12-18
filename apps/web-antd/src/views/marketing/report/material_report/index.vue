@@ -211,24 +211,61 @@ function formatMetricValue(value: any) {
  * 素材报表接口额外返回 cname 中文名映射，优先用它匹配，命中不到时展示 —
  */
 const KPI_DEFINITIONS = [
-  { exclude: ['率'], keywords: ['消耗', 'cost', 'spend'], label: '消耗' },
-  { exclude: ['率', 'cost'], keywords: ['曝光', '展现', 'show', 'impression'], label: '曝光' },
   {
-    exclude: ['率', 'cost', 'ctr', 'rate'],
+    exclude: ['率', 'rate'],
+    keywords: ['消耗', 'cost', 'spend'],
+    label: '消耗',
+  },
+  {
+    exclude: ['率', 'rate', 'cost', 'spend'],
+    keywords: ['曝光', '展现', 'show', 'impression'],
+    label: '曝光',
+  },
+  {
+    exclude: ['率', 'cost', 'spend', 'ctr', 'rate', '曝光', '展现', 'show', 'impression'],
     keywords: ['点击', 'click'],
     label: '点击',
   },
-  { keywords: ['ctr', '点击率', '率'], label: 'CTR' },
+  {
+    keywords: ['ctr', '点击率', 'click_rate', 'clickrate', 'click_through', 'click-through'],
+    label: 'CTR',
+  },
 ];
 
-/** 从合计行里解析指标值：先精确匹配字段名/中文名，再按关键字包含匹配 */
+/** 归因事件指标不能参与顶部固定媒体 KPI（消耗/曝光/点击/CTR）匹配 */
+const ATTRIBUTION_METRIC_TOKENS = [
+  '归因',
+  '未匹配',
+  '回传',
+  '质量分',
+  '平均点击',
+  '时延',
+  'attr_',
+  'attribution',
+  'attributed',
+  'unmatched',
+  'match_rate',
+  'callback_success',
+  'conversion_count',
+  'conversion_value',
+  'quality_score',
+  'avg_delay',
+  'delay_seconds',
+];
+
+function isAttributionMetric(...names: string[]) {
+  const text = names.join(' ').toLowerCase();
+  return ATTRIBUTION_METRIC_TOKENS.some((token) => text.includes(token.toLowerCase()));
+}
+
+/** 从合计行里解析指标值：先精确匹配字段名/中文名，再按关键字包含匹配；只匹配媒体指标 */
 function resolveSummaryEntry(
   summary: Record<string, any>,
   definition: (typeof KPI_DEFINITIONS)[number],
   usedKeys: Set<string>,
 ) {
   const entries = Object.entries(summary).filter(
-    ([key]) => key !== 'seq' && !usedKeys.has(key),
+    ([key]) => key !== 'seq' && !usedKeys.has(key) && !isAttributionMetric(key, cnameMap.value[key] ?? ''),
   );
   for (const exact of [true, false]) {
     for (const [key, value] of entries) {

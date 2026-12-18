@@ -199,6 +199,88 @@
     .page { height: auto; overflow: visible; }
     .ops-summary, .adapter-grid { grid-template-columns: minmax(0, 1fr); }
   }
+
+  /* ---- Phase 3 prototype additions ---- */
+  .proto-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: var(--shadow); }
+  .proto-tabs .label { margin-right: 2px; color: var(--muted); font-size: 10px; }
+  .proto-tab { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #475467; font-size: 11px; }
+  .proto-tab:hover { border-color: #c8d2df; }
+  .proto-tab.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 600; }
+  .proto-tabs .hint { margin-left: auto; font-size: 9.5px; color: var(--muted); }
+  .proto-view { display: flex; flex-direction: column; gap: 12px; }
+  .proto-view.hidden { display: none !important; }
+  .p3-grid-2 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 12px; }
+  .p3-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; }
+  .p3-form-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .p3-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .p3-field > span { color: var(--muted); font-size: 9.5px; }
+  .p3-field input, .p3-field select, .p3-field textarea { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 7px; background: #fff; color: #344054; font-size: 11px; outline: none; }
+  .p3-field textarea { height: auto; min-height: 58px; padding: 7px 8px; resize: vertical; }
+  .p3-field.full { grid-column: 1 / -1; }
+  .p3-check-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .p3-check { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #fbfcfe; color: #475467; font-size: 10px; }
+  .p3-check input { accent-color: var(--primary); }
+  .p3-check.active { color: var(--primary-dark); border-color: var(--primary-border); background: var(--primary-soft); }
+  .p3-section-card { padding: 13px 14px; }
+  .p3-section-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+  .p3-section-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+  .p3-section-head p { margin: 3px 0 0; font-size: 9.5px; line-height: 1.55; color: var(--muted); }
+  .p3-note { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #f7f9fc; color: var(--muted); font-size: 9.5px; line-height: 1.6; }
+  .p3-note.amber { background: #fffaf0; border-color: #f2d8a5; color: #8a5a0a; }
+  .p3-note.green { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-dark); }
+  .p3-toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; padding: 10px 12px; }
+  .p3-toolbar select, .p3-toolbar input { height: 29px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #475467; font-size: 10.5px; outline: none; }
+  .p3-toolbar .grow { flex: 1; }
+  .p3-table th, .p3-table td { padding: 8px 9px; font-size: 10px; }
+  .p3-table td { vertical-align: top; }
+  .p3-table tbody tr { cursor: default; }
+  .p3-table tbody tr.clickable { cursor: pointer; }
+  .p3-table tbody tr.clickable:hover { background: #f8fbfa; }
+  .p3-tag { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 5px; font-size: 8.5px; font-weight: 550; white-space: nowrap; }
+  .p3-tag.green { color: var(--primary-dark); background: var(--primary-soft); }
+  .p3-tag.blue { color: #1d4ed8; background: var(--blue-soft); }
+  .p3-tag.amber { color: var(--amber); background: var(--amber-soft); }
+  .p3-tag.red { color: var(--red); background: var(--red-soft); }
+  .p3-tag.gray { color: #667085; background: #f2f4f7; }
+  .p3-tag.violet { color: var(--violet); background: var(--violet-soft); }
+  .p3-modal-overlay { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; padding: 24px; background: rgba(15,23,42,.3); backdrop-filter: blur(2px); }
+  .p3-modal-overlay.hidden { display: none !important; }
+  .p3-modal { width: min(720px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 70px -28px rgba(15,23,42,.45); }
+  .p3-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .p3-modal-head h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  .p3-modal-head p { margin: 4px 0 0; font-size: 10px; color: var(--muted); }
+  .p3-modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .p3-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); background: #fbfcfe; }
+  .p3-formula { min-width: 240px; max-width: 330px; white-space: normal; line-height: 1.5; color: #526071; }
+  .p3-drawer-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 18px; }
+  .p3-snapshot { padding: 10px 11px; border: 1px solid var(--primary-border); border-radius: 9px; background: linear-gradient(135deg, rgba(15,157,110,.08), #fff 72%); }
+  .p3-snapshot.legacy { border-color: #f2d8a5; background: #fffaf0; }
+  .p3-snapshot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 10.5px; font-weight: 600; }
+  .p3-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; font-size: 9.5px; color: var(--muted); }
+  .p3-kv b { color: #344054; font-weight: 550; }
+  .p3-diff-table th, .p3-diff-table td { padding: 7px 8px; font-size: 9.5px; white-space: normal; }
+  .p3-diff-table td.old { color: #98a2b3; }
+  .p3-diff-table td.new { color: #344054; font-weight: 550; }
+  .p3-diff-changed { background: #f6fbf8; }
+  .p3-report-sample { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .p3-sample-copy { padding: 8px 9px; border: 1px dashed var(--border-strong); border-radius: 8px; background: #fbfcfe; font-size: 9.5px; color: var(--muted); line-height: 1.5; }
+  .p3-empty-state { display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; min-height: 160px; padding: 20px; border: 1px dashed var(--border-strong); border-radius: 10px; background: #fbfcfe; text-align: center; color: var(--muted); font-size: 10px; }
+  .p3-empty-state strong { color: #475467; font-size: 12px; }
+  .p3-metric-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .p3-metric-chip { height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #667085; font-size: 9.5px; }
+  .p3-metric-chip.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 550; }
+  .p3-metric-chip.media { color: #1d4ed8; background: var(--blue-soft); border-color: #c7d7ff; }
+  .p3-metric-chip.future { opacity: .55; border-style: dashed; }
+  .p3-rule-switch { display: inline-flex; align-items: center; gap: 5px; }
+  .p3-rule-switch input { accent-color: var(--primary); }
+  @media (max-width: 1100px) {
+    .p3-grid-2, .p3-form-grid.cols-3, .p3-report-sample { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .p3-grid-2, .p3-form-grid, .p3-form-grid.cols-3, .p3-report-sample { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .p3-tip { cursor: help; border-bottom: 1px dashed #98a2b3; }
 </style>
 </head>
 <body>
@@ -243,6 +325,15 @@
     </header>
 
     <div class="page">
+      <div class="proto-tabs">
+        <span class="label">阶段 3 原型评审</span>
+        <button class="proto-tab active" data-proto="callbacks">回传监控（阶段 2）</button>
+        <button class="proto-tab" data-proto="config">归因配置</button>
+        <button class="proto-tab" data-proto="results">归因结果</button>
+        <span class="hint">阶段 3 仅保留归因配置 / 归因结果原型；指标配置与广告报表复用现有页面，不新增原型或菜单</span>
+      </div>
+
+      <section class="proto-view" data-proto-view="callbacks">
       <div class="page-head">
         <div>
           <h1>回传监控</h1>
@@ -472,6 +563,117 @@
       <div class="alert-box" style="padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:#fbfcfe;color:#526071;font-size:10.5px;line-height:1.6">
         <b>页面归属说明</b>：原「回传监控」页升级为回传运营视图，保留回传任务与回传尝试日志数据，并补充适配器状态、重试可观测、告警配置与记录；不新增独立「回传运营」菜单。
       </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="config">
+        <div class="page-head">
+          <div>
+            <h1>归因配置</h1>
+            <p>归因配置列表 / 新增编辑抽屉新增「再归因与迟到窗口」；保存生成新配置版本，不新增菜单。</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-open-modal="p3-config-drawer">查看配置抽屉</button>
+            <button class="btn primary" data-open-modal="p3-config-drawer">+ 新增配置</button>
+          </div>
+        </div>
+        <div class="card p3-toolbar">
+          <select><option>旭日剧院</option><option>怒海短剧</option></select>
+          <select><option>全部模型</option><option>LAST_CLICK</option><option>FIRST_CLICK</option><option>TIME_DECAY</option></select>
+          <select><option>全部再归因状态</option><option>自动再归因：开启</option><option>自动再归因：关闭</option></select>
+          <span class="grow"></span>
+          <span class="chip green">当前生效版本 v4</span>
+        </div>
+        <div class="card table-card">
+          <div class="table-head">
+            <div><strong>归因配置列表</strong><div class="hint">列表展示自动再归因状态 / 迟到窗口；配置修改保存后生成新版本，历史版本保留</div></div>
+            <div class="actions"><span class="chip">共 3 条示意</span></div>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>配置名称 / 版本</th><th>归因模型</th><th>点击 / IP / 回传窗口</th><th>自动再归因</th><th>迟到窗口</th><th>触发场景</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr class="clickable" data-open-modal="p3-config-drawer">
+                  <td><div class="t-bold">主配置 <span class="p3-tag green">v4 · 当前生效</span></div><div class="t-sub">配置 ID 2133801001 · 更新 12-18 10:20</div></td>
+                  <td>LAST_CLICK</td><td>7 / 1 / 7 天</td><td><span class="p3-tag green">开启</span></td><td><span class="p3-tag blue">7 天</span></td>
+                  <td><div class="t-sub">配置/模型变更</div><div class="t-sub">迟到点击</div></td>
+                  <td><span class="p3-tag green">生效中</span></td><td><button class="btn small ghost">编辑</button></td>
+                </tr>
+                <tr class="clickable" data-open-modal="p3-config-drawer">
+                  <td><div class="t-bold">主配置 <span class="p3-tag gray">v3 · 历史</span></div><div class="t-sub">配置 ID 2131945673 · 更新 12-12 18:02</div></td>
+                  <td>LAST_CLICK</td><td>7 / 1 / 7 天</td><td><span class="p3-tag gray">关闭</span></td><td><span class="p3-tag blue">7 天</span></td>
+                  <td><div class="t-sub">手动发起</div></td><td><span class="p3-tag gray">历史版本</span></td><td><button class="btn small ghost">复制</button></td>
+                </tr>
+                <tr class="clickable" data-open-modal="p3-config-drawer">
+                  <td><div class="t-bold">自然补充规则 <span class="p3-tag gray">v2 · 归档</span></div><div class="t-sub">配置 ID 2131700001 · 更新 12-01 09:10</div></td>
+                  <td>FIRST_CLICK</td><td>7 / 1 / 3 天</td><td><span class="p3-tag gray">关闭</span></td><td><span class="p3-tag blue">7 天</span></td>
+                  <td><div class="t-sub">—</div></td><td><span class="p3-tag gray">已归档</span></td><td><button class="btn small ghost">查看</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span>保存配置生成新版本 · 历史版本保留 · 默认不重复回传</span><span>再归因与迟到窗口为阶段 3 新增配置组</span></div>
+        </div>
+        <div class="p3-note amber"><b>再归因口径</b>：迟到窗口默认 7 天；自动再归因默认关闭。开启后配置/模型变更或迟到点击自动生成重算批次；历史版本保留，默认不重复回传。</div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="results">
+        <div class="page-head">
+          <div>
+            <h1>归因结果</h1>
+            <p>工具栏新增批次 runId / 仅当前版本筛选与「发起再归因」；结果保留 runId、当前标识、as-of 配置快照与重算版本对比。</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-open-modal="p3-batch-drawer">重算批次</button>
+            <button class="btn primary" data-open-modal="p3-recalc-overlay">发起再归因</button>
+          </div>
+        </div>
+        <div class="card p3-toolbar">
+          <select><option>旭日剧院</option><option>怒海短剧</option></select>
+          <select><option>近 7 天</option><option>近 14 天</option><option>近 30 天</option></select>
+          <select><option>全部批次 runId</option><option>runId=2133807189062598658（当前）</option><option>runId=0（初始批次）</option></select>
+          <label class="p3-rule-switch"><input type="checkbox" checked /> 仅当前版本</label>
+          <input placeholder="事件名称" value="$OrderEvent" />
+          <select><option>全部模型</option><option>LAST_CLICK</option><option>FIRST_CLICK</option></select>
+          <span class="grow"></span>
+          <button class="btn small ghost" data-open-modal="p3-batch-drawer">重算批次</button>
+          <button class="btn small primary" data-open-modal="p3-recalc-overlay">发起再归因</button>
+        </div>
+        <div class="card table-card">
+          <div class="table-head">
+            <div><strong>归因结果列表</strong><div class="hint">增加 runId / 当前标识列；点击行查看 as-of 配置快照与重算历史 / 版本对比</div></div>
+            <div class="actions"><span class="chip">共 2 条示意</span></div>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>事件 / 时间</th><th>事件值</th><th>广告维度</th><th>匹配方式</th><th>runId</th><th>当前版本</th><th>回传状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr class="clickable" data-open-modal="p3-result-drawer">
+                  <td><div class="t-bold">$OrderEvent <span class="p3-tag blue">behavior</span></div><div class="t-sub mono">event_2131945673354043392 · 12-12 10:53:52</div></td>
+                  <td class="num">¥50.00</td>
+                  <td><div class="t-bold">巨量引擎 / campaign_A / creative_01</div><div class="t-sub">advertiser_1001 · adgroup_01 · material_01</div></td>
+                  <td><span class="p3-tag green">ID_MATCH</span><div class="t-sub">HIGH</div></td>
+                  <td class="mono">2133807189062598658</td>
+                  <td><span class="p3-tag green">当前 ✓</span></td>
+                  <td><span class="p3-tag amber">待回传</span><div class="t-sub">不重复回传策略</div></td>
+                  <td><button class="btn small ghost">详情 / 对比</button></td>
+                </tr>
+                <tr class="clickable" data-open-modal="p3-result-drawer">
+                  <td><div class="t-bold">$OrderEvent <span class="p3-tag blue">behavior</span></div><div class="t-sub mono">event_2131945673354043392 · 12-12 10:53:52</div></td>
+                  <td class="num">¥50.00</td>
+                  <td class="t-bold muted">未归因</td>
+                  <td><span class="p3-tag gray">NO_MATCH</span><div class="t-sub">—</div></td>
+                  <td class="mono">0</td>
+                  <td><span class="p3-tag gray">历史版本</span></td>
+                  <td><span class="p3-tag gray">未回传</span></td>
+                  <td><button class="btn small ghost">详情 / 对比</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span>旧 run 结果保留用于版本对比；runId=0 表示初始批次</span><span>重算默认不重复回传，回传按新结果策略触发</span></div>
+        </div>
+      </section>
+
     </div>
   </div>
 </div>
@@ -513,6 +715,202 @@
         <pre class="code-block" id="ops-detail-response">{}</pre>
       </div>
       <div class="ops-alert-advice" id="ops-detail-advice"><b>处理建议</b>：等待自动重试；若连续失败达到 3/3 次将进入死信并触发告警，请检查媒体通道与 token。</div>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="p3-config-drawer">
+  <div class="compare-drawer" style="width:640px">
+    <div class="compare-head">
+      <div>
+        <h3>新增 / 编辑归因配置</h3>
+        <p>保存后生成新的配置版本，历史版本保留；阶段 3 新增「再归因与迟到窗口」配置组</p>
+      </div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>基础配置</h3><p>版本 v4 将基于当前生效 v3 修改生成</p></div><span class="chip">版本递增</span></div>
+        <div class="p3-form-grid">
+          <label class="p3-field full"><span>配置名称</span><input value="主配置（旭日剧院 · 归因）" /></label>
+          <label class="p3-field"><span>归因模型</span><select><option>LAST_CLICK</option><option>FIRST_CLICK</option><option>TIME_DECAY</option></select></label>
+          <label class="p3-field"><span>模型权重/衰减（如适用）</span><input value="7 天半衰" /></label>
+          <label class="p3-field"><span>点击窗口（天）</span><input value="7" /></label>
+          <label class="p3-field"><span>IP 匹配窗口（天）</span><input value="1" /></label>
+          <label class="p3-field"><span>回传窗口（天）</span><input value="7" /></label>
+        </div>
+      </div>
+
+      <div class="card p3-section-card" style="border-color:var(--primary-border);background:linear-gradient(135deg,rgba(15,157,110,.05),#fff 72%)">
+        <div class="p3-section-head">
+          <div><h3>再归因与迟到窗口</h3><p>控制配置/模型变更、迟到点击触发的再归因范围；保存配置生成新版本</p></div>
+          <span class="chip green">阶段 3 新增</span>
+        </div>
+        <div class="p3-form-grid">
+          <label class="p3-field"><span>迟到窗口天数（默认 7 天）</span><input id="p3-late-days" value="7" /></label>
+          <label class="p3-field"><span>自动再归因</span>
+            <span class="p3-check" id="p3-auto-wrap"><input id="p3-auto-reattr" type="checkbox" /> 开启自动再归因（默认关）</span>
+          </label>
+        </div>
+        <div class="p3-note amber" style="margin-top:9px">开启后：配置/模型变更或迟到点击将自动生成重算批次；历史版本保留，<b>默认不重复回传</b>。关闭时仅支持手动发起再归因。</div>
+        <div class="p3-field" style="margin-top:9px"><span>触发场景（多选）</span>
+          <div class="p3-check-grid">
+            <label class="p3-check active"><input type="checkbox" checked /> 配置 / 模型变更</label>
+            <label class="p3-check active"><input type="checkbox" checked /> 迟到点击</label>
+            <label class="p3-check"><input type="checkbox" /> 手动发起</label>
+          </div>
+        </div>
+        <label class="p3-field" style="margin-top:9px"><span>重算窗口说明</span>
+          <textarea>仅重算迟到窗口内受影响事件；历史 run 结果保留用于对比；默认不重复回传，如需重传按新结果策略人工/告警触发。</textarea>
+        </label>
+        <div class="p3-note" style="margin-top:9px"><b>窗口口径</b>：迟到窗口按事件发生时间与归因计算时间差判定；超过迟到窗口的迟到点击不自动触发再归因。</div>
+      </div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>取消</button>
+      <button class="btn primary" id="p3-config-save">保存并生成新版本</button>
+    </div>
+  </div>
+</div>
+
+<div class="p3-modal-overlay hidden" id="p3-recalc-overlay">
+  <div class="p3-modal">
+    <div class="p3-modal-head">
+      <div><h3>发起再归因</h3><p>生成新的重算批次 runId；旧 run 结果保留用于版本对比，默认不重复回传</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-modal-body">
+      <div class="p3-form-grid">
+        <label class="p3-field"><span>日期范围</span><input value="2026-12-01 ~ 2026-12-17" /></label>
+        <label class="p3-field"><span>触发原因</span><select><option>手动发起</option><option>配置 / 模型变更</option><option>迟到点击补算</option></select></label>
+        <label class="p3-field"><span>归因配置版本</span><select><option>v4（当前生效 · LAST_CLICK）</option><option>v3（历史 · LAST_CLICK）</option><option>v2（历史 · FIRST_CLICK）</option></select></label>
+        <label class="p3-field"><span>归因模型覆盖</span><select><option>沿用配置版本</option><option>LAST_CLICK</option><option>FIRST_CLICK</option><option>TIME_DECAY</option></select></label>
+        <div class="p3-field full"><span>事件配置（多选）</span>
+          <div class="p3-check-grid">
+            <label class="p3-check active"><input type="checkbox" checked /> $OrderEvent</label>
+            <label class="p3-check active"><input type="checkbox" checked /> $PayEvent</label>
+            <label class="p3-check active"><input type="checkbox" checked /> $AppView</label>
+            <label class="p3-check active"><input type="checkbox" checked /> $PageStay</label>
+            <label class="p3-check"><input type="checkbox" /> $UserRegister</label>
+            <label class="p3-check"><input type="checkbox" /> $UserClick</label>
+          </div>
+        </div>
+      </div>
+      <div class="p3-note green">
+        <b>影响事件数预览（示意）</b>：预计影响事件 <b>12,860</b> · 当前有效结果 11,240 · 新增迟到匹配 1,620 · 预计生成新 runId <span class="mono">2133807189062598658</span>
+      </div>
+      <div class="p3-note amber">确认后将创建再归因批次（PENDING/ RUNNING → SUCCESS）。旧版本结果保留，可在「重算批次 → 查看差异」查看旧结果 vs 新结果；<b>默认不重复回传</b>。</div>
+      <div class="p3-report-sample">
+        <div class="p3-sample-copy"><b>数据范围</b><br/>项目 + 时间范围 + 所选事件</div>
+        <div class="p3-sample-copy"><b>快照</b><br/>按结果保存 as-of 配置快照</div>
+        <div class="p3-sample-copy"><b>回传策略</b><br/>默认不重复回传</div>
+        <div class="p3-sample-copy"><b>版本保留</b><br/>旧 run 结果不删除</div>
+      </div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>取消</button>
+      <button class="btn primary" id="p3-recalc-confirm">确认发起再归因</button>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="p3-batch-drawer">
+  <div class="compare-drawer" style="width:760px">
+    <div class="compare-head">
+      <div><h3>重算批次</h3><p>归因结果页工具栏 / 批次抽屉：runId、状态、范围、变更数、操作人、时间与差异入口</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="p3-note">批次状态：PENDING 等待中 / RUNNING 计算中 / SUCCESS 成功 / FAILED 失败；旧 run 结果保留用于版本对比。</div>
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="p3-table">
+            <thead><tr><th>runId</th><th>状态</th><th>范围</th><th>变更数</th><th>操作人</th><th>时间</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="mono">2133807189062598658<div class="t-sub">当前生效</div></td>
+                <td><span class="p3-tag green">SUCCESS</span></td>
+                <td>12-01 ~ 12-17 · 4 事件</td>
+                <td class="num">1,620</td><td>超级管理员</td><td class="mono">12-18 10:20:11</td>
+                <td><button class="btn small ghost" data-open-modal="p3-result-drawer">查看差异</button></td>
+              </tr>
+              <tr>
+                <td class="mono">2133807000000000001<div class="t-sub">迟到窗口自动触发</div></td>
+                <td><span class="p3-tag blue">RUNNING</span></td>
+                <td>12-16 ~ 12-17 · 2 事件</td>
+                <td class="num">—</td><td>system</td><td class="mono">12-18 10:25:40</td>
+                <td><button class="btn small ghost" data-open-modal="p3-result-drawer">查看差异</button></td>
+              </tr>
+              <tr>
+                <td class="mono">2133806999999999999<div class="t-sub">配置变更自动触发</div></td>
+                <td><span class="p3-tag amber">PENDING</span></td>
+                <td>12-15 ~ 12-17 · 全事件</td>
+                <td class="num">—</td><td>system</td><td class="mono">12-18 10:28:02</td>
+                <td><button class="btn small ghost" data-open-modal="p3-result-drawer">查看差异</button></td>
+              </tr>
+              <tr>
+                <td class="mono">2133806500000000000<div class="t-sub">手动发起</div></td>
+                <td><span class="p3-tag red">FAILED</span></td>
+                <td>12-10 ~ 12-15 · 3 事件</td>
+                <td class="num">0</td><td>超级管理员</td><td class="mono">12-17 18:04:22</td>
+                <td><button class="btn small ghost" data-open-modal="p3-result-drawer">查看差异</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="p3-note amber"><b>失败处理建议</b>：FAILED 批次可保留失败原因与范围快照；确认无并发写入后重新发起新 runId，不在旧 run 上覆盖结果。</div>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="p3-result-drawer">
+  <div class="compare-drawer" style="width:780px">
+    <div class="compare-head">
+      <div><h3>归因详情 · as-of 快照与重算对比</h3><p>事件 $OrderEvent · event_2131945673354043392 · 12-12 10:53:52</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="compare-meta-row">
+        <span class="chip green">当前版本</span>
+        <span class="chip blue">runId 2133807189062598658</span>
+        <span class="chip amber">待回传</span>
+        <span class="chip">event_value ¥50.00</span>
+      </div>
+
+      <div class="p3-snapshot">
+        <div class="p3-snapshot-head"><span>配置快照（as-of · 按结果保存）</span><span class="chip green">有快照</span></div>
+        <div class="p3-kv">
+          <span>配置版本 <b>v4 · LAST_CLICK</b></span><span>点击窗口 <b>7 天</b></span>
+          <span>IP 窗口 <b>1 天</b></span><span>回传窗口 <b>7 天</b></span>
+          <span>模型变更 <b>迟到点击补算 · 不重复回传</b></span><span>快照时间 <b>12-18 10:20:11</b></span>
+        </div>
+      </div>
+      <div class="p3-snapshot legacy">
+        <div class="p3-snapshot-head"><span>旧数据无快照示例</span><span class="chip amber">无 as-of 快照</span></div>
+        <div class="p3-kv">
+          <span>结果来源 <b>runId=0 初始批次</b></span><span>配置版本 <b>不可追溯 · 仅展示当前配置</b></span>
+          <span>说明 <b>旧数据无快照时展示「无快照」，不伪造历史配置</b></span>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-head"><div><strong>重算历史 / 版本对比</strong><div class="hint">旧结果 vs 新结果（同一 eventId）：matchType / clickId / 广告维度 / 转化价值 / 回传状态</div></div><span class="chip amber">4 项变更</span></div>
+        <div class="table-wrap">
+          <table class="p3-table p3-diff-table">
+            <thead><tr><th>字段</th><th>旧结果（runId=0）</th><th>新结果（当前 runId）</th><th>变更</th></tr></thead>
+            <tbody>
+              <tr class="p3-diff-changed"><td class="t-bold">matchType</td><td class="old">NO_MATCH</td><td class="new">ID_MATCH</td><td><span class="p3-tag green">变更</span></td></tr>
+              <tr class="p3-diff-changed"><td class="t-bold">clickId</td><td class="old">—</td><td class="new mono">444899482223362462</td><td><span class="p3-tag green">变更</span></td></tr>
+              <tr class="p3-diff-changed"><td class="t-bold">广告维度</td><td class="old">—</td><td class="new">巨量引擎 / campaign_A / adgroup_01 / creative_01 / material_01</td><td><span class="p3-tag green">变更</span></td></tr>
+              <tr><td class="t-bold">转化价值</td><td class="old">¥50.00</td><td class="new">¥50.00</td><td><span class="p3-tag gray">未变</span></td></tr>
+              <tr class="p3-diff-changed"><td class="t-bold">回传状态</td><td class="old">未回传</td><td class="new">待回传（不重复回传策略）</td><td><span class="p3-tag amber">策略变更</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-foot"><span>旧结果保留用于版本对比；重算不覆盖旧 run 结果</span><span>回传默认不重复</span></div>
+      </div>
+      <div class="p3-note"><b>重算历史</b>：runId=0（初始结果） → runId=2133807189062598658（迟到点击补算 · SUCCESS · 操作人 超级管理员 · 12-18 10:20:11）；本事件由「未匹配」变更为「ID_MATCH」。</div>
     </div>
   </div>
 </div>
@@ -619,6 +1017,84 @@
   $$('[data-export-scope]').forEach(btn => btn.addEventListener('click', () => {
     toast(`导出任务已提交：${btn.dataset.exportScope}（CSV），请前往下载中心查看`);
   }));
+})();
+</script>
+<script>
+(function () {
+  const $ = (s, root) => (root || document).querySelector(s);
+  const $$ = (s, root) => Array.from((root || document).querySelectorAll(s));
+  const toastEl = $('#toast');
+  function toast(text) {
+    if (!toastEl) return;
+    $('#toast-text').textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastEl._timer);
+    toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+  const VIEW_LABELS = {
+    callbacks: '回传监控',
+    config: '归因配置',
+    results: '归因结果'
+  };
+  function setProtoView(view) {
+    if (!VIEW_LABELS[view]) view = 'callbacks';
+    $$('.proto-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.proto === view));
+    $$('.proto-view').forEach(section => section.classList.toggle('hidden', section.dataset.protoView !== view));
+    const crumb = $('.crumb span');
+    if (crumb) crumb.textContent = VIEW_LABELS[view];
+    $('.page').scrollTop = 0;
+  }
+  $$('.proto-tab').forEach(btn => btn.addEventListener('click', () => setProtoView(btn.dataset.proto)));
+
+  function closeOverlay(el) { if (el) el.classList.add('hidden'); }
+  $$('[data-open-modal]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = document.getElementById(el.dataset.openModal);
+      if (target) target.classList.remove('hidden');
+    });
+  });
+  $$('[data-close-modal]').forEach(el => {
+    el.addEventListener('click', () => {
+      const overlay = el.closest('.compare-overlay, .p3-modal-overlay');
+      closeOverlay(overlay);
+    });
+  });
+  $$('.compare-overlay, .p3-modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeOverlay(overlay);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    $$('.compare-overlay, .p3-modal-overlay').forEach(overlay => {
+      if (!overlay.classList.contains('hidden')) closeOverlay(overlay);
+    });
+  });
+
+  const configSave = $('#p3-config-save');
+  if (configSave) {
+    configSave.addEventListener('click', () => {
+      const auto = $('#p3-auto-reattr')?.checked;
+      closeOverlay($('#p3-config-drawer'));
+      toast(`已保存并生成新配置版本 v4 · 自动再归因：${auto ? '开启' : '关闭'}`);
+    });
+  }
+  const autoCheckbox = $('#p3-auto-reattr');
+  if (autoCheckbox) {
+    autoCheckbox.addEventListener('change', () => {
+      const wrap = $('#p3-auto-wrap');
+      if (wrap) wrap.classList.toggle('active', autoCheckbox.checked);
+    });
+  }
+  const recalcConfirm = $('#p3-recalc-confirm');
+  if (recalcConfirm) {
+    recalcConfirm.addEventListener('click', () => {
+      closeOverlay($('#p3-recalc-overlay'));
+      toast('已创建再归因批次（示意）：runId=2133807189062598658 · 默认不重复回传');
+    });
+  }
+  setProtoView(new URLSearchParams(location.search).get('view') || 'callbacks');
 })();
 </script>
 </body>

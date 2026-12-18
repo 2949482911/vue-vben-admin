@@ -225,20 +225,48 @@ export interface AttributionConfigPageRequest extends PageRequestParams {
 }
 
 export interface AttributionConfigItem extends BaseItem {
-  name: string;
-  eventDisplayName: string;
-  attributionModel: string;
-  clickLookbackWindow: number;
-  exposureLookbackWindow: number;
-  ipLookbackWindow: number;
-  idMatchPriority: any;
+  autoReplayEnabled?: boolean | null;
+  autoReplayTriggers?: null | string[];
   callbackWindow: number;
-  isDefault: boolean;
+  clickLookbackWindow: number;
   description: string;
+  eventDisplayName: string;
+  exposureLookbackWindow: number;
+  idMatchPriority: any;
+  ipLookbackWindow: number;
+  isDefault: boolean;
+  lateWindowDays?: null | number;
+  name: string;
+  replayWindowDays?: null | number;
+  attributionModel: string;
   version: number;
 }
 
+export interface AttributionConfigVersionItem {
+  attributionModel?: null | string;
+  autoReplayEnabled?: null | boolean;
+  autoReplayTriggers?: null | string[];
+  callbackEvents?: null | any;
+  callbackWindow?: null | number;
+  clickLookbackWindow?: null | number;
+  configId?: null | number | string;
+  configVersion?: null | number;
+  createTime?: null | string;
+  exposureLookbackWindow?: null | number;
+  id: number | string;
+  idMatchPriority?: any;
+  ipLookbackWindow?: null | number;
+  isDefault?: null | boolean;
+  lateWindowDays?: null | number;
+  name?: null | string;
+  replayWindowDays?: null | number;
+}
+
 export interface CreateAttributionConfigRequest {
+  autoReplayEnabled?: boolean;
+  autoReplayTriggers?: string[];
+  lateWindowDays?: number;
+  replayWindowDays?: number;
   name: string;
   attributionModel: string;
   clickLookbackWindow: number;
@@ -346,7 +374,9 @@ export interface AttributionProjectOption {
 }
 
 export interface AttributionResultQuery extends PageRequestParams {
+  isCurrent?: boolean;
   projectId: string;
+  runId?: number | string;
   eventName?: string;
   campaignId?: string;
   adgroupId?: string;
@@ -384,6 +414,7 @@ export interface AttributionResultItem {
   callbackTime?: null | string;
   unmatchedReason?: null | string;
   isCurrent?: boolean;
+  runId?: null | number | string;
   createTime?: null | string;
 }
 
@@ -422,14 +453,22 @@ export interface AttributionMatchTrace {
 }
 
 export interface AttributionResultConfig {
+  attributionModel?: AttributionModel | null;
+  autoReplayEnabled?: null | boolean;
+  autoReplayTriggers?: null | string[];
+  callbackEvents?: null | any;
+  callbackWindow?: null | number;
+  clickWindow?: null | number;
   configId?: null | string;
   configName?: null | string;
   configVersion?: null | number | string;
-  clickWindow?: null | number;
+  exposureWindow?: null | number;
+  idMatchPriority?: any;
   ipWindow?: null | number;
-  callbackWindow?: null | number;
-  attributionModel?: AttributionModel | null;
+  lateWindowDays?: null | number;
   model?: AttributionModel | null;
+  replayWindowDays?: null | number;
+  snapshotAvailable?: null | boolean;
 }
 
 export type AttributionCallbackRetryState = 'DEAD' | 'RETRYING' | 'SUCCESS';
@@ -591,7 +630,27 @@ export interface AttributionExportRetryRequest {
   downloadCenterId: string;
 }
 
+export interface AttributionResultHistoryItem {
+  adgroupId?: null | string;
+  attributionModel?: null | string;
+  attributionTime?: null | string;
+  callbackStatus?: null | number;
+  campaignId?: null | string;
+  clickId?: null | string;
+  configVersion?: null | number | string;
+  creativeId?: null | string;
+  eventValue?: null | number | string;
+  isCurrent?: null | boolean;
+  matchType?: null | string;
+  materialId?: null | string;
+  promotionId?: null | string;
+  resultId?: null | number | string;
+  runId?: null | number | string;
+  timeDiffSeconds?: null | number;
+}
+
 export interface AttributionResultDetail {
+  history?: AttributionResultHistoryItem[];
   event: AttributionResultItem;
   click?: AttributionClickInfo | null;
   matchTrace: AttributionMatchTrace;
@@ -685,6 +744,98 @@ export interface AttributionQualitySummary {
   eventValue: number;
   avgClickToEventSeconds: number;
   unmatchedReasonCounts: Record<string, number>;
+}
+
+/* ==================== 阶段 3：再归因 / 重算批次 ==================== */
+
+export type AttributionReplayTriggerType =
+  | 'CONFIG_CHANGE'
+  | 'LATE_CLICK'
+  | 'MANUAL_REPLAY'
+  | 'MODEL_CHANGE';
+
+export type AttributionReplayRunState =
+  | 'FAILED'
+  | 'PARTIAL'
+  | 'PENDING'
+  | 'RUNNING'
+  | 'SUCCESS';
+
+export interface AttributionReplayRequest {
+  attributionModel?: string;
+  configId?: number | string;
+  configVersion?: number;
+  dateTimeRange: [string, string] | string[];
+  eventConfigIds?: string[];
+  projectId: string;
+  reason?: string;
+  triggerType?: AttributionReplayTriggerType;
+}
+
+export interface AttributionReplayPreviewResponse {
+  attributionEventCount?: null | number;
+  canReplay?: boolean;
+  eventCount?: null | number;
+  message?: null | string;
+}
+
+export interface AttributionReplayCreateResponse {
+  message?: null | string;
+  runId?: null | number | string;
+  runState?: null | string;
+}
+
+export interface AttributionReplayChangeItem {
+  eventId?: null | number | string;
+  eventName?: null | string;
+  newCallbackStatus?: null | number | string;
+  newCampaignId?: null | string;
+  newClickId?: null | string;
+  newEventValue?: null | number | string;
+  newMatchType?: null | string;
+  newResultId?: null | number | string;
+  newRunId?: null | number | string;
+  oldCallbackStatus?: null | number | string;
+  oldCampaignId?: null | string;
+  oldClickId?: null | string;
+  oldEventValue?: null | number | string;
+  oldMatchType?: null | string;
+  oldResultId?: null | number | string;
+  oldRunId?: null | number | string;
+}
+
+export interface AttributionReplayRunItem {
+  attributionConfigId?: null | number | string;
+  attributionModel?: null | string;
+  changedEvents?: null | number;
+  configVersion?: null | number;
+  createdAt?: null | string;
+  createUsername?: null | string;
+  dateTimeRange?: null | string[] | string;
+  errorMessage?: null | string;
+  eventConfigIds?: null | string[];
+  finishedAt?: null | string;
+  processedEvents?: null | number;
+  projectId?: null | number | string;
+  runId?: null | number | string;
+  runState?: AttributionReplayRunState | string | null;
+  runType?: null | string;
+  scopeSummary?: null | string;
+  startedAt?: null | string;
+  totalEvents?: null | number;
+  triggerType?: null | string;
+  changes?: AttributionReplayChangeItem[];
+}
+
+export interface AttributionReplayListQuery extends PageRequestParams {
+  projectId: string;
+  runState?: AttributionReplayRunState;
+  runType?: string;
+}
+
+export interface AttributionReplayDetailQuery {
+  projectId: string;
+  runId: number | string;
 }
 
 /* ==================== 事件中心 / 上报诊断（M1.5 P0） ==================== */

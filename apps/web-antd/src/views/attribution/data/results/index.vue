@@ -30,6 +30,8 @@ import {
   displayId,
   MATCH_TYPE_OPTIONS,
 } from '../../utils/display';
+import ReplayBatchDrawer from './ReplayBatchDrawer.vue';
+import ReplayCreateModal from './ReplayCreateModal.vue';
 import ResultDetailDrawer from './ResultDetailDrawer.vue';
 
 const { loadProjectOptions, projectId, projectSelectOptions } =
@@ -39,6 +41,8 @@ const summary = ref<AttributionResultSummary | null>(null);
 const detailOpen = ref(false);
 const activeEventId = ref('');
 const exporting = ref(false);
+const replayOpen = ref(false);
+const batchOpen = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -61,6 +65,28 @@ const formOptions: VbenFormProps = {
       formItemClass: spanClass,
       label: '项目',
       rules: 'required',
+    },
+    {
+      component: 'Input',
+      componentProps: { allowClear: true, placeholder: '批次 runId（留空查当前）' },
+      fieldName: 'runId',
+      formItemClass: spanClass,
+      label: 'runId',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: false,
+        options: [
+          { label: '仅当前版本', value: true },
+          { label: '全部版本', value: false },
+        ],
+        placeholder: '仅当前版本',
+      },
+      defaultValue: true,
+      fieldName: 'isCurrent',
+      formItemClass: spanClass,
+      label: '当前版本',
     },
     {
       component: 'Input',
@@ -186,6 +212,18 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
       title: '模型 / 配置',
     },
     {
+      field: 'runId',
+      slots: { default: 'runId' },
+      title: '批次 runId',
+      width: 150,
+    },
+    {
+      field: 'isCurrent',
+      slots: { default: 'current' },
+      title: '当前版本',
+      width: 100,
+    },
+    {
       field: 'callbackStatus',
       slots: { default: 'callback' },
       title: '回传',
@@ -203,6 +241,8 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
         }
         projectId.value = pid;
         const timeRange = (values.timeRange ?? []) as string[];
+        const runId = values.runId?.trim() || undefined;
+        const isCurrent = runId ? undefined : (values.isCurrent ?? true);
         const params = {
           adgroupId: values.adgroupId?.trim() || undefined,
           attributionModel: values.attributionModel as
@@ -214,11 +254,13 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
           campaignId: values.campaignId?.trim() || undefined,
           endTime: timeRange[1],
           eventName: values.eventName?.trim() || undefined,
+          isCurrent,
           matchType: values.matchType,
           materialId: values.materialId?.trim() || undefined,
           page: page.currentPage,
           pageSize: page.pageSize,
           projectId: pid,
+          runId,
           startTime: timeRange[0],
         };
         const [result, summaryResult] = await Promise.all([
@@ -254,6 +296,8 @@ async function exportResults() {
   const pid = String(values.projectId || projectId.value || '');
   if (!pid) return;
   const timeRange = (values.timeRange ?? []) as string[];
+  const runId = values.runId?.trim() || undefined;
+  const isCurrent = runId ? undefined : (values.isCurrent ?? true);
   exporting.value = true;
   try {
     const response = await attributionDataApi.fetchResultExport({
@@ -263,10 +307,12 @@ async function exportResults() {
       campaignId: values.campaignId?.trim() || undefined,
       endTime: timeRange[1],
       eventName: values.eventName?.trim() || undefined,
+      isCurrent,
       matchType: values.matchType,
       materialId: values.materialId?.trim() || undefined,
       page: 1,
       projectId: pid,
+      runId,
       startTime: timeRange[0],
     });
     notifyExportTask(response);
@@ -284,7 +330,7 @@ async function initProjectFilter() {
       fieldName: 'projectId',
     },
   ]);
-  const values = { projectId: projectId.value };
+  const values = { isCurrent: true, projectId: projectId.value };
   await gridApi.formApi?.setValues(values);
   gridApi.formApi?.setLatestSubmissionValues(values as any);
   gridApi.reload();
@@ -297,9 +343,15 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="results-page">
       <div class="page-head">
-        <Button :loading="exporting" :disabled="!projectId" @click="exportResults">
-          导出结果 CSV
-        </Button>
+        <div class="page-actions">
+          <Button :disabled="!projectId" @click="batchOpen = true">重算批次</Button>
+          <Button :disabled="!projectId" type="primary" @click="replayOpen = true">
+            发起再归因
+          </Button>
+          <Button :loading="exporting" :disabled="!projectId" @click="exportResults">
+            导出结果 CSV
+          </Button>
+        </div>
       </div>
 
       <AttributionKpiCards :summary="summary" />
@@ -347,6 +399,14 @@ onMounted(initProjectFilter);
             {{ configVersionLabel(row.configVersion, row.configName) }}
           </div>
         </template>
+        <template #runId="{ row }">
+          <span class="mono">{{ row.runId ?? '—' }}</span>
+        </template>
+        <template #current="{ row }">
+          <Tag :color="row.isCurrent ? 'green' : 'default'">
+            {{ row.isCurrent ? '当前 ✓' : '历史版本' }}
+          </Tag>
+        </template>
         <template #callback="{ row }">
           <Tag :color="callbackStatusMeta(row.callbackStatus).color">
             {{ callbackStatusMeta(row.callbackStatus).label }}
@@ -357,6 +417,15 @@ onMounted(initProjectFilter);
       <ResultDetailDrawer
         v-model:open="detailOpen"
         :event-id="activeEventId"
+        :project-id="projectId"
+      />
+      <ReplayCreateModal
+        v-model:open="replayOpen"
+        :project-id="projectId"
+        @created="() => { gridApi.reload(); batchOpen = true; }"
+      />
+      <ReplayBatchDrawer
+        v-model:open="batchOpen"
         :project-id="projectId"
       />
     </div>
@@ -370,6 +439,13 @@ onMounted(initProjectFilter);
   gap: 14px;
   height: 100%;
   min-height: 0;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 .page-head {

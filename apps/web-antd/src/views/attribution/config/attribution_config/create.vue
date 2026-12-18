@@ -92,6 +92,44 @@ const formSchema = [
       defaultValue: 30,
     },
   ]),
+  defineFormGroup('attribution-replay', '再归因与迟到窗口', [
+    {
+      component: 'InputNumber',
+      componentProps: { placeholder: `${$t('common.input')}`, min: 0 },
+      fieldName: 'lateWindowDays',
+      label: '迟到窗口天数',
+      defaultValue: 7,
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { placeholder: `${$t('common.input')}`, min: 0 },
+      fieldName: 'replayWindowDays',
+      label: '重算窗口天数',
+      defaultValue: 7,
+    },
+    {
+      component: 'Switch',
+      componentProps: { class: 'w-auto' },
+      fieldName: 'autoReplayEnabled',
+      label: '自动再归因',
+      defaultValue: false,
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        mode: 'multiple',
+        placeholder: '选择触发场景',
+        options: [
+          { label: '配置变更', value: 'CONFIG_CHANGE' },
+          { label: '模型变更', value: 'MODEL_CHANGE' },
+          { label: '迟到点击', value: 'LATE_CLICK' },
+        ],
+      },
+      fieldName: 'autoReplayTriggers',
+      label: '触发场景',
+      defaultValue: ['CONFIG_CHANGE', 'MODEL_CHANGE'],
+    },
+  ]),
   defineFormGroup('attribution-match', '匹配与说明', [
     {
       component: 'Textarea',
@@ -125,6 +163,12 @@ const [Form, formApi] = useVbenForm({
   layout: 'horizontal',
   handleSubmit: async (values) => {
     const formVal = trimStringEdges(values as Record<string, any>);
+    formVal.autoReplayEnabled = Boolean(formVal.autoReplayEnabled);
+    formVal.autoReplayTriggers = Array.isArray(formVal.autoReplayTriggers)
+      ? formVal.autoReplayTriggers
+      : ['CONFIG_CHANGE', 'MODEL_CHANGE'];
+    formVal.lateWindowDays = formVal.lateWindowDays ?? 7;
+    formVal.replayWindowDays = formVal.replayWindowDays ?? 7;
     formVal.idMatchPriority = preparedIdMatchPriority.value;
     const params = formVal as
       | CreateAttributionConfigRequest
@@ -191,7 +235,13 @@ const [Drawer, drawerApi] = useVbenDrawer<UpdateAttributionConfigRequest>({
           (data.idMatchPriority as Record<string, any>) || {};
         formApi.setValues({
           ...data,
+          autoReplayEnabled: data.autoReplayEnabled ?? false,
+          autoReplayTriggers: data.autoReplayTriggers?.length
+            ? data.autoReplayTriggers
+            : ['CONFIG_CHANGE', 'MODEL_CHANGE'],
           idMatchPriority: JSON.stringify(data.idMatchPriority || {}, null, 2),
+          lateWindowDays: data.lateWindowDays ?? 7,
+          replayWindowDays: data.replayWindowDays ?? 7,
         });
       } else {
         isUpdate.value = false;

@@ -7,6 +7,9 @@ import type {
   AttributionCallbackQuery,
   AttributionEventQuery,
   AttributionProjectOption,
+  AttributionReplayDetailQuery,
+  AttributionReplayListQuery,
+  AttributionReplayRequest,
   AttributionQualityQuery,
   AttributionRejectedQuery,
   AttributionResultDetail,
@@ -139,6 +142,14 @@ export const attributionDataApi = {
   }) => attributionQueryApi.fetchCallbackOpsSummary(params),
   fetchCallbackAdapters: (projectId: string) =>
     attributionQueryApi.fetchCallbackAdapters({ projectId }),
+  replayPreview: (data: AttributionReplayRequest) =>
+    attributionQueryApi.replayPreview(data),
+  replayCreate: (data: AttributionReplayRequest) =>
+    attributionQueryApi.replayCreate(data),
+  fetchReplayList: (params: AttributionReplayListQuery) =>
+    attributionQueryApi.fetchReplayList(params),
+  fetchReplayDetail: (params: AttributionReplayDetailQuery) =>
+    attributionQueryApi.fetchReplayDetail(params),
   fetchCallbackAlertConfig: (projectId: string) =>
     attributionQueryApi.fetchCallbackAlertConfig({ projectId }),
   saveCallbackAlertConfig: (data: AttributionCallbackAlertConfig) =>

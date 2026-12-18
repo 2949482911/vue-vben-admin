@@ -331,12 +331,17 @@ async function batchBindMetricGroup() {
     <Page content-class="p-5">
       <Grid>
         <template #action="{ row }">
-          <Button type="link" @click="openCreateModal(row)">
-            {{ $t("common.edit") }}
-          </Button>
-          <Button type="link" @click="handlerDelete(row)">
-            {{ $t("common.delete") }}
-          </Button>
+          <template v-if="row.isSystem && row.metricType === 3">
+            <Tag color="blue">系统事件指标 · 只读</Tag>
+          </template>
+          <template v-else>
+            <Button type="link" @click="openCreateModal(row)">
+              {{ $t("common.edit") }}
+            </Button>
+            <Button type="link" @click="handlerDelete(row)">
+              {{ $t("common.delete") }}
+            </Button>
+          </template>
         </template>
 
         <template #metricType="{row}">

@@ -18,6 +18,7 @@ import type {
   AttributionCallbackSummary,
   AttributionCallbackTemplateItem,
   AttributionConfigItem,
+  AttributionConfigVersionItem,
   AttributionConfigPageRequest,
   AttributionEventDetail,
   AttributionEventItem,
@@ -34,6 +35,12 @@ import type {
   AttributionResultItem,
   AttributionResultQuery,
   AttributionResultSummary,
+  AttributionReplayCreateResponse,
+  AttributionReplayDetailQuery,
+  AttributionReplayListQuery,
+  AttributionReplayPreviewResponse,
+  AttributionReplayRequest,
+  AttributionReplayRunItem,
   AttributionTemplateInitResult,
   AttributionTemplateStatus,
   AttributionTemplateSyncResult,
@@ -249,6 +256,13 @@ export const eventAttributeApi: EventAttributeApi = new EventAttributeApi(
  * 归因配置模板
  */
 class AttributionConfigApi extends BaseApi {
+  fetchConfigVersions(configId: string) {
+    return requestClient.get<AttributionConfigVersionItem[]>(
+      this.getServiceUrl('config/versions'),
+      { params: { configId } },
+    );
+  }
+
   fetchBatchOptions(data: BatchOptions) {
     return requestClient.post(this.getServiceUrl('config/batch_options'), data);
   }
@@ -333,6 +347,34 @@ export const sdkConfigApi = new SdkConfigApi('/platform/attribution_app');
  * 归因数据查询
  */
 class AttributionQueryApi extends BaseApi {
+
+  replayPreview(data: AttributionReplayRequest) {
+    return requestClient.post<AttributionReplayPreviewResponse>(
+      this.getServiceUrl('replay/preview'),
+      data,
+    );
+  }
+
+  replayCreate(data: AttributionReplayRequest) {
+    return requestClient.post<AttributionReplayCreateResponse>(
+      this.getServiceUrl('replay/create'),
+      data,
+    );
+  }
+
+  fetchReplayList(params: AttributionReplayListQuery) {
+    return requestClient.get<PageResult<AttributionReplayRunItem>>(
+      this.getServiceUrl('replay/list'),
+      { params },
+    );
+  }
+
+  fetchReplayDetail(params: AttributionReplayDetailQuery) {
+    return requestClient.get<AttributionReplayRunItem>(
+      this.getServiceUrl('replay/detail'),
+      { params },
+    );
+  }
 
   fetchCallbackOpsSummary(params: {
     endTime?: string;

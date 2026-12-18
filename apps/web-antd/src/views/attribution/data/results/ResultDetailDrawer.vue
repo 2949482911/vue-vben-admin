@@ -103,6 +103,111 @@ function money(value: null | number | string) {
 function prettyTime(value?: null | string) {
   return value ? String(value).replace('T', ' ').slice(0, 19) : '—';
 }
+
+const snapshotAvailable = computed(
+  () => detail.value?.config?.snapshotAvailable !== false,
+);
+const historyList = computed(() => detail.value?.history || []);
+const currentHistory = computed(
+  () =>
+    historyList.value.find((item) => item.isCurrent) ||
+    historyList.value.find(
+      (item) => String(item.runId ?? '') === String(detail.value?.event.runId ?? 'r-none'),
+    ) ||
+    historyList.value[0],
+);
+const previousHistory = computed(() => historyList.value.find((item) => !item.isCurrent));
+
+const TRIGGER_LABELS: Record<string, string> = {
+  CONFIG_CHANGE: '配置变更',
+  LATE_CLICK: '迟到点击',
+  MODEL_CHANGE: '模型变更',
+};
+
+function triggerText(triggers?: null | string[]) {
+  if (!triggers?.length) return '—';
+  return triggers.map((item) => TRIGGER_LABELS[item] || item).join(' / ');
+}
+
+function jsonText(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string') return value;
+  try {
+    const text = JSON.stringify(value);
+    return text.length > 180 ? `${text.slice(0, 180)}…` : text;
+  } catch {
+    return String(value);
+  }
+}
+
+function historyDims(item?: {
+  adgroupId?: null | string;
+  campaignId?: null | string;
+  creativeId?: null | string;
+  materialId?: null | string;
+  promotionId?: null | string;
+}) {
+  if (!item) return '—';
+  const values = [
+    item.campaignId,
+    item.adgroupId,
+    item.promotionId,
+    item.creativeId,
+    item.materialId,
+  ].filter(Boolean);
+  return values.length ? values.join(' / ') : '未归因';
+}
+
+function historyCallback(value?: null | number | string) {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = Number(value);
+  return Number.isFinite(num) ? callbackStatusMeta(num as any).label : String(value);
+}
+
+function historyValue(value?: null | number | string) {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = Number(value);
+  return Number.isFinite(num) ? money(num) : String(value);
+}
+
+const historyDiff = computed(() => {
+  const oldItem = previousHistory.value;
+  const curItem = currentHistory.value;
+  if (!oldItem || !curItem) return [];
+  return [
+    {
+      changed: oldItem.matchType !== curItem.matchType,
+      field: 'matchType',
+      newText: curItem.matchType || '—',
+      oldText: oldItem.matchType || '—',
+    },
+    {
+      changed: (oldItem.clickId || '') !== (curItem.clickId || ''),
+      field: 'clickId',
+      newText: displayId(curItem.clickId),
+      oldText: displayId(oldItem.clickId),
+    },
+    {
+      changed: historyDims(oldItem) !== historyDims(curItem),
+      field: '广告维度',
+      newText: historyDims(curItem),
+      oldText: historyDims(oldItem),
+    },
+    {
+      changed: historyValue(oldItem.eventValue) !== historyValue(curItem.eventValue),
+      field: '转化价值',
+      newText: historyValue(curItem.eventValue),
+      oldText: historyValue(oldItem.eventValue),
+    },
+    {
+      changed:
+        historyCallback(oldItem.callbackStatus) !== historyCallback(curItem.callbackStatus),
+      field: '回传状态',
+      newText: historyCallback(curItem.callbackStatus),
+      oldText: historyCallback(oldItem.callbackStatus),
+    },
+  ];
+});
 </script>
 
 <template>
@@ -184,7 +289,15 @@ function prettyTime(value?: null | string) {
           </section>
 
           <section class="panel">
-            <div class="panel-title">配置快照</div>
+            <div class="panel-title-row">
+              <div class="panel-title !mb-0">配置快照</div>
+              <Tag :color="snapshotAvailable ? 'green' : 'orange'">
+                {{ snapshotAvailable ? 'as-of 快照' : '无 as-of 快照' }}
+              </Tag>
+            </div>
+            <div v-if="!snapshotAvailable" class="snapshot-legacy-note">
+              历史快照缺失，展示当前配置（仅参考）
+            </div>
             <div class="info-grid">
               <div class="field">
                 <span>归因配置</span>
@@ -202,6 +315,7 @@ function prettyTime(value?: null | string) {
                 <b>
                   {{
                     detail.config?.model ||
+                    detail.config?.attributionModel ||
                     detail.event.attributionModel ||
                     '—'
                   }}
@@ -211,10 +325,31 @@ function prettyTime(value?: null | string) {
                 <span>配置 ID</span>
                 <b class="mono">{{ detail.config.configId }}</b>
               </div>
+              <div class="field">
+                <span>自动再归因</span>
+                <b>
+                  {{ detail.config?.autoReplayEnabled ? '开启' : '关闭' }}
+                </b>
+              </div>
+              <div class="field">
+                <span>触发场景</span>
+                <b>{{ triggerText(detail.config?.autoReplayTriggers) }}</b>
+              </div>
+              <div class="field full">
+                <span>idMatchPriority</span>
+                <b class="mono">{{ jsonText(detail.config?.idMatchPriority) }}</b>
+              </div>
+              <div class="field full">
+                <span>callbackEvents</span>
+                <b class="mono">{{ jsonText(detail.config?.callbackEvents) }}</b>
+              </div>
             </div>
             <div class="window-chips">
               <span class="window-chip">
                 点击窗口 <b>{{ detail.config?.clickWindow ?? '—' }} 天</b>
+              </span>
+              <span class="window-chip">
+                曝光窗口 <b>{{ detail.config?.exposureWindow ?? '—' }} 天</b>
               </span>
               <span class="window-chip">
                 IP 窗口 <b>{{ detail.config?.ipWindow ?? '—' }} 天</b>
@@ -222,9 +357,68 @@ function prettyTime(value?: null | string) {
               <span class="window-chip">
                 回传窗口 <b>{{ detail.config?.callbackWindow ?? '—' }} 天</b>
               </span>
+              <span class="window-chip">
+                迟到窗口 <b>{{ detail.config?.lateWindowDays ?? '—' }} 天</b>
+              </span>
+              <span class="window-chip">
+                重算窗口 <b>{{ detail.config?.replayWindowDays ?? '—' }} 天</b>
+              </span>
             </div>
           </section>
         </div>
+
+        <section v-if="historyList.length" class="panel">
+          <div class="panel-title-row">
+            <div class="panel-title !mb-0">重算历史 / 版本对比</div>
+            <span class="panel-hint">{{ historyList.length }} 个版本</span>
+          </div>
+          <div v-if="historyDiff.length" class="history-diff-wrap">
+            <table class="history-diff-table">
+              <thead>
+                <tr><th>字段</th><th>旧结果</th><th>新结果</th><th>变更</th></tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="row in historyDiff"
+                  :key="row.field"
+                  :class="{ changed: row.changed }"
+                >
+                  <td class="diff-field">{{ row.field }}</td>
+                  <td class="diff-old">{{ row.oldText }}</td>
+                  <td class="diff-new">{{ row.newText }}</td>
+                  <td>
+                    <Tag :color="row.changed ? 'green' : 'default'">
+                      {{ row.changed ? '变更' : '未变' }}
+                    </Tag>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="history-list">
+            <div
+              v-for="item in historyList"
+              :key="String(item.resultId ?? `${item.runId}-${item.attributionTime}`)"
+              :class="['history-item', { current: item.isCurrent }]"
+            >
+              <div class="history-head">
+                <span class="mono">runId {{ item.runId ?? '—' }}</span>
+                <Tag :color="item.isCurrent ? 'green' : 'default'">
+                  {{ item.isCurrent ? '当前 ✓' : '历史版本' }}
+                </Tag>
+                <span class="history-time">{{ prettyTime(item.attributionTime) }}</span>
+              </div>
+              <div class="history-meta">
+                <span>matchType <b>{{ item.matchType || '—' }}</b></span>
+                <span>clickId <b>{{ displayId(item.clickId) }}</b></span>
+                <span>广告维度 <b>{{ historyDims(item) }}</b></span>
+                <span>转化价值 <b>{{ historyValue(item.eventValue) }}</b></span>
+                <span>回传状态 <b>{{ historyCallback(item.callbackStatus) }}</b></span>
+                <span>模型 <b>{{ item.attributionModel || '—' }}</b></span>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <section class="panel">
           <div class="panel-title">点击匹配</div>
@@ -698,6 +892,106 @@ function prettyTime(value?: null | string) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.snapshot-legacy-note {
+  padding: 7px 9px;
+  margin-bottom: 8px;
+  font-size: 10px;
+  color: #b45309;
+  background: #fff7e8;
+  border: 1px solid #f5d9a6;
+  border-radius: 7px;
+}
+
+.history-diff-wrap,
+.history-list {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.history-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.history-diff-table th,
+.history-diff-table td {
+  padding: 7px 8px;
+  text-align: left;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.history-diff-table th {
+  font-size: 10px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 35%);
+}
+
+.history-diff-table tr.changed td {
+  background: hsl(var(--primary) / 8%);
+}
+
+.history-diff-table .diff-field {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.history-diff-table .diff-old {
+  color: hsl(var(--muted-foreground));
+}
+
+.history-diff-table .diff-new {
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.history-item {
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted) / 20%);
+}
+
+.history-item.current {
+  border-color: hsl(var(--primary) / 30%);
+  background: hsl(var(--primary) / 6%);
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.history-time {
+  margin-left: auto;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.history-meta b {
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+
 </style>
 
 <style scoped lang="scss">
@@ -705,4 +999,104 @@ function prettyTime(value?: null | string) {
   padding: 0 2px;
   margin-left: auto;
 }
+
+.snapshot-legacy-note {
+  padding: 7px 9px;
+  margin-bottom: 8px;
+  font-size: 10px;
+  color: #b45309;
+  background: #fff7e8;
+  border: 1px solid #f5d9a6;
+  border-radius: 7px;
+}
+
+.history-diff-wrap,
+.history-list {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.history-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.history-diff-table th,
+.history-diff-table td {
+  padding: 7px 8px;
+  text-align: left;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.history-diff-table th {
+  font-size: 10px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 35%);
+}
+
+.history-diff-table tr.changed td {
+  background: hsl(var(--primary) / 8%);
+}
+
+.history-diff-table .diff-field {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.history-diff-table .diff-old {
+  color: hsl(var(--muted-foreground));
+}
+
+.history-diff-table .diff-new {
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.history-item {
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted) / 20%);
+}
+
+.history-item.current {
+  border-color: hsl(var(--primary) / 30%);
+  background: hsl(var(--primary) / 6%);
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.history-time {
+  margin-left: auto;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.history-meta b {
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+
 </style>

@@ -2,12 +2,17 @@
 import type { VbenFormProps } from '@vben/common-ui';
 
 import type { VxeGridProps } from '#/adapter/vxe-table';
-import type { AttributionConfigItem } from '#/api/models/attribution';
+import type {
+  AttributionConfigItem,
+  AttributionConfigVersionItem,
+} from '#/api/models/attribution';
+
+import { ref } from 'vue';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
-import { Button, Switch, Tag } from 'ant-design-vue';
+import { Button, Drawer, Empty, Spin, Switch, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { attributionConfigApi } from '#/api/core/attribution';
@@ -16,6 +21,38 @@ import { trimStringEdges } from '#/views/attribution/utils/form';
 
 import CreateAttributionConfig from './create.vue';
 import { ATTRIBUTION_MODEL_OPTIONS, getAttributionModelLabel } from './enums';
+
+const versionOpen = ref(false);
+const versionLoading = ref(false);
+const versions = ref<AttributionConfigVersionItem[]>([]);
+const versionTitle = ref('配置版本');
+
+const TRIGGER_LABELS: Record<string, string> = {
+  CONFIG_CHANGE: '配置变更',
+  LATE_CLICK: '迟到点击',
+  MODEL_CHANGE: '模型变更',
+};
+
+function triggerLabels(triggers?: null | string[]) {
+  if (!triggers?.length) return '—';
+  return triggers.map((item) => TRIGGER_LABELS[item] || item).join(' / ');
+}
+
+async function openVersions(row: AttributionConfigItem) {
+  if (!row.id) return;
+  versionTitle.value = `${row.name || '归因配置'} · 版本历史`;
+  versions.value = [];
+  versionOpen.value = true;
+  versionLoading.value = true;
+  try {
+    const response = await attributionConfigApi.fetchConfigVersions(row.id);
+    versions.value = (Array.isArray(response)
+      ? response
+      : (response as any)?.items || []) as AttributionConfigVersionItem[];
+  } finally {
+    versionLoading.value = false;
+  }
+}
 
 const [CreateDrawer, createDrawerApi] = useVbenDrawer({
   connectedComponent: CreateAttributionConfig,
@@ -118,6 +155,18 @@ const gridOptions: VxeGridProps<AttributionConfigItem> = {
       width: 'auto',
     },
     {
+      field: 'lateWindowDays',
+      title: '迟到窗口',
+      slots: { default: 'lateWindow' },
+      width: 100,
+    },
+    {
+      field: 'autoReplayEnabled',
+      title: '自动再归因',
+      slots: { default: 'autoReplay' },
+      width: 190,
+    },
+    {
       field: 'isDefault',
       title: `${$t('attribution.attributionConfig.isDefault')}`,
       width: 'auto',
@@ -178,7 +227,21 @@ function pageReload() {
         <Switch :checked="row.status === 1" @click="handlerState(row)" />
       </template>
 
+      <template #lateWindow="{ row }">
+        {{ row.lateWindowDays ?? 7 }} 天
+      </template>
+
+      <template #autoReplay="{ row }">
+        <Tag :color="row.autoReplayEnabled ? 'green' : 'default'">
+          {{ row.autoReplayEnabled ? '开启' : '关闭' }}
+        </Tag>
+        <div v-if="row.autoReplayEnabled" class="trigger-sub">
+          {{ triggerLabels(row.autoReplayTriggers) }}
+        </div>
+      </template>
+
       <template #action="{ row }">
+        <Button type="link" @click="openVersions(row)">版本</Button>
         <Button type="link" @click="openCreateDrawer(row)">
           {{ $t('common.edit') }}
         </Button>
@@ -194,5 +257,62 @@ function pageReload() {
       </template>
     </Grid>
     <CreateDrawer @page-reload="pageReload" />
+    <Drawer v-model:open="versionOpen" :title="versionTitle" :width="760">
+      <Spin :spinning="versionLoading">
+        <div v-if="versions.length" class="version-list">
+          <div v-for="item in versions" :key="String(item.id)" class="version-card">
+            <div class="version-head">
+              <strong>v{{ item.configVersion ?? '—' }} · {{ item.name || '—' }}</strong>
+              <Tag v-if="item.isDefault" color="blue">默认</Tag>
+            </div>
+            <div class="version-grid">
+              <span>模型 <b>{{ getAttributionModelLabel(item.attributionModel || '') }}</b></span>
+              <span>点击 / IP / 回传窗口 <b>{{ item.clickLookbackWindow ?? '—' }} / {{ item.ipLookbackWindow ?? '—' }} / {{ item.callbackWindow ?? '—' }} 天</b></span>
+              <span>迟到窗口 <b>{{ item.lateWindowDays ?? 7 }} 天</b></span>
+              <span>重算窗口 <b>{{ item.replayWindowDays ?? 7 }} 天</b></span>
+              <span>自动再归因 <b>{{ item.autoReplayEnabled ? '开启' : '关闭' }}</b></span>
+              <span>触发场景 <b>{{ triggerLabels(item.autoReplayTriggers) }}</b></span>
+              <span>创建时间 <b>{{ item.createTime || '—' }}</b></span>
+            </div>
+          </div>
+        </div>
+        <Empty v-else :image-style="{ height: '48px' }" description="暂无配置版本" />
+      </Spin>
+    </Drawer>
   </Page>
 </template>
+
+<style scoped lang="scss">
+.trigger-sub {
+  margin-top: 2px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.version-card {
+  padding: 11px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+  background: hsl(var(--card));
+}
+.version-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.version-head strong { font-size: 12px; color: hsl(var(--foreground)); }
+.version-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+.version-grid b { color: hsl(var(--foreground)); font-weight: 550; }
+</style>
