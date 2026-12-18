@@ -27,9 +27,12 @@ import {
   Button,
   Card,
   Drawer,
+  Dropdown,
   Empty,
   InputNumber,
   List,
+  Menu,
+  MenuItem,
   message,
   RangePicker,
   Select,
@@ -49,6 +52,7 @@ import type { TemplateDto } from '#/api/models';
 import ReportTemplateListDrawer from '#/views/marketing/report/components/ReportTemplateListDrawer.vue';
 import ReportTemplateSaveModal from '#/views/marketing/report/components/ReportTemplateSaveModal.vue';
 
+import { notifyExportTask } from '../../utils/exportTask';
 import AnalysisCompareCards from '../components/AnalysisCompareCards.vue';
 import AnalysisDimensionRows from '../components/AnalysisDimensionRows.vue';
 import AnalysisFilterRows from '../components/AnalysisFilterRows.vue';
@@ -73,6 +77,7 @@ const allAttributes = ref<EventAttributeItem[]>([]);
 const eventConfigs = ref<EventConfigItem[]>([]);
 const sourceLoading = ref(false);
 const querying = ref(false);
+const exporting = ref(false);
 const result = ref<UserAnalysisResponse | null>(null);
 
 const dateRange = ref<[string, string]>([
@@ -285,8 +290,10 @@ const dimensionFields = computed(() =>
   userFields.value.filter((field) => field.groupable),
 );
 
+const hasDims = computed(() => dims.value.length > 0);
 const metricOptions = computed(() =>
   userMetrics.value.map((metric) => ({
+    disabled: hasDims.value && metric.key.startsWith('retention_'),
     label: metric.displayName,
     value: metric.key,
   })),
@@ -648,6 +655,9 @@ function buildRequest() {
   if (!dateRange.value?.[0] || !dateRange.value?.[1]) {
     throw new Error('请选择时间范围');
   }
+  if (dayjs(dateRange.value[1]).diff(dayjs(dateRange.value[0]), 'day') + 1 > 180) {
+    throw new Error('时间范围不能超过 180 天，请缩短查询区间');
+  }
   if (
     dims.value.length > 0 &&
     metrics.value.some((metric) => metric.metaKey.startsWith('retention_'))
@@ -690,6 +700,8 @@ async function runQuery() {
       renderSegmentChart();
     }
     updateGrid();
+  } catch {
+    // 错误信息由全局 request 拦截器展示
   } finally {
     querying.value = false;
   }
@@ -936,29 +948,38 @@ function formatValue(value: unknown) {
   return String(value);
 }
 
-function downloadBase64(contentBase64: string, fileName: string) {
-  const binary = atob(contentBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName || 'user-analysis.csv';
-  link.click();
-  URL.revokeObjectURL(url);
+function handleExportMenu(info: { key: number | string }) {
+  void submitExport(String(info.key) as 'SEGMENTS' | 'SUMMARY' | 'USERS');
 }
 
-async function exportResult() {
-  if (!result.value) return;
-  const response = await attributionAnalysisApi.exportResult({
-    format: 'CSV',
-    queryId: result.value.queryId,
-    scope: 'GROUP',
-  });
-  downloadBase64(response.contentBase64, response.fileName);
+async function submitExport(scope: 'SEGMENTS' | 'SUMMARY' | 'USERS') {
+  if (!result.value || exporting.value) return;
+  exporting.value = true;
+  try {
+    const response = await attributionAnalysisApi.exportResult({
+      format: 'CSV',
+      queryId: result.value.queryId,
+      scope,
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
+}
+
+async function exportCompare() {
+  if (!result.value?.compare || exporting.value) return;
+  exporting.value = true;
+  try {
+    const response = await attributionAnalysisApi.exportCompare({
+      format: 'CSV',
+      queryId: result.value.queryId,
+      scope: 'COMPARE',
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
 }
 
 watch(activeTab, async (tab) => {
@@ -994,6 +1015,7 @@ onMounted(async () => {
             :allow-clear="false"
             value-format="YYYY-MM-DD"
           />
+          <span class="range-limit-hint">最长 180 天</span>
           <Select
             v-model:value="userScope"
             :options="userScopeOptions"
@@ -1017,7 +1039,16 @@ onMounted(async () => {
             保存模板
           </Button>
           <Button @click="templateDrawerApi.open()">选择模板</Button>
-          <Button :disabled="!result" @click="exportResult">导出</Button>
+          <Dropdown :disabled="!result || exporting" trigger="click">
+            <Button :loading="exporting" :disabled="!result">导出 CSV</Button>
+            <template #overlay>
+              <Menu @click="handleExportMenu">
+                <MenuItem key="SEGMENTS">人群分组明细</MenuItem>
+                <MenuItem key="USERS">用户明细</MenuItem>
+                <MenuItem key="SUMMARY">汇总指标</MenuItem>
+              </Menu>
+            </template>
+          </Dropdown>
         </div>
       </Card>
 
@@ -1137,6 +1168,9 @@ onMounted(async () => {
                 <strong>指标配置</strong>
                 <span>{{ metrics.length }} 个</span>
               </div>
+              <div v-if="hasDims" class="retention-alert">
+                已添加 {{ dims.length }} 个分组维度：留存指标仅支持整体分析（不支持分组维度）。留存指标选项已禁用，请移除分组维度或更换指标。
+              </div>
               <List
                 v-if="metrics.length"
                 :data-source="metrics"
@@ -1146,7 +1180,14 @@ onMounted(async () => {
               >
                 <template #renderItem="{ item: metric, index }">
                   <List.Item class="metric-list-item">
-                    <Card :bordered="false" class="metric-card" size="small">
+                    <Card
+                      :bordered="false"
+                      :class="[
+                        'metric-card',
+                        { 'metric-card-disabled': hasDims && metric.metaKey.startsWith('retention_') },
+                      ]"
+                      size="small"
+                    >
                       <div class="metric-card-header">
                         <span :class="['metric-order', `tint-${index % 4}`]">
                           {{ index + 1 }}
@@ -1179,7 +1220,9 @@ onMounted(async () => {
               <Button block size="small" type="dashed" @click="addMetric">
                 + 添加指标
               </Button>
-              <div class="config-hint">留存指标仅支持整体分析；其余用户指标支持分组。</div>
+              <div class="config-hint">
+                留存指标仅支持整体分析；添加分组维度后留存指标将被禁用并提示，请移除分组维度或更换指标。留存窗口超出分析期或队列不足时返回数据不足，不显示 0%。时间范围最长 180 天，查询超时请缩短范围或减少指标后重试。
+              </div>
             </section>
 
             <section class="config-section">
@@ -1265,6 +1308,14 @@ onMounted(async () => {
                     {{ result.compare?.currentRange?.join(' ~ ') }} vs
                     {{ result.compare?.baselineRange?.join(' ~ ') }}
                   </Tag>
+                  <Button
+                    :loading="exporting"
+                    class="overview-compare-export"
+                    size="small"
+                    @click="exportCompare"
+                  >
+                    导出对比 CSV
+                  </Button>
                 </div>
                 <AnalysisCompareCards :items="compareItems" />
               </div>
@@ -1771,6 +1822,10 @@ onMounted(async () => {
   color: hsl(var(--muted-foreground));
 }
 
+.overview-compare-export {
+  margin-left: auto;
+}
+
 .overview-compare {
   padding-top: 12px;
   margin-top: 12px;
@@ -1918,4 +1973,27 @@ onMounted(async () => {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.range-limit-hint {
+  flex: none;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+.retention-alert {
+  padding: 7px 9px;
+  margin-bottom: 8px;
+  font-size: 10px;
+  line-height: 1.55;
+  color: #b45309;
+  background: #fff7e8;
+  border: 1px solid #f5d9a6;
+  border-radius: 7px;
+}
+.metric-card-disabled {
+  opacity: 0.72;
+  background: #fffaf2;
+  border-color: #f0d7a4 !important;
+}
+
 </style>

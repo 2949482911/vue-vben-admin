@@ -16,6 +16,7 @@ import { Button, Card, Tag } from 'ant-design-vue';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { attributionDataApi } from '../../api';
+import { notifyExportTask } from '../../utils/exportTask';
 import { useAttributionProject } from '../../composables/useAttributionProject';
 import { reasonLabel } from '../../utils/display';
 
@@ -23,6 +24,7 @@ const { loadProjectOptions, projectId, projectSelectOptions } =
   useAttributionProject();
 
 const summary = ref<AttributionUnmatchedSummary | null>(null);
+const exporting = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -156,6 +158,27 @@ const gridOptions: VxeGridProps<AttributionUnmatchedItem> = {
 
 const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
 
+async function exportUnmatched() {
+  if (exporting.value) return;
+  const values = ((await gridApi.formApi?.getValues()) || {}) as Record<string, any>;
+  const pid = String(values.projectId || projectId.value || '');
+  if (!pid) return;
+  const timeRange = (values.timeRange ?? []) as string[];
+  exporting.value = true;
+  try {
+    const response = await attributionDataApi.fetchUnmatchedExport({
+      endTime: timeRange[1],
+      eventName: values.eventName?.trim() || undefined,
+      page: 1,
+      projectId: pid,
+      startTime: timeRange[0],
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function initProjectFilter() {
   await loadProjectOptions();
   if (!projectId.value) return;
@@ -178,9 +201,8 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="unmatched-page">
       <div class="page-head">
-        <Button disabled>
-          导出未匹配
-          <Tag class="ml-2" color="orange">P1</Tag>
+        <Button :loading="exporting" :disabled="!projectId" @click="exportUnmatched">
+          导出未匹配 CSV
         </Button>
       </div>
 

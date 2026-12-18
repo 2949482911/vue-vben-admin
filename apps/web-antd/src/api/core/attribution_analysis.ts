@@ -1,7 +1,10 @@
 import type {
   AnalysisEventDetailResponse,
+  AnalysisEventDiagnosticRequest,
+  AnalysisEventDiagnosticResponse,
   AnalysisExportRequest,
   AnalysisExportResponse,
+  AnalysisFieldMeta,
   AnalysisFieldValue,
   AnalysisMetricMeta,
   AnalysisQueryResponse,
@@ -18,6 +21,20 @@ import { BaseApi } from '#/api/core/baseapi';
 import { requestClient } from '#/api/request';
 
 class AttributionAnalysisApi extends BaseApi {
+  fetchAttributionFields(scope: 'EVENT' | 'USER' = 'EVENT') {
+    return requestClient.get<AnalysisFieldMeta[]>(
+      this.getServiceUrl('attribution_fields'),
+      { params: { scope } },
+    );
+  }
+
+  fetchEventDiagnostic(data: AnalysisEventDiagnosticRequest) {
+    return requestClient.post<AnalysisEventDiagnosticResponse>(
+      this.getServiceUrl('event/diagnostic'),
+      data,
+    );
+  }
+
   fetchMetrics(type: AnalysisScope) {
     return requestClient.get<AnalysisMetricMeta[]>(
       this.getServiceUrl('metrics'),

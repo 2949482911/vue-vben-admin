@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const SCOPE_LABELS: Record<string, string> = {
+  ATTRIBUTION: '归因维度',
   EVENT: '事件 / 事件属性',
   USER: '用户属性',
 };
@@ -25,9 +26,10 @@ const SCOPE_LABELS: Record<string, string> = {
 const fieldOptions = computed(() => {
   const groups = new Map<string, Array<{ label: string; value: string }>>();
   for (const field of props.fields) {
-    const list = groups.get(field.scope) || [];
+    const groupKey = field.field.type === 'attribution' ? 'ATTRIBUTION' : field.scope;
+    const list = groups.get(groupKey) || [];
     list.push({ label: field.displayName || field.key, value: field.key });
-    groups.set(field.scope, list);
+    groups.set(groupKey, list);
   }
   return [...groups.entries()].map(([scope, options]) => ({
     label: SCOPE_LABELS[scope] || scope,

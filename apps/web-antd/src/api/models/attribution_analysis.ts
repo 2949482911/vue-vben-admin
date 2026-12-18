@@ -1,4 +1,4 @@
-export type AnalysisFieldType = 'event' | 'properties';
+export type AnalysisFieldType = 'attribution' | 'event' | 'properties';
 export type AnalysisScope = 'EVENT' | 'USER';
 export type AnalysisTimeGranularity = 'day' | 'hour' | 'month' | 'week';
 export type AnalysisCompareMode = 'CUSTOM' | 'PREVIOUS_PERIOD' | 'YOY';
@@ -144,8 +144,13 @@ export interface AnalysisQueryResponse {
 }
 
 export interface AnalysisEventItem {
+  adgroupId?: null | string;
+  advertiserId?: null | string;
   anonymousId?: null | string;
+  campaignId?: null | string;
+  confidence?: null | string;
   context?: Record<string, any>;
+  creativeId?: null | string;
   deviceId?: null | string;
   eventConfigId?: null | string;
   eventCount?: null | number;
@@ -153,7 +158,11 @@ export interface AnalysisEventItem {
   eventName?: null | string;
   eventTime?: null | string;
   eventValue?: any;
+  matchType?: null | string;
+  materialId?: null | string;
   oaid?: null | string;
+  platform?: null | string;
+  promotionId?: null | string;
   properties?: Record<string, any>;
   userId?: null | string;
   userUid?: null | string;
@@ -501,14 +510,95 @@ export interface AnalysisUserListResponse {
   total: number;
 }
 
+export type AnalysisExportScope =
+  | 'COMPARE'
+  | 'GROUP'
+  | 'SEGMENTS'
+  | 'SUMMARY'
+  | 'TREND'
+  | 'USERS';
+
 export interface AnalysisExportResponse {
-  contentBase64: string;
-  contentType: string;
-  fileName: string;
+  downloadCenterId?: null | string;
+  errorCode?: null | string;
+  maxRetry?: null | number;
+  message?: null | string;
+  querySummary?: null | string;
+  retryCount?: null | number;
+  retryable?: null | boolean;
+  taskKind?: null | string;
+  taskName?: null | string;
+  taskState?: null | number;
+  taskStateName?: null | string;
 }
 
 export interface AnalysisExportRequest {
   format?: string;
   queryId: string;
-  scope?: 'GROUP' | 'SUMMARY' | 'TREND';
+  scope?: AnalysisExportScope;
+}
+
+
+/* ---------------- 第二阶段：事件分析质量诊断 ---------------- */
+
+export interface AnalysisEventDiagnosticRequest {
+  anomalyDimension?: 'DEVICE' | 'IP';
+  anomalyLimit?: number;
+  granularity?: 'DAY';
+  queryId: string;
+  reasonSource?: 'REJECTED' | 'UNMATCHED';
+}
+
+export interface AnalysisEventDiagnosticSummary {
+  callbackSuccessRate?: null | number;
+  clickToEventAvgSeconds?: null | number;
+  clickToEventP50Seconds?: null | number;
+  clickToEventP90Seconds?: null | number;
+  clickToEventSampleSize?: null | number;
+  duplicateCount?: null | number;
+  duplicateDataReady?: boolean;
+  duplicateRate?: null | number;
+  matchRate?: null | number;
+  unmatchedRate?: null | number;
+}
+
+export interface AnalysisEventDiagnosticAnomalyItem {
+  eventCount?: null | number;
+  eventTypeCount?: null | number;
+  firstSeenTime?: null | string;
+  identifierType?: null | string;
+  lastSeenTime?: null | string;
+  maskedId?: null | string;
+  riskTags?: null | string[];
+  userCount?: null | number;
+}
+
+export interface AnalysisEventDiagnosticAnomaly {
+  dimension?: 'DEVICE' | 'IP';
+  items?: AnalysisEventDiagnosticAnomalyItem[];
+  thresholds?: null | {
+    eventCount?: null | number;
+    userCount?: null | number;
+  };
+}
+
+export interface AnalysisEventDiagnosticReasonSeries {
+  data?: Array<null | number>;
+  key?: null | string;
+  name?: null | string;
+}
+
+export interface AnalysisEventDiagnosticReasonTrend {
+  granularity?: null | string;
+  labels?: string[];
+  series?: AnalysisEventDiagnosticReasonSeries[];
+  source?: 'REJECTED' | 'UNMATCHED' | string;
+}
+
+export interface AnalysisEventDiagnosticResponse {
+  anomaly?: null | AnalysisEventDiagnosticAnomaly;
+  dataUpdatedAt?: null | string;
+  queryId?: null | string;
+  reasonTrend?: null | AnalysisEventDiagnosticReasonTrend;
+  summary?: null | AnalysisEventDiagnosticSummary;
 }

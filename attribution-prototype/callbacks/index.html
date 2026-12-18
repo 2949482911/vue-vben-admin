@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>回传监控 · 回传运营原型</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e9f1;
+    --border-strong: #d7dce7;
+    --primary: #0f9d6e;
+    --primary-dark: #0b7f59;
+    --primary-soft: #e8f7f0;
+    --primary-border: #c7ebdd;
+    --blue: #2563eb;
+    --blue-soft: #eef4ff;
+    --violet: #7c3aed;
+    --violet-soft: #f3edff;
+    --amber: #b45309;
+    --amber-soft: #fff7e8;
+    --red: #dc2626;
+    --red-soft: #fff1f1;
+    --cyan: #0e7490;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 10px 28px -22px rgba(16, 24, 40, 0.25);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 13px; background: var(--bg); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .muted { color: var(--muted); }
+
+  .app { display: flex; height: 100vh; }
+  .sidebar { width: 212px; flex: none; padding: 18px 13px 16px; background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
+  .brand-mark { width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; background: linear-gradient(140deg, #12b07c, #0b7f59); border-radius: 10px; box-shadow: 0 6px 16px -10px rgba(15, 157, 110, .85); }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .nav-label { padding: 0 8px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #9aa3b2; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #475467; text-align: left; font-size: 12.5px; }
+  .nav-item:hover { background: #f7f9fc; }
+  .nav-item.active { color: var(--primary-dark); background: var(--primary-soft); border-color: var(--primary-border); font-weight: 600; }
+  .nav-ico { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; border-radius: 6px; background: #eef2f7; color: #526071; }
+  .nav-item.active .nav-ico { color: var(--primary-dark); background: #d4f1e4; }
+  .subnav { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 2px 28px; }
+  .subnav button { padding: 7px 10px; text-align: left; font-size: 12px; color: #667085; background: transparent; border: 0; border-radius: 7px; }
+  .subnav button.active { color: var(--primary-dark); background: #f2fbf7; font-weight: 600; }
+  .side-card { margin-top: auto; padding: 12px; background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px; }
+  .side-card strong { display: block; font-size: 11.5px; }
+  .side-card p { margin: 5px 0 0; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar { height: 54px; flex: none; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,.86); border-bottom: 1px solid var(--border); backdrop-filter: blur(8px); }
+  .crumb { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; gap: 10px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .avatar { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: #334155; border-radius: 999px; font-size: 10px; }
+
+  .page { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+  .page-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+  .page-head h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.015em; }
+  .page-head p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; color: #344054; font-size: 12px; }
+  .btn:hover { border-color: #c2cad8; background: #fbfcfe; }
+  .btn.primary { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .btn.ghost { background: #fbfcfe; }
+  .btn.small { height: 27px; padding: 0 9px; font-size: 11px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; background: #f2f5f9; color: #526071; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+  .chip.green { color: var(--primary-dark); background: var(--primary-soft); }
+  .chip.blue { color: #1d4ed8; background: var(--blue-soft); }
+  .chip.amber { color: var(--amber); background: var(--amber-soft); }
+  .chip.red { color: var(--red); background: var(--red-soft); }
+  .hint { font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+  .tip { position: relative; display: inline-grid; width: 13px; height: 13px; place-items: center; flex: none; border-radius: 50%; background: #eef2f7; color: #667085; font-size: 8px; font-style: normal; font-weight: 700; cursor: help; vertical-align: middle; }
+  .tip:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 7px); z-index: 40; width: 236px; padding: 8px 9px; transform: translateX(-50%); border-radius: 7px; background: #1f2937; color: #fff; font-size: 9.5px; font-weight: 400; line-height: 1.55; white-space: normal; box-shadow: 0 8px 20px -10px rgba(0,0,0,.5); }
+
+  .ops-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .ops-sum-card { padding: 11px 12px; border: 1px solid var(--tint-line, var(--border)); border-radius: 10px; background: linear-gradient(140deg, var(--tint-bg, #fbfcfe), #fff 74%); box-shadow: var(--shadow); }
+  .ops-sum-card.green { --tint-bg: rgba(15,157,110,.09); --tint-line: rgba(15,157,110,.20); }
+  .ops-sum-card.blue { --tint-bg: rgba(37,99,235,.07); --tint-line: rgba(37,99,235,.17); }
+  .ops-sum-card.violet { --tint-bg: rgba(124,58,237,.07); --tint-line: rgba(124,58,237,.17); }
+  .ops-sum-card.amber { --tint-bg: rgba(180,83,9,.07); --tint-line: rgba(180,83,9,.16); }
+  .ops-sum-card.red { --tint-bg: rgba(220,38,38,.06); --tint-line: rgba(220,38,38,.16); }
+  .ops-sum-card span { color: var(--muted); font-size: 10px; }
+  .ops-sum-card strong { display: block; margin-top: 5px; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ops-sum-card em { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; font-style: normal; }
+
+  .q-panel { padding: 13px 15px; }
+  .q-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .q-panel-head h3 { margin: 0; font-size: 13px; font-weight: 650; }
+  .q-panel-head p { margin: 3px 0 0; font-size: 10px; color: var(--muted); line-height: 1.5; }
+  .adapter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .adapter-card { padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: var(--shadow); }
+  .adapter-card.connected { border-color: var(--primary-border); background: linear-gradient(140deg, rgba(15,157,110,.08), #fff 72%); }
+  .adapter-card.pending { border-color: #f2d8a5; background: linear-gradient(140deg, rgba(180,83,9,.07), #fff 72%); }
+  .adapter-card.disabled { background: #fbfcfe; }
+  .adapter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .adapter-head strong { font-size: 12px; font-weight: 650; }
+  .adapter-card p { margin: 6px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+  .adapter-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 8px; }
+
+  .ops-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 11px 13px; }
+  .ops-toolbar select { height: 29px; padding: 0 24px 0 8px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #475467; font-size: 10.5px; outline: none; }
+  .ops-toolbar .grow { flex: 1; }
+  .table-card { overflow: hidden; }
+  .table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; border-bottom: 1px solid var(--border); }
+  .table-head strong { font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 9px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 10px; font-weight: 600; color: var(--muted); background: #fafbfd; letter-spacing: .02em; }
+  tbody tr:hover { background: #fbfcfe; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .ops-table th, .ops-table td { font-size: 10.5px; }
+  .t-bold { font-weight: 600; color: #344054; }
+  .t-sub { margin-top: 2px; font-size: 9px; color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .table-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 15px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--muted); }
+  .retry-attempt { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px; background: #f2f5f9; color: #475467; font-size: 9px; font-weight: 600; }
+  .retry-attempt.warn { background: var(--amber-soft); color: var(--amber); }
+  .retry-attempt.ok { background: var(--primary-soft); color: var(--primary-dark); }
+  .retry-status { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 9px; font-weight: 550; white-space: nowrap; }
+  .retry-status.success { background: var(--primary-soft); color: var(--primary-dark); }
+  .retry-status.retry { background: var(--amber-soft); color: var(--amber); }
+  .retry-status.dead { background: var(--red-soft); color: var(--red); }
+  .ops-alert-flag { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 5px; font-size: 8.5px; }
+  .ops-alert-flag.on { background: var(--red-soft); color: var(--red); }
+  .ops-alert-flag.off { background: #f2f4f7; color: #98a2b3; }
+  .ops-grid-2 { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 12px; }
+  .ops-rule-list { display: flex; flex-direction: column; gap: 8px; }
+  .ops-rule { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .ops-switch { position: relative; width: 28px; height: 16px; flex: none; padding: 0; border: 0; border-radius: 99px; background: #cbd5e1; }
+  .ops-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: .16s ease; }
+  .ops-switch.active { background: var(--primary); }
+  .ops-switch.active::after { left: 14px; }
+  .ops-rule-main { flex: 1; min-width: 0; }
+  .ops-rule-main strong { display: block; font-size: 10.5px; font-weight: 600; }
+  .ops-rule-main p { margin: 3px 0 0; color: var(--muted); font-size: 9.5px; line-height: 1.5; }
+  .ops-rule-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .ops-notify { padding: 9px 10px; margin-top: 10px; border: 1px dashed var(--border); border-radius: 8px; }
+  .ops-notify-title { margin-bottom: 6px; color: var(--muted); font-size: 9.5px; }
+  .ops-notify-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ops-notify-chip { height: 23px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #667085; font-size: 9.5px; }
+  .ops-notify-chip.active { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary-dark); font-weight: 550; }
+  .ops-alert-list { display: flex; flex-direction: column; gap: 8px; }
+  .ops-alert-item { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .ops-alert-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ops-alert-top strong { font-size: 10.5px; font-weight: 600; }
+  .ops-alert-top span { color: #98a2b3; font-size: 8.5px; }
+  .ops-alert-item p { margin: 4px 0 0; color: var(--muted); font-size: 9.5px; line-height: 1.55; }
+  .ops-alert-advice { margin-top: 6px; padding: 6px 7px; border-radius: 6px; background: #f7f9fc; color: #526071; font-size: 9.5px; line-height: 1.5; }
+
+  .compare-overlay { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end; background: rgba(15, 23, 42, .28); backdrop-filter: blur(2px); }
+  .compare-overlay.hidden { display: none; }
+  .compare-drawer { width: 640px; max-width: 94vw; height: 100%; display: flex; flex-direction: column; background: var(--card); box-shadow: -18px 0 44px -20px rgba(15,23,42,.3); animation: compareSlide .18s ease-out; }
+  @keyframes compareSlide { from { transform: translateX(16px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+  .compare-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .compare-head h3 { margin: 0; font-size: 16px; font-weight: 650; }
+  .compare-head p { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); }
+  .compare-close { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #667085; font-size: 15px; }
+  .compare-close:hover { color: var(--red); background: var(--red-soft); }
+  .compare-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 18px; }
+  .compare-meta-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ua2-subcard { padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .ua2-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .ua2-subhead strong { font-size: 11px; font-weight: 600; }
+  .ua2-subhead span { color: #98a2b3; font-size: 9px; }
+  .ua2-property-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+  .ua2-property { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 9.5px; }
+  .ua2-property span { flex: none; color: #98a2b3; }
+  .ua2-property b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-section { padding-top: 10px; border-top: 1px dashed var(--border); }
+  .drawer-section h4 { margin: 0 0 7px; font-size: 10.5px; font-weight: 600; }
+  .code-block { max-height: 190px; padding: 9px 10px; margin: 0; overflow: auto; border-radius: 8px; background: #f7f9fc; color: #344054; font-family: var(--mono); font-size: 9.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+
+  .toast { position: fixed; right: 22px; bottom: 22px; z-index: 100; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--primary-border); border-radius: 9px; background: #fff; box-shadow: 0 12px 32px -16px rgba(16,24,40,.35); font-size: 11.5px; color: #344054; opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s ease; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast .toast-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--primary); }
+
+  @media (max-width: 1180px) {
+    .ops-summary { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .adapter-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .ops-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .page { height: auto; overflow: visible; }
+    .ops-summary, .adapter-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AP</div>
+      <div>
+        <div class="brand-name">Auto Proxy Ads</div>
+        <div class="brand-sub">归因分析工作台</div>
+      </div>
+    </div>
+    <div>
+      <div class="nav-label">Workspace</div>
+      <div class="nav">
+        <button class="nav-item"><span class="nav-ico">◫</span>概览</button>
+        <button class="nav-item"><span class="nav-ico">↗</span>推广</button>
+        <button class="nav-item"><span class="nav-ico">▦</span>营销</button>
+        <button class="nav-item active"><span class="nav-ico">◎</span>归因</button>
+        <div class="subnav">
+          <button>配置</button>
+          <button class="active">数据</button>
+          <button>分析</button>
+        </div>
+        <button class="nav-item"><span class="nav-ico">✦</span>AI 资产</button>
+        <button class="nav-item"><span class="nav-ico">⚙</span>系统</button>
+      </div>
+    </div>
+    <div class="side-card">
+      <strong>回传监控口径</strong>
+      <p>回传监控页统一承载回传任务、回传尝试日志与回传运营信息，不新增「回传运营」独立菜单。</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">归因 / 数据 / <span style="color:#344054">回传监控</span></div>
+      <div class="topbar-right">
+        <span>数据更新于 10:28</span>
+        <span class="avatar">管</span>
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1>回传监控</h1>
+          <p>回传任务与回传尝试日志统一入口：适配器状态、失败重试可观测、死信与回传通道告警。</p>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="refresh-btn">↻ 刷新</button>
+          <button class="btn" data-export-scope="OPS_LOGS">导出回传尝试 CSV</button>
+        </div>
+      </div>
+
+      <div class="ops-summary">
+        <div class="ops-sum-card green"><span>回传请求</span><strong>1,460</strong><em>实际发起媒体回传（不含已扣量）</em></div>
+        <div class="ops-sum-card blue"><span>回传成功率</span><strong>86.2%</strong><em>成功 1,259 / 尝试 1,460</em></div>
+        <div class="ops-sum-card amber"><span>待重试</span><strong>3</strong><em>下次重试时间见列表</em></div>
+        <div class="ops-sum-card red"><span>死信</span><strong>1</strong><em>已达最大重试次数，需人工处理</em></div>
+        <div class="ops-sum-card violet"><span>已告警</span><strong>2</strong><em>飞书 / 钉钉通知，待处理</em></div>
+      </div>
+
+      <div class="card q-panel">
+        <div class="q-panel-head">
+          <div>
+            <h3>媒体适配器状态</h3>
+            <p>Vivo 已接入闭环；OPPO 新增接入（待联调 / 已接入状态示意）；其他媒体待接入 · 不要求一次性铺满</p>
+          </div>
+          <span class="chip green">已接入 1 · 待联调 1</span>
+        </div>
+        <div class="adapter-grid">
+          <div class="adapter-card connected">
+            <div class="adapter-head"><strong>Vivo</strong><span class="chip green">已接入</span></div>
+            <p>回传通道闭环，最近成功回传于 10:26；支持条件/扣量/重试日志观测。</p>
+            <div class="adapter-meta"><span class="chip">v2 behavior upload</span><span class="chip green">最近 24h 成功率 86.2%</span></div>
+          </div>
+          <div class="adapter-card pending" id="oppo-adapter-card">
+            <div class="adapter-head"><strong>OPPO</strong><span class="chip amber" id="oppo-status-chip">待联调</span></div>
+            <p id="oppo-status-desc">新增接入，待沙箱联调通过后切换为已接入；联调期仅记录回传日志，不影响计费口径。</p>
+            <div class="adapter-meta"><span class="chip amber">待联调</span><span class="chip">已接入（切流后）</span><button class="btn small ghost" id="oppo-toggle">状态示意切换</button></div>
+          </div>
+          <div class="adapter-card disabled">
+            <div class="adapter-head"><strong>腾讯广告</strong><span class="chip">待接入</span></div>
+            <p>阶段 2 适配器扩展项，接入前回传任务不会产生媒体请求。</p>
+            <div class="adapter-meta"><span class="chip">待排期</span></div>
+          </div>
+          <div class="adapter-card disabled">
+            <div class="adapter-head"><strong>巨量引擎</strong><span class="chip">待接入</span></div>
+            <p>阶段 2 适配器扩展项，需补齐媒体事件映射与签名校验。</p>
+            <div class="adapter-meta"><span class="chip">待排期</span></div>
+          </div>
+          <div class="adapter-card disabled">
+            <div class="adapter-head"><strong>快手</strong><span class="chip">待接入</span></div>
+            <p>待确认开放平台回传能力与沙箱环境。</p>
+            <div class="adapter-meta"><span class="chip">待排期</span></div>
+          </div>
+          <div class="adapter-card disabled">
+            <div class="adapter-head"><strong>华为</strong><span class="chip">待接入</span></div>
+            <p>阶段 2 适配器扩展项，当前仅保留媒体配置项。</p>
+            <div class="adapter-meta"><span class="chip">待排期</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card ops-toolbar">
+        <select><option>旭日剧院</option><option>怒海短剧</option></select>
+        <select><option>全部平台</option><option>Vivo</option><option>OPPO</option></select>
+        <select><option>全部结果</option><option>成功</option><option>失败</option></select>
+        <select><option>全部重试状态</option><option>已成功</option><option>待重试</option><option>已达最大次数-死信</option></select>
+        <select><option>近 7 天</option><option>近 14 天</option><option>近 30 天</option></select>
+        <select><option>全部告警</option><option>已告警</option><option>未告警</option></select>
+        <span class="grow"></span>
+        <button class="btn small ghost" id="ops-query-btn">搜索</button>
+        <button class="btn small" data-export-scope="OPS_LOGS">导出日志 CSV</button>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-head">
+          <div><strong>回传尝试与重试观测</strong><div class="hint">保留回传任务/尝试日志入口；每次条件评估 / 扣量 / 回传尝试记录 attempt 与重试状态，点击「查看详情」查看请求与响应报文</div></div>
+          <div class="actions"><span class="chip">共 6 条示意</span></div>
+        </div>
+        <div class="table-wrap">
+          <table class="ops-table">
+            <thead>
+              <tr><th>回传时间</th><th>归因事件</th><th>媒体 / 事件</th><th>尝试</th><th>重试状态</th><th>结果 / HTTP</th><th>错误码</th><th>下次重试时间</th><th>告警</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">12-12 10:53:53</td>
+                <td><div class="t-bold">支付成功</div><div class="t-sub mono">event_2131945673</div></td>
+                <td>Vivo · active</td>
+                <td><span class="retry-attempt ok">第 2/3 次</span></td>
+                <td><span class="retry-status success">已成功</span></td>
+                <td>成功 · HTTP 200</td><td class="mono">—</td><td class="muted">—</td>
+                <td><span class="ops-alert-flag off">未告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="success">查看详情</button></td>
+              </tr>
+              <tr>
+                <td class="mono">12-12 10:47:03</td>
+                <td><div class="t-bold">支付成功</div><div class="t-sub mono">event_2131945674</div></td>
+                <td>Vivo · active</td>
+                <td><span class="retry-attempt warn">第 2/3 次</span></td>
+                <td><span class="retry-status retry">待重试</span></td>
+                <td>失败 · HTTP 500</td><td class="mono">VIVO_TIMEOUT</td><td class="mono">12-12 10:52:03（占位）</td>
+                <td><span class="ops-alert-flag off">未告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="retry">查看详情</button></td>
+              </tr>
+              <tr>
+                <td class="mono">12-12 10:42:17</td>
+                <td><div class="t-bold">$UserRegister</div><div class="t-sub mono">event_2131945675</div></td>
+                <td>Vivo · active</td>
+                <td><span class="retry-attempt warn">第 3/3 次</span></td>
+                <td><span class="retry-status dead">已达最大次数-死信</span></td>
+                <td>失败 · HTTP 400</td><td class="mono">VIVO_INVALID_TOKEN</td><td class="muted">—</td>
+                <td><span class="ops-alert-flag on">! 已告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="dead">查看详情</button></td>
+              </tr>
+              <tr>
+                <td class="mono">12-12 10:39:11</td>
+                <td><div class="t-bold">会员开通</div><div class="t-sub mono">event_2131945676</div></td>
+                <td>Vivo · active</td>
+                <td><span class="retry-attempt warn">第 1/3 次</span></td>
+                <td><span class="retry-status retry">待重试</span></td>
+                <td>失败 · HTTP 500</td><td class="mono">VIVO_CALLBACK_FAILED</td><td class="mono">12-12 10:44:11（占位）</td>
+                <td><span class="ops-alert-flag off">未告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="retry">查看详情</button></td>
+              </tr>
+              <tr>
+                <td class="mono">12-12 10:32:04</td>
+                <td><div class="t-bold">注册完成</div><div class="t-sub mono">event_2131945677</div></td>
+                <td>Vivo · active</td>
+                <td><span class="retry-attempt">第 1/3 次</span></td>
+                <td><span class="retry-status success">已成功</span></td>
+                <td>成功 · HTTP 200</td><td class="mono">—</td><td class="muted">—</td>
+                <td><span class="ops-alert-flag off">未告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="success">查看详情</button></td>
+              </tr>
+              <tr>
+                <td class="mono">12-12 10:24:18</td>
+                <td><div class="t-bold">支付成功</div><div class="t-sub mono">event_2131945678</div></td>
+                <td>Vivo · NONE</td>
+                <td><span class="retry-attempt">第 1/3 次</span></td>
+                <td><span class="retry-status dead">已达最大次数-死信</span></td>
+                <td>已扣量 · HTTP —</td><td class="mono">DEDUCTED</td><td class="muted">—</td>
+                <td><span class="ops-alert-flag off">未告警</span></td>
+                <td><button class="btn small ghost ops-detail-btn" data-ops-case="dead">查看详情</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-foot"><span>重试上限默认 3 次（第 1/3 ~ 3/3 次）· 达到最大次数标记死信</span><span>下次重试时间为占位示意</span></div>
+      </div>
+
+      <div class="ops-grid-2">
+        <div class="card q-panel">
+          <div class="q-panel-head">
+            <div>
+              <h3>告警规则配置</h3>
+              <p>规则与通知方式为示意配置；命中后按通道发送飞书 / 钉钉 / 邮件</p>
+            </div>
+            <span class="chip green">已启用 2</span>
+          </div>
+          <div class="ops-rule-list">
+            <div class="ops-rule">
+              <button class="ops-switch active" aria-label="切换告警规则"></button>
+              <div class="ops-rule-main">
+                <strong>连续失败 N 次</strong>
+                <p>同一归因事件在重试周期内连续失败 ≥ 2 次触发预警；仅提示，不阻断重试。</p>
+                <div class="ops-rule-tags"><span class="chip">N = 2</span><span class="chip">按项目</span><span class="chip amber">仅告警</span></div>
+              </div>
+            </div>
+            <div class="ops-rule">
+              <button class="ops-switch active" aria-label="切换告警规则"></button>
+              <div class="ops-rule-main">
+                <strong>达到最大重试次数（死信）</strong>
+                <p>第 3/3 次仍失败时进入死信并触发高优告警，需要人工处理或检查重试快照。</p>
+                <div class="ops-rule-tags"><span class="chip">attempt = max_retry</span><span class="chip red">高优</span></div>
+              </div>
+            </div>
+            <div class="ops-rule">
+              <button class="ops-switch" aria-label="切换告警规则"></button>
+              <div class="ops-rule-main">
+                <strong>回传通道异常</strong>
+                <p>5 分钟内失败率超过 50% 或通道无响应时触发通道级告警。</p>
+                <div class="ops-rule-tags"><span class="chip">窗口 5 分钟</span><span class="chip">失败率 &gt; 50%</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="ops-notify">
+            <div class="ops-notify-title">通知方式</div>
+            <div class="ops-notify-chips">
+              <button class="ops-notify-chip active">飞书</button>
+              <button class="ops-notify-chip active">钉钉</button>
+              <button class="ops-notify-chip">邮件</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card q-panel">
+          <div class="q-panel-head">
+            <div>
+              <h3>最近告警记录</h3>
+              <p>状态：待处理 / 已通知 / 已恢复 · 处理建议随记录展示</p>
+            </div>
+            <span class="chip amber">2 条待处理</span>
+          </div>
+          <div class="ops-alert-list">
+            <div class="ops-alert-item">
+              <div class="ops-alert-top"><strong>死信：VIVO_INVALID_TOKEN</strong><span>12-12 10:42:17</span></div>
+              <p>事件 $UserRegister · Vivo · 第 3/3 次失败，已进入死信并通知飞书/钉钉群。</p>
+              <div class="ops-alert-advice"><b>处理建议</b>：检查媒体 access_token 是否过期或签名配置变更；修复后在回传详情中按原请求快照人工重试。</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap"><span class="retry-status dead">待处理</span><button class="btn small ghost ops-alert-action">标记已处理</button></div>
+            </div>
+            <div class="ops-alert-item">
+              <div class="ops-alert-top"><strong>通道异常：Vivo 失败率 62%</strong><span>12-12 10:40:03</span></div>
+              <p>近 5 分钟 Vivo 回传通道 13 次尝试失败 8 次，触发通道级告警。</p>
+              <div class="ops-alert-advice"><b>处理建议</b>：确认媒体接口可用性与网络策略；如持续失败，暂停新增回传并保留重试日志用于恢复后重放。</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap"><span class="retry-status retry">已通知</span><button class="btn small ghost ops-alert-action">标记已处理</button></div>
+            </div>
+            <div class="ops-alert-item">
+              <div class="ops-alert-top"><strong>连续失败 2 次</strong><span>12-12 10:32:10</span></div>
+              <p>事件 支付成功 · Vivo · 连续失败 2 次后第 2/3 次重试成功。</p>
+              <div class="ops-alert-advice"><b>处理建议</b>：无需人工干预，记录为自恢复样本；可观察是否出现批量重试。</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap"><span class="retry-status success">已恢复</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert-box" style="padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:#fbfcfe;color:#526071;font-size:10.5px;line-height:1.6">
+        <b>页面归属说明</b>：原「回传监控」页升级为回传运营视图，保留回传任务与回传尝试日志数据，并补充适配器状态、重试可观测、告警配置与记录；不新增独立「回传运营」菜单。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="ops-detail-overlay">
+  <div class="compare-drawer">
+    <div class="compare-head">
+      <div>
+        <h3>回传尝试详情</h3>
+        <p id="ops-detail-subtitle">Vivo · 支付成功 · 第 2/3 次尝试</p>
+      </div>
+      <button class="compare-close" id="ops-detail-close">×</button>
+    </div>
+    <div class="compare-body">
+      <div class="compare-meta-row">
+        <span class="chip red" id="ops-detail-status">待重试</span>
+        <span class="chip" id="ops-detail-attempt">第 2/3 次</span>
+        <span class="chip" id="ops-detail-http">HTTP 500</span>
+        <span class="chip amber" id="ops-detail-error">VIVO_TIMEOUT</span>
+      </div>
+      <div class="ua2-subcard">
+        <div class="ua2-subhead"><strong>回传对象与条件</strong><span id="ops-detail-time">12-12 10:47:03</span></div>
+        <div class="ua2-property-grid">
+          <div class="ua2-property"><span>归因事件</span><b>支付成功</b></div>
+          <div class="ua2-property"><span>媒体事件</span><b>active</b></div>
+          <div class="ua2-property"><span>点击 ID</span><b class="mono">444899482223362462</b></div>
+          <div class="ua2-property"><span>归因结果 ID</span><b class="mono">2131945673778532353</b></div>
+          <div class="ua2-property"><span>配置 ID</span><b class="mono">2131635441743429634</b></div>
+          <div class="ua2-property"><span>条件 / 扣量</span><b>E2E 或条件 · 未扣量</b></div>
+        </div>
+      </div>
+      <div class="drawer-section">
+        <h4>请求与响应</h4>
+        <div style="font-size:9px;color:#98a2b3;margin-bottom:4px">请求 URL（已脱敏）</div>
+        <pre class="code-block" id="ops-detail-url">https://marketing-api.vivo.com.cn/openapi/v2/advertiser/behavior/upload?access_token=***&amp;advertiser_id=attr-e2e</pre>
+        <div style="font-size:9px;color:#98a2b3;margin:8px 0 4px">请求体</div>
+        <pre class="code-block" id="ops-detail-request">{}</pre>
+        <div style="font-size:9px;color:#98a2b3;margin:8px 0 4px">响应体</div>
+        <pre class="code-block" id="ops-detail-response">{}</pre>
+      </div>
+      <div class="ops-alert-advice" id="ops-detail-advice"><b>处理建议</b>：等待自动重试；若连续失败达到 3/3 次将进入死信并触发告警，请检查媒体通道与 token。</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-text">已更新</span></div>
+
+<script>
+(function () {
+  const $ = (s, root) => (root || document).querySelector(s);
+  const $$ = (s, root) => Array.from((root || document).querySelectorAll(s));
+  function toast(text) {
+    const el = $('#toast');
+    $('#toast-text').textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+  const OPS_DETAILS = {
+    success: {
+      subtitle: 'Vivo · 支付成功 · 第 2/3 次尝试',
+      status: '已成功', statusClass: 'chip green', attempt: '第 2/3 次', http: 'HTTP 200', error: '—', time: '12-12 10:53:53',
+      url: 'https://marketing-api.vivo.com.cn/openapi/v2/advertiser/behavior/upload?access_token=***&advertiser_id=attr-e2e',
+      request: '{\n  "dataList": [{\n    "userIdType": "OAID",\n    "cvType": "PURCHASE",\n    "clickId": "444899482223362462",\n    "userId": "e2e-oaid-20261212"\n  }],\n  "srcType": "APP"\n}',
+      response: '{\n  "code": 0,\n  "message": "success"\n}',
+      advice: '<b>处理建议</b>：无需处理。第 2/3 次重试成功，可继续观察同一时间段是否出现批量重试。'
+    },
+    retry: {
+      subtitle: 'Vivo · 支付成功 · 第 2/3 次尝试',
+      status: '待重试', statusClass: 'chip amber', attempt: '第 2/3 次', http: 'HTTP 500', error: 'VIVO_TIMEOUT', time: '12-12 10:47:03',
+      url: 'https://marketing-api.vivo.com.cn/openapi/v2/advertiser/behavior/upload?access_token=***&advertiser_id=attr-e2e',
+      request: '{\n  "dataList": [{\n    "userIdType": "OAID",\n    "cvType": "PURCHASE",\n    "clickId": "444899482223362462",\n    "userId": "e2e-oaid-20261212"\n  }],\n  "srcType": "APP"\n}',
+      response: '{\n  "code": 70100,\n  "message": "request timeout, please retry"\n}',
+      advice: '<b>处理建议</b>：等待自动重试；下次重试时间 10:52:03（占位）。连续失败达到 3/3 次将进入死信并触发告警，请检查媒体通道与 token。'
+    },
+    dead: {
+      subtitle: 'Vivo · $UserRegister · 第 3/3 次尝试',
+      status: '已达最大次数-死信', statusClass: 'chip red', attempt: '第 3/3 次', http: 'HTTP 400', error: 'VIVO_INVALID_TOKEN', time: '12-12 10:42:17',
+      url: 'https://marketing-api.vivo.com.cn/openapi/v2/advertiser/behavior/upload?access_token=***&advertiser_id=attr-e2e',
+      request: '{\n  "dataList": [{\n    "userIdType": "OAID",\n    "cvType": "ACTIVATE",\n    "clickId": "444899482223362462",\n    "userId": "e2e-oaid-20261212"\n  }],\n  "srcType": "APP"\n}',
+      response: '{\n  "code": 70100,\n  "message": "参数access_token不合法"\n}',
+      advice: '<b>处理建议</b>：已进入死信并触发高优告警。请检查媒体 access_token 有效期或重新授权；修复后按原请求快照人工重试。'
+    }
+  };
+  function openOpsDetail(caseKey) {
+    const meta = OPS_DETAILS[caseKey] || OPS_DETAILS.retry;
+    $('#ops-detail-subtitle').textContent = meta.subtitle;
+    const status = $('#ops-detail-status');
+    status.textContent = meta.status;
+    status.className = meta.statusClass;
+    $('#ops-detail-attempt').textContent = meta.attempt;
+    $('#ops-detail-http').textContent = meta.http;
+    $('#ops-detail-error').textContent = meta.error;
+    $('#ops-detail-time').textContent = meta.time;
+    $('#ops-detail-url').textContent = meta.url;
+    $('#ops-detail-request').textContent = meta.request;
+    $('#ops-detail-response').textContent = meta.response;
+    $('#ops-detail-advice').innerHTML = meta.advice;
+    $('#ops-detail-overlay').classList.remove('hidden');
+  }
+  function closeOpsDetail() { $('#ops-detail-overlay').classList.add('hidden'); }
+  $$('.ops-detail-btn').forEach(btn => btn.addEventListener('click', () => openOpsDetail(btn.dataset.opsCase)));
+  $('#ops-detail-close').addEventListener('click', closeOpsDetail);
+  $('#ops-detail-overlay').addEventListener('click', (e) => { if (e.target.id === 'ops-detail-overlay') closeOpsDetail(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOpsDetail(); });
+
+  const oppoToggle = $('#oppo-toggle');
+  if (oppoToggle) {
+    oppoToggle.addEventListener('click', () => {
+      const chip = $('#oppo-status-chip');
+      const card = $('#oppo-adapter-card');
+      const connected = chip && chip.classList.contains('green');
+      if (chip) {
+        chip.textContent = connected ? '待联调' : '已接入';
+        chip.className = connected ? 'chip amber' : 'chip green';
+      }
+      if (card) {
+        card.classList.toggle('pending', connected);
+        card.classList.toggle('connected', !connected);
+      }
+      $('#oppo-status-desc').textContent = connected
+        ? '新增接入，待沙箱联调通过后切换为已接入；联调期仅记录回传日志，不影响计费口径。'
+        : '模拟联调通过后已接入状态：可发起真实回传并进入回传统计。';
+      toast(connected ? 'OPPO 已切回待联调示意' : 'OPPO 已切为已接入示意');
+    });
+  }
+  $$('.ops-switch').forEach(btn => btn.addEventListener('click', () => {
+    btn.classList.toggle('active');
+    toast(btn.classList.contains('active') ? '告警规则已启用' : '告警规则已停用');
+  }));
+  $$('.ops-notify-chip').forEach(btn => btn.addEventListener('click', () => {
+    btn.classList.toggle('active');
+    toast(btn.textContent + (btn.classList.contains('active') ? ' 已开启通知' : ' 已关闭通知'));
+  }));
+  $$('.ops-alert-action').forEach(btn => btn.addEventListener('click', () => {
+    const item = btn.closest('.ops-alert-item');
+    const tag = item && item.querySelector('.retry-status');
+    if (tag) { tag.className = 'retry-status success'; tag.textContent = '已处理'; }
+    btn.textContent = '已处理';
+    btn.disabled = true;
+    toast('告警已标记处理，处理建议已留档');
+  }));
+  $('#ops-query-btn').addEventListener('click', () => toast('已按筛选条件刷新回传尝试列表'));
+  $('#refresh-btn').addEventListener('click', () => toast('回传监控数据已刷新'));
+  $$('[data-export-scope]').forEach(btn => btn.addEventListener('click', () => {
+    toast(`导出任务已提交：${btn.dataset.exportScope}（CSV），请前往下载中心查看`);
+  }));
+})();
+</script>
+</body>
+</html>

@@ -12,11 +12,12 @@ import { computed, onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Card, Tag } from 'ant-design-vue';
+import { Button, Card, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { attributionDataApi } from '../../../api';
+import { notifyExportTask } from '../../../utils/exportTask';
 import { useAttributionProject } from '../../../composables/useAttributionProject';
 import {
   displayId,
@@ -31,6 +32,7 @@ const { loadProjectOptions, projectId, projectSelectOptions } =
 const summary = ref<AttributionRejectedSummary | null>(null);
 const detailOpen = ref(false);
 const activeRejectId = ref('');
+const exporting = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -219,6 +221,32 @@ function openDetail(rejectId: string) {
   detailOpen.value = true;
 }
 
+async function exportRejected() {
+  if (exporting.value) return;
+  const values = ((await gridApi.formApi?.getValues()) || {}) as Record<string, any>;
+  const pid = String(values.projectId || projectId.value || '');
+  if (!pid) return;
+  const timeRange = (values.timeRange ?? []) as string[];
+  exporting.value = true;
+  try {
+    const response = await attributionDataApi.fetchRejectedExport({
+      endTime: timeRange[1],
+      eventName: values.eventName?.trim() || undefined,
+      page: 1,
+      projectId: pid,
+      reasonCode: values.reasonCode,
+      replayable:
+        values.replayable === undefined
+          ? undefined
+          : values.replayable === 'true',
+      startTime: timeRange[0],
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function initProjectFilter() {
   await loadProjectOptions();
   if (!projectId.value) return;
@@ -242,6 +270,9 @@ onMounted(initProjectFilter);
     <div class="rejected-page">
       <div class="page-head">
         <h2>上报诊断</h2>
+        <Button :loading="exporting" :disabled="!projectId" @click="exportRejected">
+          导出诊断 CSV
+        </Button>
       </div>
 
       <div class="stat-grid">

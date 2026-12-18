@@ -1,5 +1,5 @@
 import type {
-  AttributionCallbackLog,
+  AttributionCallbackLogItem,
   AttributionCallbackQuery,
   AttributionCallbackSummary,
   AttributionProjectOption,
@@ -313,96 +313,44 @@ const UNMATCHED: AttributionUnmatchedItem[] = [
   },
 ];
 
-const CALLBACKS: AttributionCallbackLog[] = [
+const CALLBACKS: AttributionCallbackLogItem[] = [
   {
-    callbackTime: '2026-12-03 10:42:20',
-    code: 0,
+    attempt: 1,
+    attributionEventName: '付费成功',
+    callbackContent: '{"event_type":"PURCHASE"}',
+    callbackMode: 'REAL_TIME',
+    clickId: 'clk_1',
+    conditionMatched: true,
+    conditionName: '默认条件',
+    createTime: '2026-12-03 10:42:20',
+    deducted: false,
+    errorCode: 0,
+    errorMsg: 'success',
     eventId: '1928374655647382910',
-    eventName: '付费成功',
     httpStatus: 200,
-    id: 'cb_1',
-    maxRetry: 0,
-    message: 'success',
-    nextRetryTime: null,
+    latencyMs: 128,
+    mediaEventType: '2',
     platform: '巨量引擎',
-    requestId: 'req_9f2a',
-    retryCount: 0,
-    status: 1,
+    success: true,
   },
   {
-    callbackTime: '2026-12-03 10:39:11',
-    code: 10_021,
+    attempt: 1,
+    attributionEventName: '付费成功',
+    callbackContent: '{"event_type":"PURCHASE"}',
+    callbackMode: 'REAL_TIME',
+    clickId: 'clk_2',
+    conditionMatched: true,
+    conditionName: '默认条件',
+    createTime: '2026-12-03 10:39:11',
+    deducted: false,
+    errorCode: 10021,
+    errorMsg: 'timeout',
     eventId: '1928374655647382911',
-    eventName: '付费成功',
     httpStatus: 500,
-    id: 'cb_2',
-    maxRetry: 0,
-    message: 'timeout',
-    nextRetryTime: null,
+    latencyMs: 3000,
+    mediaEventType: '2',
     platform: '巨量引擎',
-    requestId: 'req_4c81',
-    retryCount: 0,
-    status: 2,
-  },
-  {
-    callbackTime: '2026-12-03 10:32:04',
-    code: 0,
-    eventId: '1928374655647382912',
-    eventName: '注册',
-    httpStatus: 200,
-    id: 'cb_3',
-    maxRetry: 0,
-    message: 'ok',
-    nextRetryTime: null,
-    platform: '腾讯广告',
-    requestId: 'req_1a3d',
-    retryCount: 0,
-    status: 1,
-  },
-  {
-    callbackTime: '2026-12-03 10:24:18',
-    code: 10_021,
-    eventId: '1928374655647382913',
-    eventName: '付费成功',
-    httpStatus: 500,
-    id: 'cb_4',
-    maxRetry: 0,
-    message: 'invalid signature',
-    nextRetryTime: null,
-    platform: '腾讯广告',
-    requestId: 'req_7e1f',
-    retryCount: 0,
-    status: 2,
-  },
-  {
-    callbackTime: '2026-12-03 10:17:40',
-    code: 0,
-    eventId: '1928374655647382914',
-    eventName: '注册',
-    httpStatus: 200,
-    id: 'cb_5',
-    maxRetry: 0,
-    message: 'success',
-    nextRetryTime: null,
-    platform: 'vivo',
-    requestId: 'req_8b2c',
-    retryCount: 0,
-    status: 1,
-  },
-  {
-    callbackTime: '2026-12-03 10:09:52',
-    code: null,
-    eventId: '1928374655647382916',
-    eventName: '付费成功',
-    httpStatus: null,
-    id: 'cb_6',
-    maxRetry: 0,
-    message: 'waiting',
-    nextRetryTime: null,
-    platform: 'OPPO',
-    requestId: null,
-    retryCount: 0,
-    status: 0,
+    success: false,
   },
 ];
 
@@ -434,11 +382,9 @@ export const attributionMockApi = {
     const keyword = params.eventName?.trim();
     const rows = CALLBACKS.filter(
       (item) =>
-        item.eventId &&
-        (!params.status || item.status === params.status) &&
         (!params.platform || item.platform === params.platform) &&
-        (!keyword || item.eventName.includes(keyword)) &&
-        timeInRange(item.callbackTime, params.startTime, params.endTime),
+        (!keyword || (item.attributionEventName || '').includes(keyword)) &&
+        timeInRange(item.createTime, params.startTime, params.endTime),
     );
     return delay(pageOf(rows, params.page, params.pageSize));
   },
@@ -448,18 +394,19 @@ export const attributionMockApi = {
     const rows = CALLBACKS.filter(
       (item) =>
         (!params.platform || item.platform === params.platform) &&
-        (!keyword || item.eventName.includes(keyword)) &&
-        timeInRange(item.callbackTime, params.startTime, params.endTime),
+        (!keyword || (item.attributionEventName || '').includes(keyword)) &&
+        timeInRange(item.createTime, params.startTime, params.endTime),
     );
     const summary: AttributionCallbackSummary = {
-      expired: rows.filter((item) => item.status === 3).length,
-      failed: rows.filter((item) => item.status === 2).length,
-      outOfWindow: rows.filter((item) => item.status === 3).length,
-      pending: rows.filter((item) => item.status === 0).length,
-      success: rows.filter((item) => item.status === 1).length,
+      deducted: rows.filter((item) => item.deducted).length,
+      expired: 0,
+      failed: rows.filter((item) => !item.success).length,
+      outOfWindow: 0,
+      pending: 0,
+      success: rows.filter((item) => item.success).length,
       successRate:
         rows.length > 0
-          ? rows.filter((item) => item.status === 1).length / rows.length
+          ? rows.filter((item) => item.success).length / rows.length
           : 0,
       total: rows.length,
     };

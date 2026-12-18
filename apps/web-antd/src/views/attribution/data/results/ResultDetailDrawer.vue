@@ -1,14 +1,15 @@
 <script lang="ts" setup name="AttributionResultDetailDrawer">
 import type {
-  AttributionCallbackLog,
+  AttributionCallbackLogItem,
   AttributionResultDetail,
 } from '#/api/models/attribution';
 
 import { computed, ref, watch } from 'vue';
 
-import { Drawer, Empty, Spin, Tag } from 'ant-design-vue';
+import { Button, Drawer, Empty, Spin, Tag } from 'ant-design-vue';
 
 import { attributionDataApi } from '../../api';
+import CallbackLogDetailDrawer from '../callbacks/CallbackLogDetailDrawer.vue';
 import {
   attributionResultMeta,
   callbackStatusMeta,
@@ -29,6 +30,8 @@ const emit = defineEmits<{
 
 const loading = ref(false);
 const detail = ref<AttributionResultDetail | null>(null);
+const callbackDetailOpen = ref(false);
+const activeCallbackLog = ref<AttributionCallbackLogItem | null>(null);
 
 const visible = computed({
   get: () => props.open,
@@ -82,8 +85,15 @@ watch(
   { immediate: true },
 );
 
-function callbackStatusOf(record: AttributionCallbackLog) {
-  return callbackStatusMeta(record.status);
+function openCallbackDetail(record: AttributionCallbackLogItem) {
+  activeCallbackLog.value = record;
+  callbackDetailOpen.value = true;
+}
+
+function callbackContentText(record: AttributionCallbackLogItem) {
+  if (!record.callbackContent) return '';
+  const text = String(record.callbackContent);
+  return text.length > 160 ? `${text.slice(0, 160)}…` : text;
 }
 
 function money(value: null | number | string) {
@@ -304,37 +314,55 @@ function prettyTime(value?: null | string) {
           >
             <div
               v-for="log in detail.callbackLogs"
-              :key="log.id"
+              :key="`${log.clickId}-${log.createTime}-${log.attempt}`"
               class="callback-item"
             >
               <div class="callback-top">
-                <Tag :color="callbackStatusOf(log).color">
-                  {{ callbackStatusOf(log).label }}
+                <Tag :color="log.success ? 'green' : 'red'">
+                  {{ log.success ? '回传成功' : '回传失败' }}
+                </Tag>
+                <Tag v-if="log.deducted" color="orange">已扣量</Tag>
+                <Tag v-if="log.conditionMatched === false" color="default">
+                  条件未命中
                 </Tag>
                 <span class="callback-platform">
-                  {{ log.platform || '—' }}
+                  {{ log.platform || '—' }} · {{ log.mediaEventType || '—' }}
                 </span>
                 <span class="callback-time">
-                  {{ prettyTime(log.callbackTime) }}
+                  {{ prettyTime(log.createTime) }}
                 </span>
+                <Button
+                  class="callback-detail-btn"
+                  size="small"
+                  type="link"
+                  @click="openCallbackDetail(log)"
+                >
+                  详情
+                </Button>
               </div>
               <div class="callback-meta">
                 <span>HTTP <b>{{ log.httpStatus ?? '—' }}</b></span>
                 <span>
-                  code
-                  <code>{{ log.code ?? '—' }}</code>
+                  错误码
+                  <code>{{ log.errorCode ?? '—' }}</code>
                 </span>
                 <span>
-                  重试
-                  <b>{{ log.retryCount }}/{{ log.maxRetry }}</b>
+                  第 <b>{{ log.attempt ?? '—' }}</b> 次尝试
+                </span>
+                <span>
+                  耗时
+                  <b>{{ log.latencyMs == null ? '—' : `${log.latencyMs}ms` }}</b>
+                </span>
+                <span v-if="log.conditionName">
+                  条件 <b>{{ log.conditionName }}</b>
                 </span>
               </div>
-              <div v-if="log.message" class="callback-message">
-                {{ log.message }}
+              <div v-if="log.errorMsg" class="callback-message">
+                {{ log.errorMsg }}
               </div>
-              <div class="callback-req">
-                <span>requestId</span>
-                <code>{{ log.requestId || '—' }}</code>
+              <div v-if="log.callbackContent" class="callback-req">
+                <span>回传内容</span>
+                <code>{{ callbackContentText(log) }}</code>
               </div>
             </div>
           </div>
@@ -351,6 +379,11 @@ function prettyTime(value?: null | string) {
         description="暂无归因详情"
       />
     </Spin>
+    <CallbackLogDetailDrawer
+      v-model:open="callbackDetailOpen"
+      :log="activeCallbackLog"
+      :project-id="projectId"
+    />
   </Drawer>
 </template>
 
@@ -580,6 +613,7 @@ function prettyTime(value?: null | string) {
 }
 
 .callback-top {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -663,5 +697,12 @@ function prettyTime(value?: null | string) {
   .panel-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+</style>
+
+<style scoped lang="scss">
+.callback-detail-btn {
+  padding: 0 2px;
+  margin-left: auto;
 }
 </style>

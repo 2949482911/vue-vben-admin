@@ -1,134 +1,70 @@
 <script lang="ts" setup name="AttributionCallbacks">
-import type { VbenFormProps } from '@vben/common-ui';
-
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type {
+  AttributionCallbackAdapter,
   AttributionCallbackItem,
+  AttributionCallbackOpsSummary,
   AttributionCallbackQuery,
-  AttributionCallbackStatus,
-  AttributionCallbackSummary,
-  AttributionQualityQuery,
-  AttributionQualitySummary,
 } from '#/api/models/attribution';
 
-import { computed, onMounted, ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Card, Tag } from 'ant-design-vue';
+import { Button, Card, RangePicker, Select, Spin, Tabs, Tag } from 'ant-design-vue';
+import dayjs from 'dayjs';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { attributionDataApi } from '../../api';
 import { useAttributionProject } from '../../composables/useAttributionProject';
 import {
-  CALLBACK_STATUS_OPTIONS,
   callbackStatusMeta,
   configVersionLabel,
-  reasonLabel,
 } from '../../utils/display';
 import ResultDetailDrawer from '../results/ResultDetailDrawer.vue';
+import CallbackAlertPanel from './CallbackAlertPanel.vue';
+import CallbackLogPanel from './CallbackLogPanel.vue';
 
 const { loadProjectOptions, projectId, projectSelectOptions } =
   useAttributionProject();
 
-const callbackSummary = ref<AttributionCallbackSummary | null>(null);
-const quality = ref<AttributionQualitySummary | null>(null);
+const timeRange = ref<[string, string]>([
+  dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'),
+  dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss'),
+]);
+const activeTab = ref('logs');
+const adapters = ref<AttributionCallbackAdapter[]>([]);
+const adaptersLoading = ref(false);
+const opsSummary = ref<AttributionCallbackOpsSummary | null>(null);
+const summaryLoading = ref(false);
+const refreshKey = ref(0);
 const detailOpen = ref(false);
 const activeEventId = ref('');
 
-const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
+const ADAPTER_STATUS: Record<
+  string,
+  { color: string; label: string }
+> = {
+  CONNECTED: { color: 'green', label: '已接入' },
+  NOT_CONNECTED: { color: 'default', label: '待接入' },
+  PENDING: { color: 'orange', label: '待联调' },
+};
 
-const qualityMetrics = computed(() => [
-  { label: '事件数', value: quality.value?.eventCount ?? 0 },
-  { label: '归因数', value: quality.value?.attributedCount ?? 0 },
-  { label: '未匹配数', value: quality.value?.unmatchedCount ?? 0 },
-  { label: '匹配率', value: `${(quality.value?.matchRate ?? 0).toFixed(1)}%` },
-  {
-    label: '回传成功率',
-    value: `${(quality.value?.callbackSuccessRate ?? 0).toFixed(1)}%`,
-  },
-  { label: '归因金额', value: money(quality.value?.eventValue) },
-  {
-    label: '平均点击到事件',
-    value: `${(quality.value?.avgClickToEventSeconds ?? 0).toFixed(1)} 秒`,
-  },
-]);
+const adapterStatusMeta = (status?: string) =>
+  ADAPTER_STATUS[status || ''] || ADAPTER_STATUS.NOT_CONNECTED!;
 
-const reasonRows = computed(() => {
-  const counts = quality.value?.unmatchedReasonCounts ?? {};
-  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  return Object.entries(counts)
-    .map(([key, count]) => ({
-      count,
-      key,
-      label: reasonLabel(key),
-      percent: total ? Math.round((count / total) * 100) : 0,
-    }))
-    .sort((a, b) => b.count - a.count);
-});
-
-function money(value?: number) {
-  return `¥${Number(value ?? 0).toLocaleString('zh-CN', {
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
-  })}`;
+function formatRate(value?: null | number) {
+  if (value === null || value === undefined) return '—';
+  const number = Number(value);
+  return Number.isFinite(number) ? `${number.toFixed(2)}%` : '—';
 }
 
-const formOptions: VbenFormProps = {
-  collapsed: false,
-  compact: true,
-  showCollapseButton: true,
-  submitOnEnter: true,
-  wrapperClass: 'grid-cols-12',
-  schema: [
-    {
-      component: 'Select',
-      componentProps: {
-        options: projectSelectOptions,
-        placeholder: '请选择项目',
-        showSearch: true,
-        optionFilterProp: 'label',
-      },
-      fieldName: 'projectId',
-      formItemClass: spanClass,
-      label: '项目',
-      rules: 'required',
-    },
-    {
-      component: 'Input',
-      componentProps: { allowClear: true, placeholder: '事件名称' },
-      fieldName: 'eventName',
-      formItemClass: spanClass,
-      label: '事件',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: CALLBACK_STATUS_OPTIONS.map((item) => ({
-          label: item.label,
-          value: item.value,
-        })),
-        placeholder: '全部状态',
-      },
-      fieldName: 'callbackStatus',
-      formItemClass: spanClass,
-      label: '回传状态',
-    },
-    {
-      component: 'RangePicker',
-      componentProps: {
-        allowClear: true,
-        showTime: true,
-        valueFormat: 'YYYY-MM-DD HH:mm:ss',
-      },
-      fieldName: 'timeRange',
-      formItemClass: 'col-span-12 md:col-span-6 xl:col-span-4',
-      label: '时间',
-    },
-  ],
-};
+function formatRate1(value?: null | number) {
+  if (value === null || value === undefined) return '—';
+  const number = Number(value);
+  return Number.isFinite(number) ? `${number.toFixed(1)}%` : '—';
+}
 
 const gridOptions: VxeGridProps<AttributionCallbackItem> = {
   border: true,
@@ -175,44 +111,17 @@ const gridOptions: VxeGridProps<AttributionCallbackItem> = {
   ],
   proxyConfig: {
     ajax: {
-      query: async ({ page }, formValues) => {
-        const values = (formValues ?? {}) as Record<string, any>;
-        const pid = String(values.projectId || projectId.value || '');
-        if (!pid) {
-          callbackSummary.value = null;
-          quality.value = null;
-          return { items: [], total: 0 };
-        }
-        projectId.value = pid;
-        const timeRange = (values.timeRange ?? []) as string[];
-        const callbackParams: AttributionCallbackQuery = {
-          callbackStatus: values.callbackStatus as
-            | AttributionCallbackStatus
-            | undefined,
-          endTime: timeRange[1],
-          eventName: values.eventName?.trim() || undefined,
+      query: async ({ page }) => {
+        if (!projectId.value) return { items: [], total: 0 };
+        const params: AttributionCallbackQuery = {
+          endTime: timeRange.value?.[1],
           page: page.currentPage,
           pageSize: page.pageSize,
-          projectId: pid,
-          startTime: timeRange[0],
+          projectId: projectId.value,
+          startTime: timeRange.value?.[0],
         };
-        const qualityParams: AttributionQualityQuery = {
-          callbackStatus: values.callbackStatus as
-            | AttributionCallbackStatus
-            | undefined,
-          endTime: timeRange[1],
-          eventName: values.eventName?.trim() || undefined,
-          projectId: pid,
-          startTime: timeRange[0],
-        };
-        const [result, summaryResult, qualityResult] = await Promise.all([
-          attributionDataApi.fetchCallbackList(callbackParams),
-          attributionDataApi.fetchCallbackSummary(callbackParams),
-          attributionDataApi.fetchQualitySummary(qualityParams),
-        ]);
-        callbackSummary.value = summaryResult;
-        quality.value = qualityResult;
-        return { items: result.items, total: result.total };
+        const result = await attributionDataApi.fetchCallbackList(params);
+        return { items: result.items, total: Number(result.total ?? 0) };
       },
     },
   },
@@ -224,7 +133,6 @@ const gridEvents = {
 };
 
 const [Grid, gridApi] = useVbenVxeGrid({
-  formOptions,
   gridEvents,
   gridOptions,
 });
@@ -234,122 +142,211 @@ function openDetail(eventId: string) {
   detailOpen.value = true;
 }
 
-async function initProjectFilter() {
-  await loadProjectOptions();
-  if (!projectId.value) return;
-  await gridApi.formApi?.updateSchema([
-    {
-      componentProps: { options: projectSelectOptions.value },
-      fieldName: 'projectId',
-    },
-  ]);
-  const values = { projectId: projectId.value };
-  await gridApi.formApi?.setValues(values);
-  gridApi.formApi?.setLatestSubmissionValues(values as any);
-  gridApi.reload();
+async function loadAdapters() {
+  if (!projectId.value) {
+    adapters.value = [];
+    return;
+  }
+  adaptersLoading.value = true;
+  try {
+    adapters.value = await attributionDataApi.fetchCallbackAdapters(projectId.value);
+  } finally {
+    adaptersLoading.value = false;
+  }
 }
 
-onMounted(initProjectFilter);
+async function loadOpsSummary() {
+  if (!projectId.value) {
+    opsSummary.value = null;
+    return;
+  }
+  summaryLoading.value = true;
+  try {
+    opsSummary.value = await attributionDataApi.fetchCallbackOpsSummary({
+      endTime: timeRange.value?.[1],
+      projectId: projectId.value,
+      startTime: timeRange.value?.[0],
+    });
+  } finally {
+    summaryLoading.value = false;
+  }
+}
+
+async function refreshSummaries() {
+  await Promise.all([loadAdapters(), loadOpsSummary()]);
+}
+
+watch(
+  projectId,
+  (pid) => {
+    if (!pid) return;
+    void refreshSummaries();
+    gridApi.reload();
+    refreshKey.value += 1;
+  },
+  { immediate: true },
+);
+
+watch(timeRange, () => {
+  if (!projectId.value) return;
+  void loadOpsSummary();
+  gridApi.reload();
+  refreshKey.value += 1;
+});
+
+function refreshAll() {
+  if (!projectId.value) return;
+  void refreshSummaries();
+  gridApi.reload();
+  refreshKey.value += 1;
+}
+
+void loadProjectOptions();
 </script>
 
 <template>
-  <Page content-class="p-5">
+  <Page auto-content-height content-class="p-5">
     <div class="callbacks-page">
-      <Card :bordered="false" class="quality-card">
-        <div class="quality-title">质量看板</div>
-        <div class="quality-grid">
-          <div
-            v-for="item in qualityMetrics"
-            :key="item.label"
-            class="quality-item"
-          >
-            <div class="quality-label">{{ item.label }}</div>
-            <div class="quality-value">{{ item.value }}</div>
-          </div>
+      <div class="page-head">
+        <div>
+          <h2>回传监控</h2>
+          <p>回传任务与回传尝试日志统一入口：适配器状态、失败重试可观测、死信与回传通道告警。</p>
         </div>
-        <div v-if="reasonRows.length" class="reason-block">
-          <div class="reason-title">未匹配原因</div>
-          <div class="bars">
-            <div v-for="item in reasonRows" :key="item.key" class="bar-row">
-              <span class="bar-label">{{ item.label }}</span>
-              <span class="bar-track">
-                <span
-                  :style="{ width: `${Math.max(item.percent, 4)}%` }"
-                ></span>
-              </span>
-              <span class="bar-value">{{ item.count }}</span>
-            </div>
-          </div>
+        <div class="page-actions">
+          <Select
+            v-model:value="projectId"
+            :options="projectSelectOptions"
+            class="project-select"
+            option-filter-prop="label"
+            placeholder="选择项目"
+            show-search
+          />
+          <RangePicker
+            v-model:value="timeRange"
+            :allow-clear="false"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
+          <Button @click="refreshAll">↻ 刷新</Button>
         </div>
-      </Card>
-
-      <div class="stat-grid">
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label" title="实际发起媒体回传的数量，不含已扣量">
-            回传请求
-          </div>
-          <div class="stat-value">
-            {{
-              (callbackSummary?.total ?? 0) -
-              (callbackSummary?.deducted ?? 0)
-            }}
-          </div>
-        </Card>
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label">成功率</div>
-          <div class="stat-value">
-            {{ (callbackSummary?.successRate ?? 0).toFixed(2) }}%
-          </div>
-        </Card>
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label">待回传</div>
-          <div class="stat-value">{{ callbackSummary?.pending ?? 0 }}</div>
-        </Card>
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label">成功</div>
-          <div class="stat-value">{{ callbackSummary?.success ?? 0 }}</div>
-        </Card>
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label">失败</div>
-          <div class="stat-value">{{ callbackSummary?.failed ?? 0 }}</div>
-        </Card>
-        <Card :bordered="false" class="stat-card">
-          <div class="stat-label">超窗</div>
-          <div class="stat-value">{{ callbackSummary?.expired ?? 0 }}</div>
-        </Card>
-        <Card :bordered="false" class="stat-card stat-card-deducted">
-          <div
-            class="stat-label"
-            title="条件未命中或扣量，未发起媒体请求"
-          >
-            已扣量
-          </div>
-          <div class="stat-value">{{ callbackSummary?.deducted ?? 0 }}</div>
-        </Card>
       </div>
 
-      <Grid>
-        <template #event="{ row }">
-          <div class="table-primary">
-            {{ row.eventName }} <Tag color="blue">{{ row.eventType }}</Tag>
+      <Card :bordered="false" class="section-card">
+        <div class="section-head">
+          <div>
+            <strong>媒体适配器状态</strong>
+            <span>Vivo 已接入闭环；OPPO 新增接入待联调；其他媒体待接入（阶段 2 按需扩展）</span>
           </div>
-          <div class="table-sub">{{ row.eventTime }}</div>
-        </template>
-        <template #callbackStatus="{ row }">
-          <Tag :color="callbackStatusMeta(row.callbackStatus).color">
-            {{ callbackStatusMeta(row.callbackStatus).label }}
+          <Tag color="green">
+            已接入 {{ adapters.filter((item) => item.status === 'CONNECTED').length }} · 待联调
+            {{ adapters.filter((item) => item.status === 'PENDING').length }}
           </Tag>
-        </template>
-        <template #callbackTime="{ row }">
-          {{ row.callbackTime || '—' }}
-        </template>
-        <template #config="{ row }">
-          <div>{{ row.attributionModel }}</div>
-          <div class="table-sub">
-            {{ configVersionLabel(row.configVersion, row.configName) }}
+        </div>
+        <Spin :spinning="adaptersLoading">
+          <div v-if="adapters.length" class="adapter-grid">
+            <div
+              v-for="item in adapters"
+              :key="item.platform"
+              :class="['adapter-card', `adapter-${item.status.toLowerCase()}`]"
+            >
+              <div class="adapter-head">
+                <strong>{{ item.platformName || item.platform }}</strong>
+                <Tag :color="adapterStatusMeta(item.status).color">
+                  {{ adapterStatusMeta(item.status).label }}
+                </Tag>
+              </div>
+              <p>{{ item.description || '—' }}</p>
+              <div class="adapter-meta">
+                <Tag v-for="cap in item.capabilities || []" :key="cap">{{ cap }}</Tag>
+                <Tag v-if="item.lastSuccessTime">最近成功 {{ item.lastSuccessTime }}</Tag>
+                <Tag v-if="item.successRate24h !== null && item.successRate24h !== undefined" color="blue">
+                  24h 成功率 {{ formatRate1(item.successRate24h) }}
+                </Tag>
+              </div>
+            </div>
           </div>
-        </template>
-      </Grid>
+          <Empty v-else :image-style="{ height: '40px' }" description="暂无适配器配置" />
+        </Spin>
+      </Card>
+
+      <Spin :spinning="summaryLoading">
+        <div class="ops-summary-grid">
+          <Card :bordered="false" class="summary-card">
+            <span>回传请求</span>
+            <strong>{{ opsSummary?.totalRequests ?? 0 }}</strong>
+            <small>实际发起媒体回传（不含已扣量 {{ opsSummary?.deductedCount ?? 0 }}）</small>
+          </Card>
+          <Card :bordered="false" class="summary-card">
+            <span>回传成功率</span>
+            <strong>{{ formatRate(opsSummary?.successRate) }}</strong>
+            <small>成功 {{ opsSummary?.successCount ?? 0 }} / 总请求 {{ opsSummary?.totalRequests ?? 0 }}</small>
+          </Card>
+          <Card :bordered="false" class="summary-card">
+            <span>待重试</span>
+            <strong>{{ opsSummary?.retryingCount ?? 0 }}</strong>
+            <small>自动重试中（无固定时间）</small>
+          </Card>
+          <Card :bordered="false" class="summary-card">
+            <span>死信</span>
+            <strong>{{ opsSummary?.deadCount ?? 0 }}</strong>
+            <small>已达最大重试次数，需人工处理</small>
+          </Card>
+          <Card :bordered="false" class="summary-card">
+            <span>已告警</span>
+            <strong>{{ opsSummary?.alertedCount ?? 0 }}</strong>
+            <small>飞书 / 钉钉通知</small>
+          </Card>
+        </div>
+      </Spin>
+
+      <div class="callback-tabs">
+        <Tabs v-model:active-key="activeTab" class="callback-tabs-inner">
+          <Tabs.TabPane key="tasks" tab="回传任务">
+            <div class="tab-pane">
+              <Grid>
+                <template #event="{ row }">
+                  <div class="table-primary">
+                    {{ row.eventName }} <Tag color="blue">{{ row.eventType }}</Tag>
+                  </div>
+                  <div class="table-sub">{{ row.eventTime }}</div>
+                </template>
+                <template #callbackStatus="{ row }">
+                  <Tag :color="callbackStatusMeta(row.callbackStatus).color">
+                    {{ callbackStatusMeta(row.callbackStatus).label }}
+                  </Tag>
+                </template>
+                <template #callbackTime="{ row }">
+                  {{ row.callbackTime || '—' }}
+                </template>
+                <template #config="{ row }">
+                  <div>{{ row.attributionModel }}</div>
+                  <div class="table-sub">
+                    {{ configVersionLabel(row.configVersion, row.configName) }}
+                  </div>
+                </template>
+              </Grid>
+            </div>
+          </Tabs.TabPane>
+          <Tabs.TabPane key="logs" tab="回传尝试日志">
+            <div class="tab-pane">
+              <CallbackLogPanel
+                :end-time="timeRange?.[1]"
+                :project-id="projectId"
+                :refresh-key="refreshKey"
+                :start-time="timeRange?.[0]"
+              />
+            </div>
+          </Tabs.TabPane>
+          <Tabs.TabPane key="alerts" tab="告警与配置">
+            <div class="tab-pane">
+              <CallbackAlertPanel
+                :project-id="projectId"
+                @changed="loadOpsSummary"
+              />
+            </div>
+          </Tabs.TabPane>
+        </Tabs>
+      </div>
 
       <ResultDetailDrawer
         v-model:open="detailOpen"
@@ -364,133 +361,216 @@ onMounted(initProjectFilter);
 .callbacks-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
   min-height: 0;
 }
 
-.page-head h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
+.page-head {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
 
-.quality-card,
-.stat-card {
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
 
-  :deep(.ant-card-body) {
-    padding: 14px 16px;
+  p {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    color: hsl(var(--muted-foreground));
   }
 }
 
-.quality-title {
-  margin-bottom: 10px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.quality-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.quality-item {
-  padding: 10px 12px;
-  background: hsl(var(--muted) / 35%);
-  border-radius: 6px;
-}
-
-.quality-label,
-.stat-label {
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
-}
-
-.quality-value,
-.stat-value {
-  margin-top: 5px;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.reason-block {
-  padding-top: 12px;
-  margin-top: 14px;
-  border-top: 1px solid hsl(var(--border));
-}
-
-.reason-title {
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.stat-card-deducted .stat-value {
-  color: #722ed1;
-}
-
-.bars {
+.page-actions {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bar-row {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 40px;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-.bar-label {
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
+.project-select {
+  width: 190px;
 }
 
-.bar-track {
-  height: 8px;
-  overflow: hidden;
-  background: hsl(var(--muted));
-  border-radius: 999px;
+.section-card,
+.summary-card {
+  border: 1px solid hsl(var(--border));
+}
 
-  span {
-    display: block;
-    height: 100%;
-    background: hsl(var(--primary));
-    border-radius: 999px;
+.section-card {
+  flex: none;
+
+  :deep(.ant-card-body) {
+    padding: 12px 14px;
   }
 }
 
-.bar-value {
+.section-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.section-head strong {
+  display: block;
   font-size: 12px;
-  text-align: right;
+  color: hsl(var(--foreground));
+}
+
+.section-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.adapter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.adapter-card {
+  padding: 10px 11px;
+  background: hsl(var(--muted) / 25%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+}
+
+.adapter-card.adapter-connected {
+  background: hsl(152 57% 36% / 8%);
+  border-color: hsl(152 57% 36% / 22%);
+}
+
+.adapter-card.adapter-pending {
+  background: hsl(32 95% 44% / 8%);
+  border-color: hsl(32 95% 44% / 22%);
+}
+
+.adapter-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.adapter-head strong {
+  font-size: 11.5px;
+  color: hsl(var(--foreground));
+}
+
+.adapter-card p {
+  margin: 5px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}
+
+.adapter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.ops-summary-grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.summary-card {
+  :deep(.ant-card-body) {
+    padding: 10px 12px;
+  }
+
+  span {
+    font-size: 10px;
+    color: hsl(var(--muted-foreground));
+  }
+
+  strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 650;
+    color: hsl(var(--foreground));
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    font-size: 9px;
+    line-height: 1.4;
+    color: hsl(var(--muted-foreground));
+  }
+}
+
+.callback-tabs {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.callback-tabs-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+
+  :deep(.ant-tabs-content-holder) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  :deep(.ant-tabs-content) {
+    height: 100%;
+  }
+
+  :deep(.ant-tabs-tabpane-active) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+.tab-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
 .table-primary {
   font-weight: 500;
+  color: hsl(var(--foreground));
 }
 
 .table-sub {
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
 @media (max-width: 1200px) {
-  .quality-grid {
+  .adapter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stat-grid {
+  .ops-summary-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

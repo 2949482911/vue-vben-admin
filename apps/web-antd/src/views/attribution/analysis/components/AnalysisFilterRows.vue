@@ -38,6 +38,7 @@ const OPERATOR_LABELS: Record<string, string> = {
 };
 
 const SCOPE_LABELS: Record<string, string> = {
+  ATTRIBUTION: '归因维度',
   EVENT: '事件 / 事件属性',
   USER: '用户属性',
 };
@@ -46,9 +47,10 @@ const fieldOptions = computed(() => {
   const groups = new Map<string, Array<{ label: string; value: string }>>();
   for (const field of props.fields) {
     const label = field.displayName || field.key;
-    const list = groups.get(field.scope) || [];
+    const groupKey = field.field.type === 'attribution' ? 'ATTRIBUTION' : field.scope;
+    const list = groups.get(groupKey) || [];
     list.push({ label, value: field.key });
-    groups.set(field.scope, list);
+    groups.set(groupKey, list);
   }
   return [...groups.entries()].map(([scope, options]) => ({
     label: SCOPE_LABELS[scope] || scope,

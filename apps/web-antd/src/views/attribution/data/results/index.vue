@@ -18,6 +18,7 @@ import { Button, Tag } from 'ant-design-vue';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { attributionDataApi } from '../../api';
+import { notifyExportTask } from '../../utils/exportTask';
 import AttributionKpiCards from '../../components/AttributionKpiCards.vue';
 import { useAttributionProject } from '../../composables/useAttributionProject';
 import {
@@ -37,6 +38,7 @@ const { loadProjectOptions, projectId, projectSelectOptions } =
 const summary = ref<AttributionResultSummary | null>(null);
 const detailOpen = ref(false);
 const activeEventId = ref('');
+const exporting = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -246,6 +248,33 @@ function openDetail(eventId: string) {
   detailOpen.value = true;
 }
 
+async function exportResults() {
+  if (exporting.value) return;
+  const values = ((await gridApi.formApi?.getValues()) || {}) as Record<string, any>;
+  const pid = String(values.projectId || projectId.value || '');
+  if (!pid) return;
+  const timeRange = (values.timeRange ?? []) as string[];
+  exporting.value = true;
+  try {
+    const response = await attributionDataApi.fetchResultExport({
+      adgroupId: values.adgroupId?.trim() || undefined,
+      attributionModel: values.attributionModel as AttributionModel | undefined,
+      callbackStatus: values.callbackStatus as AttributionCallbackStatus | undefined,
+      campaignId: values.campaignId?.trim() || undefined,
+      endTime: timeRange[1],
+      eventName: values.eventName?.trim() || undefined,
+      matchType: values.matchType,
+      materialId: values.materialId?.trim() || undefined,
+      page: 1,
+      projectId: pid,
+      startTime: timeRange[0],
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function initProjectFilter() {
   await loadProjectOptions();
   if (!projectId.value) return;
@@ -268,9 +297,8 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="results-page">
       <div class="page-head">
-        <Button disabled>
-          导出结果
-          <Tag class="ml-2" color="orange">P1</Tag>
+        <Button :loading="exporting" :disabled="!projectId" @click="exportResults">
+          导出结果 CSV
         </Button>
       </div>
 

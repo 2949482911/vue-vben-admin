@@ -4,6 +4,7 @@ import type { VxeGridProps } from '#/adapter/vxe-table';
 import type {
   AnalysisCompareItem,
   AnalysisEventDetailResponse,
+  AnalysisEventDiagnosticResponse,
   AnalysisFieldMeta,
   AnalysisFieldRef,
   AnalysisFilter,
@@ -15,7 +16,7 @@ import type {
   EventConfigItem,
 } from '#/api/models/attribution';
 
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
@@ -24,11 +25,15 @@ import {
   Button,
   Card,
   Drawer,
+  Dropdown,
   Empty,
   List,
+  Menu,
+  MenuItem,
   message,
   RangePicker,
   Segmented,
+  Spin,
   Select,
   Tag,
 } from 'ant-design-vue';
@@ -45,6 +50,7 @@ import type { TemplateDto } from '#/api/models';
 import ReportTemplateListDrawer from '#/views/marketing/report/components/ReportTemplateListDrawer.vue';
 import ReportTemplateSaveModal from '#/views/marketing/report/components/ReportTemplateSaveModal.vue';
 
+import { notifyExportTask } from '../../utils/exportTask';
 import AnalysisCompareCards from '../components/AnalysisCompareCards.vue';
 import AnalysisDimensionRows from '../components/AnalysisDimensionRows.vue';
 import AnalysisFilterRows from '../components/AnalysisFilterRows.vue';
@@ -67,7 +73,15 @@ const eventMetrics = ref<AnalysisMetricMeta[]>([]);
 const fields = ref<AnalysisFieldMeta[]>([]);
 const sourceLoading = ref(false);
 const querying = ref(false);
+const exporting = ref(false);
 const result = ref<AnalysisQueryResponse | null>(null);
+const resultView = ref<'main' | 'quality'>('main');
+const diagnostic = ref<AnalysisEventDiagnosticResponse | null>(null);
+const diagnosticLoading = ref(false);
+const diagnosticError = ref(false);
+const anomalyDimension = ref<'DEVICE' | 'IP'>('DEVICE');
+const reasonSource = ref<'REJECTED' | 'UNMATCHED'>('UNMATCHED');
+const diagnosticCache = new Map<string, AnalysisEventDiagnosticResponse>();
 
 const dateRange = ref<[string, string]>([
   dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
@@ -97,6 +111,8 @@ const [TemplateDrawer, templateDrawerApi] = useVbenDrawer({
 
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts } = useEcharts(chartRef);
+const diagChartRef = ref<EchartsUIType>();
+const { renderEcharts: renderDiagEcharts } = useEcharts(diagChartRef);
 const chartMode = ref<'compare' | 'funnel' | 'pie' | 'trend'>('trend');
 
 const chartModeOptions: Array<{
@@ -407,7 +423,7 @@ async function loadSources() {
   if (!projectId.value) return;
   sourceLoading.value = true;
   try {
-    const [eventResponse, attributeResponse, metricResponse] = await Promise.all([
+    const [eventResponse, attributeResponse, metricResponse, attributionFieldResponse] = await Promise.all([
       eventConfigApi.fetchGetEventConfigList({
         page: 1,
         pageSize: 9999,
@@ -423,13 +439,19 @@ async function loadSources() {
         type: '',
       }),
       attributionAnalysisApi.fetchMetrics('EVENT'),
+      attributionAnalysisApi.fetchAttributionFields('EVENT'),
     ]);
     events.value = pickList<EventConfigItem>(eventResponse);
     eventMetrics.value = pickList<AnalysisMetricMeta>(metricResponse);
     fields.value = [
       ...eventFieldOptions(events.value),
       ...propertyFields(pickList<EventAttributeItem>(attributeResponse)),
+      ...pickList<AnalysisFieldMeta>(attributionFieldResponse),
     ];
+    diagnosticCache.clear();
+    diagnostic.value = null;
+    diagnosticError.value = false;
+    resultView.value = 'main';
     metrics.value = eventMetrics.value[0]
       ? [
           fromMeta(
@@ -529,6 +551,9 @@ function buildRequest() {
   if (!dateRange.value?.[0] || !dateRange.value?.[1]) {
     throw new Error('请选择时间范围');
   }
+  if (dayjs(dateRange.value[1]).diff(dayjs(dateRange.value[0]), 'day') + 1 > 180) {
+    throw new Error('时间范围不能超过 180 天，请缩短查询区间');
+  }
   if (metrics.value.length === 0) {
     throw new Error('请至少选择一个指标');
   }
@@ -584,13 +609,167 @@ async function runQuery() {
   querying.value = true;
   try {
     result.value = await attributionAnalysisApi.queryEvent(request);
+    diagnostic.value = null;
+    diagnosticError.value = false;
+    diagnosticCache.clear();
     message.success('分析完成');
     await nextTick();
     renderChart();
     updateGrid();
+    if (resultView.value === 'quality') {
+      await loadDiagnostic();
+    }
+  } catch {
+    // 错误信息由全局 request 拦截器展示
   } finally {
     querying.value = false;
   }
+}
+
+function diagnosticCacheKey() {
+  const queryId = result.value?.queryId;
+  if (!queryId) return '';
+  return `${queryId}:${anomalyDimension.value}:${reasonSource.value}`;
+}
+
+async function loadDiagnostic(force = false) {
+  const queryId = result.value?.queryId;
+  if (!queryId) return;
+  const key = diagnosticCacheKey();
+  const cached = !force ? diagnosticCache.get(key) : undefined;
+  if (cached) {
+    diagnostic.value = cached;
+    diagnosticError.value = false;
+    await nextTick();
+    renderDiagnosticChart();
+    return;
+  }
+  diagnosticLoading.value = true;
+  diagnosticError.value = false;
+  try {
+    const response = await attributionAnalysisApi.fetchEventDiagnostic({
+      anomalyDimension: anomalyDimension.value,
+      anomalyLimit: 10,
+      granularity: 'DAY',
+      queryId,
+      reasonSource: reasonSource.value,
+    });
+    diagnosticCache.set(key, response);
+    diagnostic.value = response;
+    await nextTick();
+    renderDiagnosticChart();
+  } catch {
+    diagnosticError.value = true;
+  } finally {
+    diagnosticLoading.value = false;
+  }
+}
+
+async function setResultView(view: 'main' | 'quality') {
+  resultView.value = view;
+  if (view === 'quality') {
+    await loadDiagnostic();
+  } else {
+    await nextTick();
+    renderChart();
+  }
+}
+
+watch([anomalyDimension, reasonSource], () => {
+  if (resultView.value === 'quality' && result.value?.queryId) {
+    void loadDiagnostic();
+  }
+});
+
+function formatPercent(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return String(value);
+  return `${number.toFixed(2)}%`;
+}
+
+function formatDuration(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return String(value);
+  if (number < 60) return `${number.toFixed(1)}s`;
+  if (number < 3600) return `${(number / 60).toFixed(1)}m`;
+  return `${(number / 3600).toFixed(1)}h`;
+}
+
+const diagnosticSummaryCards = computed(() => {
+  const summary = diagnostic.value?.summary;
+  if (!summary) return [];
+  return [
+    {
+      hint: summary.duplicateDataReady === false ? '采集接入中 · 需先采集重复拦截审计数据' : '',
+      key: 'duplicateRate',
+      label: '重复率',
+      value: summary.duplicateDataReady === false ? '—' : formatPercent(summary.duplicateRate),
+    },
+    {
+      hint: summary.duplicateDataReady === false ? '采集接入中' : '',
+      key: 'duplicateCount',
+      label: '重复拦截数',
+      value: summary.duplicateDataReady === false ? '—' : formatValue(summary.duplicateCount),
+    },
+    { key: 'avg', label: '平均点击→事件时延', value: formatDuration(summary.clickToEventAvgSeconds) },
+    { key: 'p50', label: '时延 P50', value: formatDuration(summary.clickToEventP50Seconds) },
+    { key: 'p90', label: '时延 P90', value: formatDuration(summary.clickToEventP90Seconds) },
+    {
+      hint: summary.matchRate == null ? '无有效归因数据' : '分母为当前有效归因结果数',
+      key: 'matchRate',
+      label: '匹配率',
+      value: formatPercent(summary.matchRate),
+    },
+    {
+      hint: summary.unmatchedRate == null ? '无有效归因数据' : '',
+      key: 'unmatchedRate',
+      label: '未匹配率',
+      value: formatPercent(summary.unmatchedRate),
+    },
+    {
+      hint: summary.callbackSuccessRate == null ? '暂无回传数据' : '与事件分析同范围 · 分母为当前有效归因结果数',
+      key: 'callbackSuccessRate',
+      label: '回传成功率',
+      value: formatPercent(summary.callbackSuccessRate),
+    },
+  ];
+});
+
+function renderDiagnosticChart() {
+  const trend = diagnostic.value?.reasonTrend;
+  if (!trend?.labels?.length || !trend.series?.length) {
+    renderDiagEcharts({
+      graphic: {
+        left: 'center',
+        style: {
+          fill: themeColor('--muted-foreground', 'inherit'),
+          fontSize: 12,
+          text: '当前查询未返回原因趋势数据',
+        },
+        top: 'middle',
+        type: 'text',
+      },
+    } as ECOption);
+    return;
+  }
+  const palette = ['hsl(189 94% 37%)', 'hsl(32 95% 44%)', 'hsl(0 72% 51%)', 'hsl(262 83% 58%)', 'hsl(221 83% 53%)'];
+  renderDiagEcharts({
+    grid: { bottom: 28, left: 44, right: 18, top: 26 },
+    legend: { data: trend.series.map((item) => item.name || item.key || ''), top: 0 },
+    series: trend.series.map((item, index) => ({
+      barMaxWidth: 28,
+      data: (item.data || []).map((value) => Number(value) || 0),
+      name: item.name || item.key || `系列${index + 1}`,
+      stack: 'total',
+      type: 'bar',
+      itemStyle: { color: palette[index % palette.length] },
+    })),
+    tooltip: { trigger: 'axis' },
+    xAxis: { axisLabel: { fontSize: 10 }, data: trend.labels, type: 'category' },
+    yAxis: { axisLabel: { fontSize: 10 }, type: 'value' },
+  } as ECOption);
 }
 
 function buildTemplateData() {
@@ -916,39 +1095,81 @@ function formatValue(value: unknown) {
   return String(value);
 }
 
-function downloadBase64(contentBase64: string, fileName: string) {
-  const binary = atob(contentBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName || 'analysis.csv';
-  link.click();
-  URL.revokeObjectURL(url);
+const PLATFORM_LABELS: Record<string, string> = {
+  bytedance: '巨量引擎',
+  huawei: '华为',
+  kuaishou: '快手',
+  oppo: 'OPPO',
+  tencent: '腾讯广告',
+  vivo: 'Vivo',
+};
+
+function platformLabel(value?: null | string) {
+  if (!value) return '';
+  return PLATFORM_LABELS[String(value).toLowerCase()] || String(value);
 }
 
-async function exportResult() {
-  if (!result.value) return;
-  const response = await attributionAnalysisApi.exportResult({
-    format: 'CSV',
-    queryId: result.value.queryId,
-    scope: 'GROUP',
-  });
-  downloadBase64(response.contentBase64, response.fileName);
+function matchTypeLabel(value?: null | string) {
+  if (!value) return '未归因';
+  if (value === 'NO_MATCH') return '未匹配';
+  return value;
+}
+
+function attributionValues(item: {
+  adgroupId?: null | string;
+  advertiserId?: null | string;
+  campaignId?: null | string;
+  confidence?: null | string;
+  creativeId?: null | string;
+  materialId?: null | string;
+  platform?: null | string;
+  promotionId?: null | string;
+}) {
+  const rows = [
+    ['平台', platformLabel(item.platform)],
+    ['广告账户', item.advertiserId],
+    ['计划', item.campaignId],
+    ['广告组', item.adgroupId],
+    ['推广', item.promotionId],
+    ['创意', item.creativeId],
+    ['素材', item.materialId],
+    ['置信度', item.confidence],
+  ] as Array<[string, null | string | undefined]>;
+  return rows.filter(([, value]) => Boolean(value));
+}
+
+function handleExportMenu(info: { key: number | string }) {
+  void submitExport(String(info.key) as 'GROUP' | 'SUMMARY' | 'TREND');
+}
+
+async function submitExport(scope: 'GROUP' | 'SUMMARY' | 'TREND') {
+  if (!result.value || exporting.value) return;
+  exporting.value = true;
+  try {
+    const response = await attributionAnalysisApi.exportResult({
+      format: 'CSV',
+      queryId: result.value.queryId,
+      scope,
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
 }
 
 async function exportCompare() {
-  if (!result.value?.compare) return;
-  const response = await attributionAnalysisApi.exportCompare({
-    format: 'CSV',
-    queryId: result.value.queryId,
-    scope: 'SUMMARY',
-  });
-  downloadBase64(response.contentBase64, response.fileName);
+  if (!result.value?.compare || exporting.value) return;
+  exporting.value = true;
+  try {
+    const response = await attributionAnalysisApi.exportCompare({
+      format: 'CSV',
+      queryId: result.value.queryId,
+      scope: 'COMPARE',
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
 }
 
 onMounted(async () => {
@@ -995,7 +1216,16 @@ onMounted(async () => {
             保存模板
           </Button>
           <Button @click="templateDrawerApi.open()">选择模板</Button>
-          <Button :disabled="!result" @click="exportResult">导出</Button>
+          <Dropdown :disabled="!result || exporting" trigger="click">
+            <Button :loading="exporting" :disabled="!result">导出 CSV</Button>
+            <template #overlay>
+              <Menu @click="handleExportMenu">
+                <MenuItem key="GROUP">分组明细</MenuItem>
+                <MenuItem key="SUMMARY">汇总指标</MenuItem>
+                <MenuItem key="TREND">趋势数据</MenuItem>
+              </Menu>
+            </template>
+          </Dropdown>
         </div>
       </Card>
 
@@ -1106,6 +1336,9 @@ onMounted(async () => {
               <Button block size="small" type="dashed" @click="addMetric">
                 + 添加指标
               </Button>
+              <div class="config-hint">
+                广告效果指标由后端指标目录返回；归因转化数/价值仅统计有效匹配（match_type &lt;&gt; NO_MATCH）的当前有效归因结果；匹配率/未匹配率分母为当前有效归因结果数，分母为 0 显示「— / 无有效归因数据」；时延仅统计匹配结果的 time_diff_seconds 均值。
+              </div>
             </section>
 
             <section class="config-section">
@@ -1136,6 +1369,9 @@ onMounted(async () => {
                 v-model="dims"
                 :fields="dimensionFields"
               />
+              <div class="config-hint">
+                归因维度来自 attribution_result 当前有效结果 is_current=1；未进入归因链路的事件不参与匹配率分母；曝光归因未接入，不 join attribution_exposure。match_type=NO_MATCH 分组显示「未匹配」，无归因结果显示「未归因」。
+              </div>
             </section>
           </div>
           <div class="config-footer">
@@ -1147,6 +1383,26 @@ onMounted(async () => {
         </Card>
 
         <div class="result-column">
+          <div v-if="result" class="result-view-bar">
+            <div>
+              <strong>结果视图</strong>
+              <span>归因指标与质量诊断均基于当前事件选择与全局筛选；诊断不受指标级筛选、分组维度影响</span>
+            </div>
+            <div class="chart-mode-tabs">
+              <button
+                :class="{ active: resultView === 'main' }"
+                @click="setResultView('main')"
+              >
+                归因分析结果
+              </button>
+              <button
+                :class="{ active: resultView === 'quality' }"
+                @click="setResultView('quality')"
+              >
+                质量与异常诊断
+              </button>
+            </div>
+          </div>
           <Card
             v-if="!result"
             :bordered="false"
@@ -1159,7 +1415,7 @@ onMounted(async () => {
             />
           </Card>
           <Card
-            v-if="result"
+            v-if="result && resultView === 'main'"
             :bordered="false"
             class="result-card"
             title="分析结果"
@@ -1201,7 +1457,7 @@ onMounted(async () => {
           </Card>
 
           <Card
-            v-if="result"
+            v-if="result && resultView === 'main'"
             :bordered="false"
             class="result-card"
             title="图表分析"
@@ -1222,7 +1478,7 @@ onMounted(async () => {
           </Card>
 
           <Card
-            v-if="result && compareItems.length"
+            v-if="result && resultView === 'main' && compareItems.length"
             :bordered="false"
             class="result-card"
           >
@@ -1236,13 +1492,15 @@ onMounted(async () => {
               </div>
             </template>
             <template #extra>
-              <Button size="small" @click="exportCompare">导出对比</Button>
+              <Button :loading="exporting" size="small" @click="exportCompare">
+                导出对比 CSV
+              </Button>
             </template>
             <AnalysisCompareCards :items="compareItems" />
           </Card>
 
           <Card
-            v-if="result"
+            v-if="result && resultView === 'main'"
             :bordered="false"
             class="result-card result-grid-card"
             title="分组明细"
@@ -1253,6 +1511,98 @@ onMounted(async () => {
               </span>
             </template>
             <Grid />
+          </Card>
+
+          <Card
+            v-if="result && resultView === 'quality'"
+            :bordered="false"
+            class="result-card"
+            title="质量与异常诊断（事件表 × 归因表）"
+          >
+            <template #extra>
+              <span class="muted">
+                更新于 {{ diagnostic?.dataUpdatedAt || result.dataUpdatedAt || '—' }}
+              </span>
+            </template>
+            <div class="diagnostic-note">
+              质量诊断基于当前项目/时间/事件选择/全局筛选（与事件分析同一 queryId）；不受指标级筛选与分组维度影响；上报拒绝原因趋势仅按项目/时间/所选事件名过滤，不应用属性/归因筛选。重复率需先采集重复拦截审计数据。
+            </div>
+            <Spin :spinning="diagnosticLoading">
+              <div v-if="diagnostic" class="diagnostic-body">
+                <div v-if="diagnosticSummaryCards.length" class="diagnostic-kpi-grid">
+                  <div
+                    v-for="item in diagnosticSummaryCards"
+                    :key="item.key"
+                    class="diagnostic-kpi"
+                  >
+                    <span>{{ item.label }}</span>
+                    <strong>{{ item.value }}</strong>
+                    <small>{{ item.hint || '—' }}</small>
+                  </div>
+                </div>
+                <div class="diagnostic-grid">
+                  <Card :bordered="false" class="diagnostic-panel" size="small" title="异常设备 / IP TopN">
+                    <template #extra>
+                      <Segmented
+                        v-model:value="anomalyDimension"
+                        :options="[
+                          { label: '设备', value: 'DEVICE' },
+                          { label: 'IP', value: 'IP' },
+                        ]"
+                        size="small"
+                      />
+                    </template>
+                    <div v-if="diagnostic.anomaly?.items?.length" class="diagnostic-table-wrap">
+                      <table class="diagnostic-table">
+                        <thead>
+                          <tr><th>标识（脱敏）</th><th>事件数</th><th>用户数</th><th>事件种类</th><th>风险标签</th><th>首次出现</th><th>最近出现</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="item in diagnostic.anomaly?.items || []" :key="`${anomalyDimension}-${item.maskedId}`">
+                            <td class="mono">{{ item.maskedId || '—' }}<span class="sub">{{ item.identifierType || '' }}</span></td>
+                            <td>{{ formatValue(item.eventCount) }}</td>
+                            <td>{{ formatValue(item.userCount) }}</td>
+                            <td>{{ formatValue(item.eventTypeCount) }}</td>
+                            <td>
+                              <Tag v-for="tag in item.riskTags || []" :key="tag" color="red">{{ tag }}</Tag>
+                              <span v-if="!(item.riskTags || []).length">—</span>
+                            </td>
+                            <td>{{ item.firstSeenTime || '—' }}</td>
+                            <td>{{ item.lastSeenTime || '—' }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <Empty v-else :image-style="{ height: '40px' }" description="当前查询范围暂无异常设备/IP" />
+                    <div class="diagnostic-foot">
+                      阈值：单标识事件数 ≥ {{ diagnostic.anomaly?.thresholds?.eventCount ?? '—' }} / 关联用户 ≥ {{ diagnostic.anomaly?.thresholds?.userCount ?? '—' }}；仅为可配置异常筛查，不等同作弊结论。
+                    </div>
+                  </Card>
+
+                  <Card :bordered="false" class="diagnostic-panel" size="small" title="原因趋势">
+                    <template #extra>
+                      <Segmented
+                        v-model:value="reasonSource"
+                        :options="[
+                          { label: '未匹配原因', value: 'UNMATCHED' },
+                          { label: '上报拒绝原因', value: 'REJECTED' },
+                        ]"
+                        size="small"
+                      />
+                    </template>
+                    <EchartsUI ref="diagChartRef" class="diagnostic-chart" />
+                    <div class="diagnostic-foot">
+                      {{ reasonSource === 'REJECTED' ? '上报拒绝原因仅按项目/时间/所选事件名过滤，不应用属性/归因筛选（event_reject_detail 无属性快照）' : '未匹配原因来自 attribution_result NO_MATCH，按天聚合' }}
+                    </div>
+                  </Card>
+                </div>
+              </div>
+              <div v-else-if="diagnosticError" class="diagnostic-state">
+                <Empty :image-style="{ height: '48px' }" description="质量诊断加载失败，请稍后重试" />
+                <Button size="small" @click="loadDiagnostic(true)">重新加载</Button>
+              </div>
+              <div v-else class="diagnostic-state">质量诊断加载中…</div>
+            </Spin>
           </Card>
         </div>
       </div>
@@ -1284,6 +1634,18 @@ onMounted(async () => {
               <span>用户 {{ item.userUid || item.userId || item.anonymousId || '—' }}</span>
               <span>事件值 {{ formatValue(item.eventValue) }}</span>
               <span>次数 {{ item.eventCount ?? '—' }}</span>
+            </div>
+            <div class="event-attribution">
+              <span class="attr-status">
+                归因 <b>{{ matchTypeLabel(item.matchType) }}</b>
+              </span>
+              <span
+                v-for="[label, value] in attributionValues(item)"
+                :key="label"
+                class="attr-item"
+              >
+                {{ label }} <b>{{ value }}</b>
+              </span>
             </div>
             <pre v-if="item.properties && Object.keys(item.properties).length" class="event-props">{{
               JSON.stringify(item.properties, null, 2)
@@ -1901,6 +2263,29 @@ onMounted(async () => {
   color: hsl(var(--muted-foreground));
 }
 
+.event-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding-top: 7px;
+  margin-top: 7px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+  border-top: 1px dashed hsl(var(--border));
+}
+
+.event-attribution b {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.attr-status {
+  padding: 2px 6px;
+  background: hsl(var(--muted) / 45%);
+  border-radius: 5px;
+}
+
 .event-props {
   max-height: 140px;
   padding: 8px;
@@ -1933,4 +2318,61 @@ onMounted(async () => {
     max-height: none;
   }
 }
+
+.result-view-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+.result-view-bar strong { font-size: 12px; }
+.result-view-bar span { margin-left: 8px; font-size: 10px; color: hsl(var(--muted-foreground)); }
+.diagnostic-note {
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 35%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+.diagnostic-body { display: flex; flex-direction: column; gap: 12px; }
+.diagnostic-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.diagnostic-kpi { padding: 10px 11px; background: hsl(var(--muted) / 25%); border: 1px solid hsl(var(--border)); border-radius: 9px; }
+.diagnostic-kpi span { font-size: 10px; color: hsl(var(--muted-foreground)); }
+.diagnostic-kpi strong { display: block; margin-top: 4px; font-size: 19px; font-weight: 650; }
+.diagnostic-kpi small { display: block; margin-top: 3px; min-height: 14px; font-size: 9px; color: hsl(var(--muted-foreground)); }
+.diagnostic-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 12px; }
+.diagnostic-panel { border: 1px solid hsl(var(--border)); }
+.diagnostic-table-wrap { overflow-x: auto; max-height: 300px; }
+.diagnostic-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.diagnostic-table th, .diagnostic-table td { padding: 7px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid hsl(var(--border)); }
+.diagnostic-table th { font-size: 10px; font-weight: 600; color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / 30%); }
+.diagnostic-table .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+.diagnostic-table .sub { display: block; margin-top: 2px; font-size: 9px; color: hsl(var(--muted-foreground)); }
+.diagnostic-foot { margin-top: 8px; font-size: 9.5px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.diagnostic-chart { width: 100%; height: 260px; }
+.diagnostic-state { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; min-height: 180px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 1100px) {
+  .diagnostic-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diagnostic-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+.config-hint {
+  padding: 7px 9px;
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.55;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 35%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+}
+
 </style>

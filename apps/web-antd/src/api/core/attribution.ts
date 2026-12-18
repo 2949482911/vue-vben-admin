@@ -2,8 +2,18 @@ import type { ProjectItem } from '#/api/models';
 import type {
   ApplyAttributionCallbackTemplateRequest,
   ApplyAttributionCallbackTemplateResult,
+  AttributionCallbackAdapter,
+  AttributionCallbackAlertConfig,
+  AttributionCallbackAlertRecord,
+  AttributionCallbackAlertRecordQuery,
   AttributionCallbackConfigItem,
   AttributionCallbackItem,
+  AttributionCallbackLogDetail,
+  AttributionCallbackLogDetailQuery,
+  AttributionCallbackLogExportRequest,
+  AttributionCallbackLogItem,
+  AttributionCallbackLogQuery,
+  AttributionCallbackOpsSummary,
   AttributionCallbackQuery,
   AttributionCallbackSummary,
   AttributionCallbackTemplateItem,
@@ -11,6 +21,8 @@ import type {
   AttributionConfigPageRequest,
   AttributionEventDetail,
   AttributionEventItem,
+  AttributionExportRetryRequest,
+  AttributionExportTask,
   AttributionEventQuery,
   AttributionQualityQuery,
   AttributionQualitySummary,
@@ -321,6 +333,74 @@ export const sdkConfigApi = new SdkConfigApi('/platform/attribution_app');
  * 归因数据查询
  */
 class AttributionQueryApi extends BaseApi {
+
+  fetchCallbackOpsSummary(params: {
+    endTime?: string;
+    projectId: string;
+    startTime?: string;
+  }) {
+    return requestClient.get<AttributionCallbackOpsSummary>(
+      this.getServiceUrl('callback/ops/summary'),
+      { params },
+    );
+  }
+
+  fetchCallbackAdapters(params: { projectId: string }) {
+    return requestClient.get<AttributionCallbackAdapter[]>(
+      this.getServiceUrl('callback/adapter/list'),
+      { params },
+    );
+  }
+
+  fetchCallbackAlertConfig(params: { projectId: string }) {
+    return requestClient.get<AttributionCallbackAlertConfig>(
+      this.getServiceUrl('callback/alert/config'),
+      { params },
+    );
+  }
+
+  saveCallbackAlertConfig(data: AttributionCallbackAlertConfig) {
+    return requestClient.post<AttributionCallbackAlertConfig>(
+      this.getServiceUrl('callback/alert/config/save'),
+      data,
+    );
+  }
+
+  fetchCallbackAlertRecords(params: AttributionCallbackAlertRecordQuery) {
+    return requestClient.get<PageResult<AttributionCallbackAlertRecord>>(
+      this.getServiceUrl('callback/alert/records'),
+      { params },
+    );
+  }
+
+  ackCallbackAlertRecord(data: { id: string }) {
+    return requestClient.post<AttributionCallbackAlertRecord>(
+      this.getServiceUrl('callback/alert/records/ack'),
+      data,
+    );
+  }
+
+  exportCallbackLogs(data: AttributionCallbackLogExportRequest) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('callback/log/export'),
+      data,
+    );
+  }
+
+  fetchCallbackLogDetail(params: AttributionCallbackLogDetailQuery) {
+    return requestClient.get<AttributionCallbackLogDetail>(
+      this.getServiceUrl('callback/log/detail'),
+      { params },
+    );
+  }
+
+  fetchCallbackLogList(params: AttributionCallbackLogQuery) {
+    return requestClient.get<PageResult<AttributionCallbackLogItem>>(
+      this.getServiceUrl('callback/log/list'),
+      { params },
+    );
+  }
+
   fetchCallbackList(params: AttributionCallbackQuery) {
     return requestClient.get<PageResult<AttributionCallbackItem>>(
       this.getServiceUrl('callback/list'),
@@ -332,6 +412,20 @@ class AttributionQueryApi extends BaseApi {
     return requestClient.get<AttributionCallbackSummary>(
       this.getServiceUrl('callback/summary'),
       { params },
+    );
+  }
+
+  retryExport(data: AttributionExportRetryRequest) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('export/retry'),
+      data,
+    );
+  }
+
+  fetchEventExport(data: AttributionEventQuery) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('event/export'),
+      data,
     );
   }
 
@@ -356,6 +450,13 @@ class AttributionQueryApi extends BaseApi {
     );
   }
 
+  fetchRejectedExport(data: AttributionRejectedQuery) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('event/rejected/export'),
+      data,
+    );
+  }
+
   fetchRejectedDetail(rejectId: string, projectId: string) {
     return requestClient.get<AttributionRejectedDetail>(
       this.getServiceUrl(`event/rejected/${encodeURIComponent(rejectId)}`),
@@ -377,6 +478,13 @@ class AttributionQueryApi extends BaseApi {
     );
   }
 
+  fetchResultExport(data: AttributionResultQuery) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('result/export'),
+      data,
+    );
+  }
+
   fetchResultDetail(eventId: string, projectId: string) {
     return requestClient.get<AttributionResultDetail>(
       this.getServiceUrl(`result/${encodeURIComponent(eventId)}`),
@@ -395,6 +503,13 @@ class AttributionQueryApi extends BaseApi {
     return requestClient.get<AttributionResultSummary>(
       this.getServiceUrl('result/summary'),
       { params },
+    );
+  }
+
+  fetchUnmatchedExport(data: AttributionUnmatchedQuery) {
+    return requestClient.post<AttributionExportTask>(
+      this.getServiceUrl('unmatched/export'),
+      data,
     );
   }
 

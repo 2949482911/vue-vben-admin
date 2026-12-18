@@ -432,20 +432,163 @@ export interface AttributionResultConfig {
   model?: AttributionModel | null;
 }
 
-export interface AttributionCallbackLog {
-  id: string;
+export type AttributionCallbackRetryState = 'DEAD' | 'RETRYING' | 'SUCCESS';
+
+export interface AttributionCallbackLogItem {
+  alertId?: null | string;
+  alerted?: null | boolean;
+  attempt: number;
+  attributionEventName?: null | string;
+  attributionResultId?: null | string;
+  callbackContent?: null | string;
+  callbackMode?: null | string;
+  clickId?: null | string;
+  conditionMatched?: null | boolean;
+  conditionName?: null | string;
+  configId?: null | string;
+  createTime: string;
+  deducted?: null | boolean;
+  errorCode?: null | number | string;
+  errorMsg?: null | string;
   eventId: string;
-  platform: string;
-  eventName: string;
-  status: AttributionCallbackStatus;
-  retryCount: number;
-  maxRetry: number;
-  nextRetryTime?: null | string;
   httpStatus?: null | number;
-  code?: null | number | string;
+  latencyMs?: null | number;
+  maxAttempts?: null | number;
+  mediaEventType?: null | string;
+  nextRetryTime?: null | string;
+  platform?: null | string;
+  retryState?: AttributionCallbackRetryState | null;
+  sdkAppId?: null | string;
+  success: boolean;
+  templateId?: null | string;
+}
+
+export interface AttributionCallbackLogDetail extends AttributionCallbackLogItem {
+  requestBody?: null | string;
+  requestUrl?: null | string;
+  responseBody?: null | string;
+}
+
+export interface AttributionCallbackLogQuery extends PageRequestParams {
+  alerted?: boolean;
+  configId?: string;
+  deducted?: boolean;
+  endTime?: string;
+  errorCode?: string;
+  eventName?: string;
+  mediaEventType?: string;
+  platform?: string;
+  projectId: string;
+  retryState?: AttributionCallbackRetryState;
+  startTime?: string;
+  success?: boolean;
+}
+
+export type AttributionCallbackLogExportRequest = Omit<
+  AttributionCallbackLogQuery,
+  'page' | 'pageSize'
+>;
+
+export interface AttributionCallbackLogDetailQuery {
+  clickId?: string;
+  createTime?: string;
+  eventId: string;
+  projectId: string;
+}
+
+export interface AttributionCallbackOpsSummary {
+  alertedCount: number;
+  deductedCount: number;
+  deadCount: number;
+  retryingCount: number;
+  successCount: number;
+  successRate: number;
+  totalRequests: number;
+}
+
+export interface AttributionCallbackAdapter {
+  capabilities?: null | string[];
+  description?: null | string;
+  lastSuccessTime?: null | string;
+  platform: string;
+  platformName?: null | string;
+  status: 'CONNECTED' | 'NOT_CONNECTED' | 'PENDING';
+  successRate24h?: null | number;
+}
+
+export type AttributionCallbackAlertRuleType =
+  | 'CHANNEL_ERROR'
+  | 'CONSECUTIVE_FAILURE'
+  | 'MAX_RETRY_DEAD';
+
+export type AttributionCallbackAlertStatus =
+  | 'HANDLED'
+  | 'NOTIFIED'
+  | 'PENDING'
+  | 'RECOVERED';
+
+export interface AttributionCallbackAlertRuleParams {
+  consecutiveFailures?: number;
+  failureRatePercent?: number;
+  windowMinutes?: number;
+}
+
+export interface AttributionCallbackAlertRule {
+  enabled: boolean;
+  params?: AttributionCallbackAlertRuleParams;
+  ruleType: AttributionCallbackAlertRuleType;
+}
+
+export interface AttributionCallbackAlertConfig {
+  channels: {
+    dingtalk: boolean;
+    email: boolean;
+    feishu: boolean;
+  };
+  dingtalkWebhooks?: string[];
+  emailRecipients?: string[];
+  feishuWebhooks?: string[];
+  projectId?: string;
+  rules: AttributionCallbackAlertRule[];
+}
+
+export interface AttributionCallbackAlertRecord {
+  alertContent?: null | string;
+  createdAt?: null | string;
+  eventId?: null | string;
+  handledAt?: null | string;
+  id: string;
+  platform?: null | string;
+  ruleName?: null | string;
+  ruleType?: AttributionCallbackAlertRuleType | string;
+  status: AttributionCallbackAlertStatus;
+  suggestion?: null | string;
+}
+
+export interface AttributionCallbackAlertRecordQuery {
+  page: number;
+  pageSize?: number;
+  projectId: string;
+  ruleType?: AttributionCallbackAlertRuleType;
+  status?: AttributionCallbackAlertStatus;
+}
+
+export interface AttributionExportTask {
+  downloadCenterId?: null | string;
+  errorCode?: null | string;
+  maxRetry?: null | number;
   message?: null | string;
-  requestId?: null | string;
-  callbackTime: string;
+  querySummary?: null | string;
+  retryCount?: null | number;
+  retryable?: null | boolean;
+  taskKind?: null | string;
+  taskName?: null | string;
+  taskState?: null | number;
+  taskStateName?: null | string;
+}
+
+export interface AttributionExportRetryRequest {
+  downloadCenterId: string;
 }
 
 export interface AttributionResultDetail {
@@ -453,7 +596,7 @@ export interface AttributionResultDetail {
   click?: AttributionClickInfo | null;
   matchTrace: AttributionMatchTrace;
   config?: AttributionResultConfig | null;
-  callbackLogs: AttributionCallbackLog[];
+  callbackLogs: AttributionCallbackLogItem[];
 }
 
 export interface AttributionUnmatchedQuery extends PageRequestParams {

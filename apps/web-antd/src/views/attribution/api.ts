@@ -1,4 +1,9 @@
 import type {
+  AttributionCallbackAlertConfig,
+  AttributionCallbackAlertRecordQuery,
+  AttributionCallbackLogDetailQuery,
+  AttributionCallbackLogExportRequest,
+  AttributionCallbackLogQuery,
   AttributionCallbackQuery,
   AttributionEventQuery,
   AttributionProjectOption,
@@ -122,6 +127,36 @@ export const attributionDataApi = {
     attributionQueryApi.fetchCallbackSummary(params),
   fetchQualitySummary: (params: AttributionQualityQuery) =>
     attributionQueryApi.fetchQualitySummary(params),
+
+  fetchCallbackLogList: (params: AttributionCallbackLogQuery) =>
+    attributionQueryApi.fetchCallbackLogList(params),
+  fetchCallbackLogDetail: (params: AttributionCallbackLogDetailQuery) =>
+    attributionQueryApi.fetchCallbackLogDetail(params),
+  fetchCallbackOpsSummary: (params: {
+    endTime?: string;
+    projectId: string;
+    startTime?: string;
+  }) => attributionQueryApi.fetchCallbackOpsSummary(params),
+  fetchCallbackAdapters: (projectId: string) =>
+    attributionQueryApi.fetchCallbackAdapters({ projectId }),
+  fetchCallbackAlertConfig: (projectId: string) =>
+    attributionQueryApi.fetchCallbackAlertConfig({ projectId }),
+  saveCallbackAlertConfig: (data: AttributionCallbackAlertConfig) =>
+    attributionQueryApi.saveCallbackAlertConfig(data),
+  fetchCallbackAlertRecords: (params: AttributionCallbackAlertRecordQuery) =>
+    attributionQueryApi.fetchCallbackAlertRecords(params),
+  ackCallbackAlertRecord: (id: string) =>
+    attributionQueryApi.ackCallbackAlertRecord({ id }),
+  exportCallbackLogs: (data: AttributionCallbackLogExportRequest) =>
+    attributionQueryApi.exportCallbackLogs(data),
+  fetchResultExport: (data: AttributionResultQuery) =>
+    attributionQueryApi.fetchResultExport(data),
+  fetchUnmatchedExport: (data: AttributionUnmatchedQuery) =>
+    attributionQueryApi.fetchUnmatchedExport(data),
+  fetchEventExport: (data: AttributionEventQuery) =>
+    attributionQueryApi.fetchEventExport(data),
+  fetchRejectedExport: (data: AttributionRejectedQuery) =>
+    attributionQueryApi.fetchRejectedExport(data),
 
   fetchSdkStrategies: attributionMockApi.fetchSdkStrategies,
 };

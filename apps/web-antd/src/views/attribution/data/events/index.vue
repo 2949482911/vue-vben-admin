@@ -11,11 +11,12 @@ import { onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Tag } from 'ant-design-vue';
+import { Button, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { attributionDataApi } from '../../api';
+import { notifyExportTask } from '../../utils/exportTask';
 import { useAttributionProject } from '../../composables/useAttributionProject';
 import {
   ATTRIBUTION_STATUS_OPTIONS,
@@ -29,6 +30,7 @@ const { loadProjectOptions, projectId, projectSelectOptions } =
 
 const detailOpen = ref(false);
 const activeEventId = ref('');
+const exporting = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -206,6 +208,31 @@ function userText(row: AttributionEventItem) {
   );
 }
 
+async function exportEvents() {
+  if (exporting.value) return;
+  const values = ((await gridApi.formApi?.getValues()) || {}) as Record<string, any>;
+  const pid = String(values.projectId || projectId.value || '');
+  if (!pid) return;
+  const timeRange = (values.timeRange ?? []) as string[];
+  exporting.value = true;
+  try {
+    const response = await attributionDataApi.fetchEventExport({
+      attributionStatus: values.attributionStatus as
+        | AttributionEventStatus
+        | undefined,
+      endTime: timeRange[1],
+      eventName: values.eventName?.trim() || undefined,
+      eventType: values.eventType?.trim() || undefined,
+      page: 1,
+      projectId: pid,
+      startTime: timeRange[0],
+    });
+    notifyExportTask(response);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function initProjectFilter() {
   await loadProjectOptions();
   if (!projectId.value) return;
@@ -228,6 +255,11 @@ onMounted(initProjectFilter);
   <Page content-class="p-5">
     <div class="events-page">
       <Grid>
+        <template #toolbar-tools>
+          <Button :loading="exporting" :disabled="!projectId" @click="exportEvents">
+            导出事件 CSV
+          </Button>
+        </template>
         <template #event="{ row }">
           <div class="table-primary">
             {{ row.eventName }}

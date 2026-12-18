@@ -45,10 +45,21 @@ export interface ProductPangolinItem {
 
 /** 工具-下载中心列表 */
 export interface DownloadCenterItem extends BaseItem {
-  name: string;
-  type: string;
-  taskState: number;
+  bizProjectId?: null | number | string;
   downloadUrl: string;
+  errorCode?: null | string;
+  maxRetry?: null | number;
+  message?: null | string;
+  name: string;
+  querySummary?: null | string;
+  requestSnapshot?: null | string;
+  retryCount?: null | number;
+  retryable?: null | boolean;
+  taskKind?: null | string;
+  taskState: number;
+  taskStateName?: null | string;
+  type: string;
+  typeName?: null | string;
 }
 /** 工具-下载中心列表-查询参数 */
 export interface GetDownloadCenterItem extends BaseItem {
