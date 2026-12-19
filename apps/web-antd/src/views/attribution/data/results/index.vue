@@ -3,6 +3,7 @@ import type { VbenFormProps } from '@vben/common-ui';
 
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type {
+  AttributionBasis,
   AttributionCallbackStatus,
   AttributionModel,
   AttributionResultItem,
@@ -22,7 +23,9 @@ import { notifyExportTask } from '../../utils/exportTask';
 import AttributionKpiCards from '../../components/AttributionKpiCards.vue';
 import { useAttributionProject } from '../../composables/useAttributionProject';
 import {
+  ATTRIBUTION_BASIS_OPTIONS,
   ATTRIBUTION_MODEL_OPTIONS,
+  attributionBasisMeta,
   attributionResultMeta,
   CALLBACK_STATUS_OPTIONS,
   callbackStatusMeta,
@@ -131,6 +134,20 @@ const formOptions: VbenFormProps = {
       component: 'Select',
       componentProps: {
         allowClear: true,
+        options: ATTRIBUTION_BASIS_OPTIONS.map((item) => ({
+          label: item.label,
+          value: item.value,
+        })),
+        placeholder: '全部归因依据',
+      },
+      fieldName: 'attributionBasis',
+      formItemClass: spanClass,
+      label: '归因依据',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
         options: ATTRIBUTION_MODEL_OPTIONS,
         placeholder: '全部模型',
       },
@@ -198,6 +215,11 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
     },
     {
       minWidth: 145,
+      slots: { default: 'basis' },
+      title: '归因依据',
+    },
+    {
+      minWidth: 145,
       slots: { default: 'attributionResult' },
       title: '归因结果',
     },
@@ -245,6 +267,9 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
         const isCurrent = runId ? undefined : (values.isCurrent ?? true);
         const params = {
           adgroupId: values.adgroupId?.trim() || undefined,
+          attributionBasis: values.attributionBasis as
+            | AttributionBasis
+            | undefined,
           attributionModel: values.attributionModel as
             | AttributionModel
             | undefined,
@@ -302,6 +327,9 @@ async function exportResults() {
   try {
     const response = await attributionDataApi.fetchResultExport({
       adgroupId: values.adgroupId?.trim() || undefined,
+      attributionBasis: values.attributionBasis as
+        | AttributionBasis
+        | undefined,
       attributionModel: values.attributionModel as AttributionModel | undefined,
       callbackStatus: values.callbackStatus as AttributionCallbackStatus | undefined,
       campaignId: values.campaignId?.trim() || undefined,
@@ -378,6 +406,20 @@ onMounted(initProjectFilter);
           <div class="mono table-sub" :title="row.materialId || '—'">
             adgroup {{ displayId(row.adgroupId) }} · material
             {{ displayId(row.materialId) }}
+          </div>
+        </template>
+        <template #basis="{ row }">
+          <Tag :color="attributionBasisMeta(row.attributionBasis).color">
+            {{ attributionBasisMeta(row.attributionBasis).label }}
+          </Tag>
+          <div v-if="row.exposureId" class="table-sub mono">
+            exposure {{ displayId(row.exposureId) }}
+          </div>
+          <div
+            v-if="row.attributionBasis === 'MULTI_TOUCH' && (row.touchPath?.length ?? 0) > 0"
+            class="table-sub"
+          >
+            {{ row.touchPath?.length }} 个触点
           </div>
         </template>
         <template #attributionResult="{ row }">

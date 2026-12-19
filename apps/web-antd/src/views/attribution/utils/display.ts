@@ -1,5 +1,6 @@
 import type {
   AttributionCallbackStatus,
+  AttributionBasis,
   AttributionModel,
 } from '#/api/models/attribution';
 
@@ -10,7 +11,29 @@ export const ATTRIBUTION_MODEL_OPTIONS: Array<{
   { label: 'LAST_CLICK', value: 'LAST_CLICK' },
   { label: 'FIRST_CLICK', value: 'FIRST_CLICK' },
   { label: 'TIME_DECAY', value: 'TIME_DECAY' },
+  { label: 'LINEAR', value: 'LINEAR' },
+  { label: 'POSITION', value: 'POSITION' },
+  { label: 'J_SHAPED', value: 'J_SHAPED' },
 ];
+
+export const ATTRIBUTION_BASIS_OPTIONS: Array<{
+  color: string;
+  label: string;
+  value: AttributionBasis;
+}> = [
+  { color: 'blue', label: '点击归因', value: 'CLICK' },
+  { color: 'purple', label: '曝光归因', value: 'EXPOSURE' },
+  { color: 'green', label: '多触点归因', value: 'MULTI_TOUCH' },
+];
+
+export function attributionBasisMeta(value?: null | string) {
+  return (
+    ATTRIBUTION_BASIS_OPTIONS.find((item) => item.value === value) || {
+      color: 'default',
+      label: '—',
+    }
+  );
+}
 
 export const CALLBACK_STATUS_OPTIONS: Array<{
   color: string;

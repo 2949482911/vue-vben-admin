@@ -2,6 +2,7 @@
 import type {
   AttributionCallbackLogItem,
   AttributionResultDetail,
+  AttributionTouchItem,
 } from '#/api/models/attribution';
 
 import { computed, ref, watch } from 'vue';
@@ -11,6 +12,7 @@ import { Button, Drawer, Empty, Spin, Tag } from 'ant-design-vue';
 import { attributionDataApi } from '../../api';
 import CallbackLogDetailDrawer from '../callbacks/CallbackLogDetailDrawer.vue';
 import {
+  attributionBasisMeta,
   attributionResultMeta,
   callbackStatusMeta,
   configVersionLabel,
@@ -60,6 +62,95 @@ const eventValueText = computed(() =>
     ? '—'
     : money(detail.value.event.eventValue),
 );
+
+const basisMeta = computed(() =>
+  attributionBasisMeta(detail.value?.event?.attributionBasis),
+);
+
+const touchPath = computed<AttributionTouchItem[]>(() => {
+  const raw: any = detail.value?.event?.touchPath;
+  if (Array.isArray(raw)) return raw as AttributionTouchItem[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as AttributionTouchItem[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+});
+
+function creditNumber(value: unknown) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function formatCredit(value: unknown) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num.toFixed(2) : '—';
+}
+
+function formatCreditPercent(value: unknown) {
+  const num = Number(value);
+  return Number.isFinite(num) ? `${(num * 100).toFixed(1)}%` : '—';
+}
+
+function touchDims(touch: AttributionTouchItem) {
+  return [
+    touch.platform,
+    touch.advertiserId,
+    touch.campaignId,
+    touch.adgroupId,
+    touch.promotionId,
+    touch.creativeId,
+    touch.materialId,
+  ]
+    .filter(Boolean)
+    .join(' / ') || '—';
+}
+
+const CHANNEL_POLICY_LABELS: Record<string, string> = {
+  CLICK_ONLY: '仅点击',
+  CLICK_OR_EXPOSURE: '点击 + 曝光',
+};
+
+function viewThroughPolicyLabel(value?: null | string) {
+  if (!value) return '仅点击';
+  return CHANNEL_POLICY_LABELS[value] || value;
+}
+
+function weightPercent(value: unknown) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '—';
+  return `${Math.round(num * 100)}%`;
+}
+
+function multiTouchText(weights: any) {
+  if (weights === null || weights === undefined || weights === '') return '—';
+  let parsed = weights;
+  if (typeof weights === 'string') {
+    try {
+      parsed = JSON.parse(weights);
+    } catch {
+      return weights;
+    }
+  }
+  const position = parsed?.position;
+  const jShaped = parsed?.jShaped;
+  const parts: string[] = [];
+  if (position) {
+    parts.push(
+      `POSITION ${weightPercent(position.first)}/${weightPercent(position.last)}`,
+    );
+  }
+  if (jShaped) {
+    parts.push(
+      `J_SHAPED ${weightPercent(jShaped.first)}/${weightPercent(jShaped.middle)}/${weightPercent(jShaped.last)}`,
+    );
+  }
+  return parts.length ? parts.join(' · ') : '—';
+}
 
 async function loadDetail() {
   if (!props.open || !props.eventId || !props.projectId) {
@@ -234,6 +325,9 @@ const historyDiff = computed(() => {
               <Tag v-if="callbackMeta" :color="callbackMeta.color">
                 回传：{{ callbackMeta.label }}
               </Tag>
+              <Tag v-if="basisMeta.label !== '—'" :color="basisMeta.color">
+                归因依据：{{ basisMeta.label }}
+              </Tag>
             </div>
           </div>
           <div class="hero-value">
@@ -259,7 +353,53 @@ const historyDiff = computed(() => {
             <span>置信度</span>
             <b>{{ detail.matchTrace.confidence ?? '—' }}</b>
           </div>
+          <div class="summary-item">
+            <span>归因依据</span>
+            <b>{{ basisMeta.label }}</b>
+          </div>
         </div>
+
+        <section v-if="touchPath.length" class="panel">
+          <div class="panel-title-row">
+            <div class="panel-title !mb-0">触点路径</div>
+            <span class="panel-hint">{{ touchPath.length }} 个触点 · credit 总和 = 1</span>
+          </div>
+          <div class="touch-path-list">
+            <div
+              v-for="(touch, index) in touchPath"
+              :key="`${touch.touchType}-${touch.touchId}-${index}`"
+              class="touch-path-item"
+            >
+              <div class="touch-path-rail">
+                <span class="touch-index">{{ index + 1 }}</span>
+                <i v-if="index < touchPath.length - 1" class="touch-line"></i>
+              </div>
+              <div class="touch-path-body">
+                <div class="touch-path-head">
+                  <Tag :color="touch.touchType === 'CLICK' ? 'blue' : 'purple'">
+                    {{ touch.touchType === 'CLICK' ? '点击' : '曝光' }}
+                  </Tag>
+                  <strong class="mono">{{ touch.touchId || '—' }}</strong>
+                  <span class="touch-time">{{ prettyTime(touch.time) }}</span>
+                </div>
+                <div class="touch-dims">{{ touchDims(touch) }}</div>
+                <div class="touch-credit-row">
+                  <div class="touch-credit-track">
+                    <i
+                      :style="{
+                        width: `${Math.min(creditNumber(touch.credit) * 100, 100)}%`,
+                      }"
+                    ></i>
+                  </div>
+                  <span>
+                    credit <b>{{ formatCredit(touch.credit) }}</b>（{{ formatCreditPercent(touch.credit) }}）
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="touch-foot">触点与 credit 来自归因结果 touchPath；曝光节点 credit 与点击节点 credit 合计为 1。</div>
+        </section>
 
         <div class="panel-grid">
           <section class="panel">
@@ -284,6 +424,14 @@ const historyDiff = computed(() => {
               <div class="field">
                 <span>回传时间</span>
                 <b>{{ prettyTime(detail.event.callbackTime) }}</b>
+              </div>
+              <div v-if="detail.event.exposureId" class="field">
+                <span>曝光 ID</span>
+                <b class="mono">{{ detail.event.exposureId }}</b>
+              </div>
+              <div class="field">
+                <span>归因依据</span>
+                <b>{{ basisMeta.label }}</b>
               </div>
             </div>
           </section>
@@ -334,6 +482,18 @@ const historyDiff = computed(() => {
               <div class="field">
                 <span>触发场景</span>
                 <b>{{ triggerText(detail.config?.autoReplayTriggers) }}</b>
+              </div>
+              <div class="field">
+                <span>曝光归因</span>
+                <b>{{ detail.config?.viewThroughEnabled ? '开启' : '关闭' }}</b>
+              </div>
+              <div class="field">
+                <span>曝光通道策略</span>
+                <b>{{ viewThroughPolicyLabel(detail.config?.viewThroughChannelPolicy) }}</b>
+              </div>
+              <div class="field full">
+                <span>多触点权重</span>
+                <b class="mono">{{ multiTouchText(detail.config?.multiTouchWeights) }}</b>
               </div>
               <div class="field full">
                 <span>idMatchPriority</span>
@@ -992,6 +1152,117 @@ const historyDiff = computed(() => {
   color: hsl(var(--foreground));
 }
 
+
+.touch-path-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.touch-path-item {
+  display: flex;
+  gap: 9px;
+}
+
+.touch-path-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 20px;
+}
+
+.touch-index {
+  display: grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  font-weight: 650;
+  color: hsl(var(--primary-foreground, 0 0% 100%));
+  background: hsl(var(--primary));
+  border-radius: 50%;
+  place-items: center;
+}
+
+.touch-line {
+  display: block;
+  flex: 1;
+  width: 1px;
+  min-height: 20px;
+  background: hsl(var(--border));
+}
+
+.touch-path-body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: hsl(var(--muted) / 25%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.touch-path-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.touch-path-head strong {
+  font-size: 10px;
+  color: hsl(var(--foreground));
+}
+
+.touch-time {
+  margin-left: auto;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.touch-dims {
+  margin-top: 4px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+  word-break: break-all;
+}
+
+.touch-credit-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.touch-credit-track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  background: hsl(var(--muted) / 55%);
+  border-radius: 99px;
+}
+
+.touch-credit-track i {
+  display: block;
+  height: 100%;
+  background: hsl(var(--primary));
+  border-radius: inherit;
+}
+
+.touch-credit-row b {
+  color: hsl(var(--foreground));
+}
+
+.touch-foot {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
+}
+
 </style>
 
 <style scoped lang="scss">
@@ -1097,6 +1368,117 @@ const historyDiff = computed(() => {
 .history-meta b {
   font-weight: 550;
   color: hsl(var(--foreground));
+}
+
+
+.touch-path-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.touch-path-item {
+  display: flex;
+  gap: 9px;
+}
+
+.touch-path-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 20px;
+}
+
+.touch-index {
+  display: grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  font-weight: 650;
+  color: hsl(var(--primary-foreground, 0 0% 100%));
+  background: hsl(var(--primary));
+  border-radius: 50%;
+  place-items: center;
+}
+
+.touch-line {
+  display: block;
+  flex: 1;
+  width: 1px;
+  min-height: 20px;
+  background: hsl(var(--border));
+}
+
+.touch-path-body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: hsl(var(--muted) / 25%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.touch-path-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.touch-path-head strong {
+  font-size: 10px;
+  color: hsl(var(--foreground));
+}
+
+.touch-time {
+  margin-left: auto;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.touch-dims {
+  margin-top: 4px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+  word-break: break-all;
+}
+
+.touch-credit-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.touch-credit-track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  background: hsl(var(--muted) / 55%);
+  border-radius: 99px;
+}
+
+.touch-credit-track i {
+  display: block;
+  height: 100%;
+  background: hsl(var(--primary));
+  border-radius: inherit;
+}
+
+.touch-credit-row b {
+  color: hsl(var(--foreground));
+}
+
+.touch-foot {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: hsl(var(--muted-foreground));
 }
 
 </style>

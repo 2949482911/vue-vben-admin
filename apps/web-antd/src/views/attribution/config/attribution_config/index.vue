@@ -38,6 +38,48 @@ function triggerLabels(triggers?: null | string[]) {
   return triggers.map((item) => TRIGGER_LABELS[item] || item).join(' / ');
 }
 
+const CHANNEL_POLICY_LABELS: Record<string, string> = {
+  CLICK_ONLY: '仅点击',
+  CLICK_OR_EXPOSURE: '点击 + 曝光',
+};
+
+function channelPolicyLabel(value?: null | string) {
+  if (!value) return '仅点击';
+  return CHANNEL_POLICY_LABELS[value] || value;
+}
+
+function weightPercent(value: unknown) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '—';
+  return `${Math.round(num * 100)}%`;
+}
+
+function multiTouchText(weights: any) {
+  if (weights === null || weights === undefined || weights === '') return '—';
+  let parsed = weights;
+  if (typeof weights === 'string') {
+    try {
+      parsed = JSON.parse(weights);
+    } catch {
+      return weights;
+    }
+  }
+  const position = parsed?.position;
+  const jShaped = parsed?.jShaped;
+  const parts: string[] = [];
+  if (position) {
+    parts.push(
+      `POSITION ${weightPercent(position.first)}/${weightPercent(position.last)}`,
+    );
+  }
+  if (jShaped) {
+    parts.push(
+      `J_SHAPED ${weightPercent(jShaped.first)}/${weightPercent(jShaped.middle)}/${weightPercent(jShaped.last)}`,
+    );
+  }
+  return parts.length ? parts.join(' · ') : '—';
+}
+
 async function openVersions(row: AttributionConfigItem) {
   if (!row.id) return;
   versionTitle.value = `${row.name || '归因配置'} · 版本历史`;
@@ -135,6 +177,18 @@ const gridOptions: VxeGridProps<AttributionConfigItem> = {
       slots: { default: 'attributionModel' },
     },
     {
+      field: 'viewThroughEnabled',
+      title: '曝光归因',
+      slots: { default: 'viewThrough' },
+      width: 160,
+    },
+    {
+      field: 'multiTouchWeights',
+      title: '多触点权重',
+      slots: { default: 'multiTouch' },
+      minWidth: 220,
+    },
+    {
       field: 'clickLookbackWindow',
       title: `${$t('attribution.attributionConfig.clickLookbackWindow')}`,
       width: 'auto',
@@ -223,6 +277,17 @@ function pageReload() {
         <Tag>{{ getAttributionModelLabel(row.attributionModel) }}</Tag>
       </template>
 
+      <template #viewThrough="{ row }">
+        <Tag :color="row.viewThroughEnabled ? 'green' : 'default'">
+          {{ row.viewThroughEnabled ? '开启' : '关闭' }}
+        </Tag>
+        <div class="trigger-sub">{{ channelPolicyLabel(row.viewThroughChannelPolicy) }}</div>
+      </template>
+
+      <template #multiTouch="{ row }">
+        <span class="weight-text">{{ multiTouchText(row.multiTouchWeights) }}</span>
+      </template>
+
       <template #status="{ row }">
         <Switch :checked="row.status === 1" @click="handlerState(row)" />
       </template>
@@ -272,6 +337,8 @@ function pageReload() {
               <span>重算窗口 <b>{{ item.replayWindowDays ?? 7 }} 天</b></span>
               <span>自动再归因 <b>{{ item.autoReplayEnabled ? '开启' : '关闭' }}</b></span>
               <span>触发场景 <b>{{ triggerLabels(item.autoReplayTriggers) }}</b></span>
+              <span>曝光归因 <b>{{ item.viewThroughEnabled ? '开启' : '关闭' }}（{{ channelPolicyLabel(item.viewThroughChannelPolicy) }}）</b></span>
+              <span>多触点权重 <b>{{ multiTouchText(item.multiTouchWeights) }}</b></span>
               <span>创建时间 <b>{{ item.createTime || '—' }}</b></span>
             </div>
           </div>
@@ -283,6 +350,12 @@ function pageReload() {
 </template>
 
 <style scoped lang="scss">
+.weight-text {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  white-space: normal;
+}
+
 .trigger-sub {
   margin-top: 2px;
   font-size: 10px;

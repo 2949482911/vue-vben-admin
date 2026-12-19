@@ -281,6 +281,119 @@
   }
 
   .p3-tip { cursor: help; border-bottom: 1px dashed #98a2b3; }
+
+  /* ---- Phase 4 prototype additions ---- */
+  .proto-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+  .p4-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .p4-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .p4-evidence { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid #d9d7f7; border-radius: 8px; background: #f7f6ff; color: #4c3f91; font-size: 9.5px; line-height: 1.5; }
+  .p4-evidence b { color: #3f347e; }
+  .p4-evidence .ai-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--violet-soft); color: var(--violet); font-size: 11px; }
+  .p4-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .p4-kpi { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(140deg, #fbfcfe, #fff 74%); box-shadow: var(--shadow); }
+  .p4-kpi span { font-size: 10px; color: var(--muted); }
+  .p4-kpi strong { display: block; margin-top: 4px; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .p4-kpi small { display: block; margin-top: 2px; font-size: 9px; color: var(--muted); }
+  .p4-timeline { display: flex; gap: 0; align-items: stretch; overflow-x: auto; padding: 8px 2px 4px; }
+  .p4-touch-node { position: relative; flex: 1; min-width: 150px; padding: 10px 10px 9px; border: 1px solid var(--border); border-radius: 9px; background: #fbfcfe; }
+  .p4-touch-node + .p4-touch-node { margin-left: 18px; }
+  .p4-touch-node + .p4-touch-node::before { content: '→'; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: #98a2b3; font-size: 12px; }
+  .p4-touch-node.click { border-color: var(--blue-soft); background: #f5f8ff; }
+  .p4-touch-node.exposure { border-color: #e7ddff; background: #faf8ff; }
+  .p4-touch-node.convert { border-color: var(--primary-border); background: var(--primary-soft); }
+  .p4-touch-node .touch-type { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9px; color: var(--muted); }
+  .p4-touch-node strong { display: block; margin-top: 5px; font-size: 11px; font-weight: 600; color: #344054; }
+  .p4-touch-node small { display: block; margin-top: 3px; font-size: 8.5px; color: var(--muted); line-height: 1.45; }
+  .p4-credit { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; margin-top: 6px; border-radius: 5px; background: #fff; border: 1px solid var(--border); font-size: 9px; font-weight: 600; color: var(--violet); }
+  .p4-weight-bar { display: flex; height: 22px; overflow: hidden; margin-top: 8px; border-radius: 6px; background: #eef2f7; }
+  .p4-weight-bar span { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 8.5px; white-space: nowrap; }
+  .p4-model-table th, .p4-model-table td { padding: 8px 9px; font-size: 9.5px; }
+  .p4-model-table tr.current { background: #f4fbf8; }
+  .p4-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+  .p4-flow-step { position: relative; flex: 1; min-width: 132px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 9px; background: linear-gradient(145deg, #fbfcfe, #fff 76%); }
+  .p4-flow-step:not(:last-child)::after { content: '→'; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #fff; border: 1px solid var(--border); color: #98a2b3; font-size: 9px; z-index: 1; }
+  .p4-flow-step span { display: block; font-size: 8.5px; color: var(--muted); }
+  .p4-flow-step strong { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; color: #344054; }
+  .p4-flow-step p { margin: 4px 0 0; font-size: 8.5px; line-height: 1.5; color: var(--muted); }
+  .p4-loop-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5px; background: var(--violet-soft); color: var(--violet); font-size: 8.5px; font-weight: 550; }
+  .p4-bar-list { display: flex; flex-direction: column; gap: 7px; }
+  .p4-bar-row { display: grid; grid-template-columns: 128px minmax(0, 1fr) 54px; gap: 8px; align-items: center; font-size: 9px; color: var(--muted); }
+  .p4-bar-track { height: 6px; overflow: hidden; background: #eef2f7; border-radius: 99px; }
+  .p4-bar-track i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+  .p4-bar-row.amber .p4-bar-track i { background: #d97706; }
+  .p4-bar-row.blue .p4-bar-track i { background: var(--blue); }
+  .p4-bar-row.violet .p4-bar-track i { background: var(--violet); }
+  .p4-version-list { display: flex; flex-direction: column; gap: 7px; }
+  .p4-version-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; font-size: 9.5px; }
+  .p4-version-item b { color: #344054; }
+  .p4-dna-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .p4-dna-tags span { padding: 3px 6px; border-radius: 5px; background: #f2f5f9; color: #526071; font-size: 9px; }
+  .p4-dna-tags span b { color: #344054; }
+  .p4-connection-list { display: flex; flex-direction: column; gap: 8px; }
+  .p4-connection { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .p4-connection-main { min-width: 0; }
+  .p4-connection-main strong { display: block; font-size: 10.5px; color: #344054; }
+  .p4-connection-main p { margin: 3px 0 0; font-size: 9px; line-height: 1.5; color: var(--muted); }
+  .p4-policy { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .p4-sql-preview { padding: 10px; border-radius: 8px; background: #1f2937; color: #d1fae5; font-family: var(--mono); font-size: 9.5px; line-height: 1.65; white-space: pre-wrap; overflow-x: auto; }
+  .p4-sql-preview .c { color: #9ca3af; }
+  .p4-sql-preview .k { color: #93c5fd; }
+  .p4-quota-bar { height: 8px; overflow: hidden; border-radius: 99px; background: #eef2f7; }
+  .p4-quota-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), #38bdf8); border-radius: inherit; }
+  .p4-note-list { display: flex; flex-direction: column; gap: 7px; }
+  .p4-note-item { padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: #fbfcfe; font-size: 9.5px; line-height: 1.55; color: var(--muted); }
+  .p4-note-item b { color: #344054; }
+  @media (max-width: 1100px) {
+    .p4-grid-2, .p4-grid-3, .p4-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .p4-grid-2, .p4-grid-3, .p4-kpi-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
+
+  .p4-mainline { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 9px; }
+  .p4-mainline-step { position: relative; padding: 10px 10px 9px; border: 1px solid var(--border); border-radius: 9px; background: linear-gradient(145deg, #fbfcfe, #fff 78%); }
+  .p4-mainline-step .num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; background: var(--primary-soft); color: var(--primary-dark); font-size: 9.5px; font-weight: 700; }
+  .p4-mainline-step strong { display: block; margin-top: 5px; font-size: 10.5px; color: #344054; }
+  .p4-mainline-step .out, .p4-mainline-step .use { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); font-size: 8.5px; line-height: 1.5; color: var(--muted); }
+  .p4-mainline-step .out b, .p4-mainline-step .use b { color: #344054; }
+  .p4-usecase-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .p4-usecase { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
+  .p4-usecase strong { display: block; font-size: 10px; color: #344054; }
+  .p4-usecase p { margin: 4px 0 0; font-size: 8.5px; line-height: 1.5; color: var(--muted); }
+  .p4-alert-box { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--primary-border); border-radius: 9px; background: var(--primary-soft); color: var(--primary-dark); font-size: 10px; line-height: 1.6; }
+  .p4-alert-box strong { color: #0b6a4a; }
+  .p4-alert-box.amber { border-color: #f2d8a5; background: #fffaf0; color: #8a5a0a; }
+  .p4-alert-box.amber strong { color: #74490a; }
+  .p4-alert-box.red { border-color: #f3c9c9; background: #fff5f5; color: #a52a2a; }
+  .p4-alert-box.red strong { color: #8f1d1d; }
+  .p4-fallback { padding: 8px 9px; margin-top: 8px; border: 1px dashed var(--border-strong); border-radius: 7px; background: #fbfcfe; color: var(--muted); font-size: 9px; line-height: 1.55; }
+  .p4-fallback b { color: #344054; }
+  .p4-variant-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .p4-variant { padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; font-size: 9px; color: var(--muted); }
+  .p4-variant strong { display: block; margin-bottom: 3px; color: #344054; font-size: 10px; }
+  .p4-variant.win { border-color: var(--primary-border); background: var(--primary-soft); }
+  .p4-variant.next { border-style: dashed; background: #faf8ff; border-color: #e7ddff; }
+  @media (max-width: 1100px) { .p4-usecase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .p4-usecase-grid, .p4-variant-grid { grid-template-columns: minmax(0, 1fr); } }
+
+
+  .p4-level-chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .p4-level-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #fbfcfe; color: #526071; font-size: 9px; }
+  .p4-level-pill.direct { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
+  .p4-level-pill.single { border-color: #c7d7ff; background: var(--blue-soft); color: #1d4ed8; }
+  .p4-level-pill.group { border-color: #f2d8a5; background: var(--amber-soft); color: var(--amber); }
+  .p4-level-pill.plan { border-color: #f3c9c9; background: var(--red-soft); color: var(--red); }
+  .p4-level-pill.unmatched { color: #667085; background: #f2f4f7; }
+  .p4-level-arrow { color: #98a2b3; font-size: 11px; }
+  .p4-hierarchy { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+  .p4-hierarchy-item { padding: 7px 8px; border: 1px dashed var(--border-strong); border-radius: 7px; background: #fbfcfe; font-size: 9px; color: var(--muted); }
+  .p4-hierarchy-item b { display: block; color: #344054; font-size: 10px; }
+  .p4-candidate-card { padding: 10px 11px; border: 1px solid var(--border); border-radius: 9px; background: #fbfcfe; }
+  .p4-candidate-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .p4-candidate-card .p3-table th, .p4-candidate-card .p3-table td { padding: 7px 7px; font-size: 9px; }
+  @media (max-width: 900px) { .p4-hierarchy { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 </style>
 </head>
 <body>
@@ -326,11 +439,19 @@
 
     <div class="page">
       <div class="proto-tabs">
-        <span class="label">阶段 3 原型评审</span>
+        <span class="label">阶段 2/3/4 原型评审</span>
         <button class="proto-tab active" data-proto="callbacks">回传监控（阶段 2）</button>
         <button class="proto-tab" data-proto="config">归因配置</button>
         <button class="proto-tab" data-proto="results">归因结果</button>
-        <span class="hint">阶段 3 仅保留归因配置 / 归因结果原型；指标配置与广告报表复用现有页面，不新增原型或菜单</span>
+        <span class="proto-sep"></span>
+        <span class="label">阶段 4</span>
+        <button class="proto-tab" data-proto="p4-attribution">归因 2.0</button>
+        <button class="proto-tab" data-proto="p4-audience">人群包 / 投放人群</button>
+        <button class="proto-tab" data-proto="p4-dna">创意 DNA</button>
+        <button class="proto-tab" data-proto="p4-experiment">增量实验与对账</button>
+        <button class="proto-tab" data-proto="p4-cleanroom">多源融合 / Clean Room</button>
+        <button class="proto-tab" data-proto="p4-loop">跨能力闭环</button>
+        <span class="hint">均为现有页面内的能力增强，不新增一级菜单；曝光/人群/实验/对账为阶段 4 方案评审示意</span>
       </div>
 
       <section class="proto-view" data-proto-view="callbacks">
@@ -674,6 +795,651 @@
         </div>
       </section>
 
+      <section class="proto-view hidden" data-proto-view="p4-attribution">
+        <div class="page-head">
+          <div>
+            <h1>归因 2.0 <span class="chip amber" style="margin-left:6px;vertical-align:middle">阶段 4 评审</span></h1>
+            <p>链路从曝光开始：曝光（未点击也可归因 view-through）→ 点击 → 转化；支持多触点模型、多模型并行 run 对比与触点路径 credit 分配。</p>
+          </div>
+          <div class="actions"><span class="chip">点击归因</span><span class="chip violet">曝光归因 · 默认关</span><span class="chip">多触点模型</span></div>
+        </div>
+        <div class="p4-evidence"><span class="ai-ico">✦</span><span><b>AI 托管可消费证据</b>：多模型对比差异摘要、模型置信度与触点路径 → AI 选模 / 渠道预算策略；曝光归因开启后参与策略但不绕过隐私与窗口约束。</span></div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>数据红线</strong>：仅曝光 / 多触点模型扩展沿用现有归因结果链路（attribution_result / attribution_run / attribution_config_version），<b>不新增第二套归因能力、不复制/不重建归因数据</b>；触点路径与模型对比复用现有 run/as-of。</div></div>
+        <div class="p4-grid-2">
+          <div class="card p3-section-card">
+            <div class="p3-section-head">
+              <div><h3>归因配置扩展（现有归因配置页）</h3><p>曝光归因、通道策略、多触点模型权重；保存生成新版本</p></div>
+              <span class="chip green">版本 v4 → v5</span>
+            </div>
+            <div class="p3-form-grid">
+              <label class="p3-field"><span>曝光归因开关（默认关）</span>
+                <span class="p3-check"><input type="checkbox" id="p4-exposure-switch" /> 开启曝光 view-through 归因</span>
+              </label>
+              <label class="p3-field"><span>曝光回看窗口（天）</span><input value="7" /></label>
+              <label class="p3-field"><span>归因通道策略</span>
+                <select><option>仅点击</option><option>点击 + 曝光</option></select>
+              </label>
+              <label class="p3-field"><span>多触点模型</span>
+                <select><option>POSITION（首尾加权）</option><option>J_SHAPED</option></select>
+              </label>
+              <label class="p3-field full"><span>POSITION 权重（首触 / 中触 / 尾触）</span>
+                <input value="40% / 20% / 40%" />
+              </label>
+              <label class="p3-field full"><span>J_SHAPED 权重（首触 / 中触 / 尾触）</span>
+                <input value="40% / 20% / 40%" />
+              </label>
+            </div>
+            <div class="p4-weight-bar">
+              <span style="width:40%;background:#0f9d6e">首触 0.4</span>
+              <span style="width:20%;background:#7c3aed">中触 0.2</span>
+              <span style="width:40%;background:#2563eb">尾触 0.4</span>
+            </div>
+            <div class="p3-note amber" style="margin-top:9px">曝光归因默认关闭；开启后仅在配置的曝光回看窗口内生成曝光归因结果（即使未点击也可产生 view-through 结果）。<b>曝光归因默认不触发点击类回传，避免重复回传</b>；多触点模型按版本保存，历史 run 与 as-of 快照保留。</div>
+          </div>
+
+          <div class="card p3-section-card">
+            <div class="p3-section-head">
+              <div><h3>多触点模型对比入口（归因结果页）</h3><p>FIRST_CLICK / LAST_CLICK / LINEAR / POSITION / J_SHAPED 并行 run 对比与差异摘要</p></div>
+              <button class="btn small ghost" data-p4-action="已打开模型对比详情（示意）">查看差异摘要</button>
+            </div>
+            <div class="table-wrap">
+              <table class="p3-table p4-model-table">
+                <thead><tr><th>模型 / run</th><th>归因转化数</th><th>转化价值</th><th>与 LAST_CLICK 差异摘要</th><th>匹配率</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td><b>FIRST_CLICK</b><div class="t-sub mono">run 213380701</div></td><td>6,180</td><td>¥811,200</td><td>价值 -3.7% · 品牌触点占比高</td><td>78.4%</td><td><span class="p3-tag blue">SUCCESS</span></td></tr>
+                  <tr class="current"><td><b>LAST_CLICK</b> <span class="p3-tag green">基线</span><div class="t-sub mono">run 213380702</div></td><td>6,420</td><td>¥842,600</td><td>—</td><td>78.4%</td><td><span class="p3-tag green">SUCCESS</span></td></tr>
+                  <tr><td><b>LINEAR</b><div class="t-sub mono">run 213380703</div></td><td>6,390</td><td>¥836,100</td><td>价值 -0.8% · 中触贡献 +2.1%</td><td>78.4%</td><td><span class="p3-tag green">SUCCESS</span></td></tr>
+                  <tr><td><b>POSITION</b><div class="t-sub mono">run 213380704</div></td><td>6,360</td><td>¥830,400</td><td>价值 -1.4% · 首尾触点分配更集中</td><td>78.4%</td><td><span class="p3-tag green">SUCCESS</span></td></tr>
+                  <tr><td><b>J_SHAPED</b><div class="t-sub mono">run 213380705</div></td><td>6,410</td><td>¥839,800</td><td>价值 -0.3% · 尾触转化贡献较高</td><td>78.4%</td><td><span class="p3-tag green">SUCCESS</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="p3-note" style="margin-top:9px"><b>差异摘要</b>：J_SHAPED 与 LAST_CLICK 差异最小（-0.3%）；FIRST_CLICK 与基线差异最大。AI 选模建议：优先将 J_SHAPED/LINEAR 作为候选，需结合增量实验验证。</div>
+          </div>
+        </div>
+
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>结果详情 · 归因依据 + 触点路径时间线 + as-of 版本</h3><p>click / exposure 触点节点展示模型 credit（如 0.4 / 0.2 / 0.4），并标注模型版本与配置快照</p></div>
+            <div class="actions"><span class="chip violet">attributionBasis = EXPOSURE</span><span class="chip blue">模型 J_SHAPED · v5</span><span class="chip">run 213380705</span></div>
+          </div>
+          <div class="p4-timeline">
+            <div class="p4-touch-node exposure"><div class="touch-type"><span>曝光节点 · 未点击也可归因</span><span>12-01 09:12</span></div><strong>巨量引擎 · 信息流曝光</strong><small>view-through · 未点击也可归因 · campaign_A · creative_01</small><span class="p4-credit">credit 0.4</span></div>
+            <div class="p4-touch-node click"><div class="touch-type"><span>点击节点</span><span>12-02 09:15</span></div><strong>巨量引擎 · 点击</strong><small>clickId 444899482223362462</small><span class="p4-credit">credit 0.2</span></div>
+            <div class="p4-touch-node exposure"><div class="touch-type"><span>曝光节点</span><span>12-02 20:04</span></div><strong>腾讯广告 · 视频号曝光</strong><small>campaign_B · creative_03</small><span class="p4-credit">credit 0.4</span></div>
+            <div class="p4-touch-node convert"><div class="touch-type"><span>转化事件</span><span>12-03 10:53</span></div><strong>$OrderEvent · ¥50.00</strong><small>event_2131945673354043392</small><span class="p4-credit" style="color:#0b7f59">目标事件</span></div>
+          </div>
+          <div class="p3-note" style="margin-top:8px"><b>无点击曝光归因示例</b>：路径仅含曝光节点（attributionBasis=EXPOSURE）时，在曝光回看窗口内也可生成 view-through 归因结果；<b>曝光归因不触发点击类回传</b>，避免与点击归因重复回传。</div>
+          <div class="p4-weight-bar" style="max-width:560px">
+            <span style="width:40%;background:#7c3aed">曝光 #1 0.4</span>
+            <span style="width:20%;background:#2563eb">点击 #2 0.2</span>
+            <span style="width:40%;background:#7c3aed">曝光 #3 0.4</span>
+          </div>
+          <div class="p3-note" style="margin-top:9px"><b>as-of 版本信息</b>：配置 v5 · 模型 J_SHAPED · 曝光回看 7 天 · 通道策略 点击+曝光 · 触点路径与 credit 快照随结果保存；旧数据无快照时显示「历史快照缺失，展示当前配置（仅参考）」。</div>
+        </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="p4-audience">
+        <div class="page-head">
+          <div>
+            <h1>人群包 / 投放人群 <span class="chip green" style="margin-left:6px;vertical-align:middle">入口：用户分析 / 人群资产</span></h1>
+            <p>人群包列表、来源规则、版本历史、媒体同步（投放/排除/扩量）、holdout 对照与 lift 概览；不新增一级菜单。</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-p4-action="已刷新人群包列表（示意）">↻ 刷新</button>
+            <button class="btn primary" data-open-modal="p4-audience-drawer">+ 创建人群包</button>
+          </div>
+        </div>
+        <div class="p4-evidence"><span class="ai-ico">✦</span><span><b>AI 托管可消费证据</b>：人群覆盖、价值分层、holdout/lift → 自动排除低价值人群、自动放量高价值人群；媒体同步状态可作为自动任务前置门禁。</span></div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>数据红线</strong>：数据库只存规则 / 版本 / 覆盖统计 / 同步元数据，<b>不存设备信息、不建成员快照表</b>；导出/同步时按规则实时解析设备标识并生成 OSS TXT，媒体适配器从 OSS TXT 读取上传；人群规则通过 user_uid / event_id 等既有 ID 关联现有归因表，聚合经报表接口实时 SQL。</div></div>
+        <div class="p4-alert-box"><span>ℹ</span><div><strong>同步给媒体的是什么？</strong> 导出/上传给媒体的是<b>设备标识列表（OAID / OAID MD5 / IMEI MD5 / IDFA MD5 / CAID 等，按媒体支持）</b>，<b>不是事件明细、用户属性或画像</b>；人群规则与事件信息只留在系统内用于圈选。导出/同步时实时生成 OSS TXT，由媒体适配器读取上传；holdout 组导出时生成 control TXT，不上传媒体、仅用于内部对照。</div></div>
+        <div class="p4-kpi-grid">
+          <div class="p4-kpi"><span>人群包数量</span><strong>8</strong><small>已同步 6 · 刷新中 1 · 已过期 1</small></div>
+          <div class="p4-kpi"><span>覆盖用户</span><strong>124,860</strong><small>去重用户 · 最小覆盖阈值 1,000</small></div>
+          <div class="p4-kpi"><span>媒体同步</span><strong>6 / 8</strong><small>投放 4 · 排除 1 · 扩量 1</small></div>
+          <div class="p4-kpi"><span>平均 holdout</span><strong>10%</strong><small>用于 lift 对照 · 不参与投放</small></div>
+        </div>
+        <div class="card p3-section-card">
+          <div class="p3-section-head"><div><h3>使用场景</h3><p>设备标识人群上传到媒体人群管理，用于定向、排除、扩量或二次触达；规则仍由系统内事件/画像圈选</p></div><span class="chip green">设备人群</span></div>
+          <div class="p4-usecase-grid">
+            <div class="p4-usecase"><strong>高价值定向</strong><p>高价值付费用户设备 → 上传媒体做投放/扩量</p></div>
+            <div class="p4-usecase"><strong>已支付排除</strong><p>已付费设备 → 排除，避免重复投放过频</p></div>
+            <div class="p4-usecase"><strong>曝光未点击二次触达</strong><p>曝光未点击设备 → 二次投放定向</p></div>
+            <div class="p4-usecase"><strong>lookalike 种子</strong><p>高价值设备包 → 作为媒体 lookalike 种子</p></div>
+            <div class="p4-usecase"><strong>10% holdout 增量对照</strong><p>内部抽样对照，不上传媒体，用于 lift 计算</p></div>
+          </div>
+        </div>
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>数据存储与 OSS TXT 同步文件</h3><p>DB 只存规则 / 版本 / 覆盖统计 / 同步元数据，不存设备信息、不建成员快照表；导出/同步时才实时解析设备标识并生成 OSS TXT</p></div>
+            <span class="chip red">DB 不存设备/成员</span>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>人群包 / 版本</th><th>文件类型</th><th>OSS TXT 文件路径</th><th>生成时机 / 过期时间</th><th>校验 / 状态</th><th>媒体上传</th></tr></thead>
+              <tbody>
+                <tr><td><div class="t-bold">高价值付费用户 v3</div><div class="t-sub">规则：高价值 + 归因结果</div></td><td><span class="p3-tag green">treatment / 投放</span></td><td class="mono">oss://proxy-ads/{mainId}/audience/{audienceId}/v3/treatment_devices_20261218.txt</td><td>导出/同步时实时生成<div class="t-sub">过期 2026-12-19 10:00</div></td><td><span class="p3-tag green">SHA-256 校验通过</span><div class="t-sub">已上传</div></td><td><span class="p3-tag green">媒体适配器读取 OSS TXT 上传</span><div class="t-sub mono">media audience id: aud_8482910</div></td></tr>
+                <tr><td><div class="t-bold">高价值付费用户 v3 · control</div><div class="t-sub">holdout 10%</div></td><td><span class="p3-tag amber">holdout / control</span></td><td class="mono">oss://proxy-ads/{mainId}/audience/{audienceId}/v3/control_devices_20261218.txt</td><td>导出时生成<div class="t-sub">过期 2026-12-19 10:00</div></td><td><span class="p3-tag green">SHA-256 校验通过</span></td><td><span class="p3-tag gray">不上传媒体</span><div class="t-sub">仅内部对照</div></td></tr>
+                <tr><td><div class="t-bold">低活跃排除人群 v1</div><div class="t-sub">规则：用户分析条件</div></td><td><span class="p3-tag blue">排除</span></td><td class="mono">oss://proxy-ads/{mainId}/audience/{audienceId}/v1/exclude_devices_20261218.txt</td><td>导出/同步时实时生成<div class="t-sub">过期 2026-12-22 09:00</div></td><td><span class="p3-tag blue">校验通过</span></td><td><span class="p3-tag blue">已上传 · 排除</span><div class="t-sub mono">media audience id: aud_8482104</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="p3-note amber" style="margin-top:9px"><b>OSS 规则</b>：DB 不存设备/成员列表；创建/预估覆盖如需预览名单，同样只把设备 ID 列表写到 OSS TXT，不落 DB。媒体适配器从 OSS TXT 读取设备标识上传；holdout 在导出时生成 control TXT，不上传媒体。</div>
+        </div>
+        <div class="card table-card">
+          <div class="table-head">
+            <div><strong>人群包列表</strong><div class="hint">版本、覆盖人数、刷新/过期、媒体同步状态、holdout 比例与 lift</div></div>
+            <div class="actions"><span class="chip">共 4 条示意</span></div>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>名称</th><th>版本</th><th>覆盖人数</th><th>状态</th><th>刷新 / 过期</th><th>媒体同步状态</th><th>holdout 比例</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><div class="t-bold">高价值付费用户</div><div class="t-sub">来源：高价值 + 归因结果</div></td>
+                  <td>v3</td><td class="num">18,420</td><td><span class="p3-tag green">有效</span></td>
+                  <td>刷新 12-18 09:00<div class="t-sub">过期 12-25</div></td>
+                  <td><span class="p3-tag green">已同步 · 投放/扩量</span><div class="t-sub mono">media audience id: aud_8482910</div></td><td>10%</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-audience-drawer">编辑</button><button class="btn small ghost" data-p4-action="查看版本历史（示意）">版本</button><button class="btn small ghost" data-p4-action="已发起人群包刷新（示意）">刷新</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">低活跃排除人群</div><div class="t-sub">来源：用户分析条件 · 排除人群</div></td>
+                  <td>v1</td><td class="num">26,620</td><td><span class="p3-tag green">有效</span></td>
+                  <td>刷新 12-18 09:00<div class="t-sub">过期 12-22</div></td>
+                  <td><span class="p3-tag blue">已同步 · 排除</span><div class="t-sub mono">media audience id: aud_8482104</div></td><td>5%</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-audience-drawer">编辑</button><button class="btn small ghost" data-p4-action="查看版本历史（示意）">版本</button><button class="btn small ghost" data-p4-action="已发起人群包刷新（示意）">刷新</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">暑期活动回流用户</div><div class="t-sub">来源：用户分析条件</div></td>
+                  <td>v2</td><td class="num">12,480</td><td><span class="p3-tag amber">刷新中</span></td>
+                  <td>刷新 12-18 10:20<div class="t-sub">过期 12-21</div></td>
+                  <td><span class="p3-tag amber">部分同步 · 投放</span></td><td>10%</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-audience-drawer">编辑</button><button class="btn small ghost" data-p4-action="查看版本历史（示意）">版本</button><button class="btn small ghost" data-p4-action="已发起人群包刷新（示意）">刷新</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">7 日留存未回访用户</div><div class="t-sub">来源：归因结果条件</div></td>
+                  <td>v1</td><td class="num">4,980</td><td><span class="p3-tag red">已过期</span></td>
+                  <td>上次刷新 12-10<div class="t-sub">过期 12-17</div></td>
+                  <td><span class="p3-tag gray">待同步</span></td><td>15%</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-audience-drawer">编辑</button><button class="btn small ghost" data-p4-action="查看版本历史（示意）">版本</button><button class="btn small ghost" data-p4-action="已发起人群包刷新（示意）">刷新</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span>来源规则：用户分析条件 / 归因结果条件 / 高价值 / 排除人群</span><span>隐私阈值：覆盖 &lt; 1,000 不允许发布与媒体同步</span></div>
+        </div>
+        <div class="p4-grid-2">
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>人群效果 / lift 概览</h3><p>treatment vs holdout 对照（示意）</p></div><span class="chip green">holdout 10%</span></div>
+            <div class="p4-bar-list">
+              <div class="p4-bar-row"><span>高价值付费用户 · 转化 lift</span><span class="p4-bar-track"><i style="width:78%"></i></span><span><b>+32%</b></span></div>
+              <div class="p4-bar-row blue"><span>低活跃排除 · 无效曝光降幅</span><span class="p4-bar-track"><i style="width:62%"></i></span><span><b>-18%</b></span></div>
+              <div class="p4-bar-row amber"><span>回流用户 · 首购转化 lift</span><span class="p4-bar-track"><i style="width:46%"></i></span><span><b>+12%</b></span></div>
+              <div class="p4-bar-row violet"><span>未回访 7 日 · 留存提升</span><span class="p4-bar-track"><i style="width:34%"></i></span><span><b>+6.4pp</b></span></div>
+            </div>
+            <div class="p3-note" style="margin-top:9px">样本/显著性未达阈值时仅展示趋势，不触发自动放量；AI 托管策略建议基于 holdout lift 与样本量联合判断。</div>
+          </div>
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>媒体同步与版本历史</h3><p>投放 / 排除 / 扩量；每次刷新生成新版本快照</p></div><span class="chip">版本 v3</span></div>
+            <div class="p4-version-list">
+              <div class="p4-version-item"><span><b>v3 · 当前</b><div class="t-sub">18,420 人 · 12-18 09:00 · 同步 巨量引擎（投放/扩量）</div></span><span class="p3-tag green">生效</span></div>
+              <div class="p4-version-item"><span><b>v2</b><div class="t-sub">17,860 人 · 12-11 09:00 · holdout 10%</div></span><span class="p3-tag gray">历史</span></div>
+              <div class="p4-version-item"><span><b>v1</b><div class="t-sub">16,200 人 · 12-04 09:00 · 初始创建</div></span><span class="p3-tag gray">历史</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="p4-dna">
+        <div class="page-head">
+          <div>
+            <h1>创意 DNA / 素材级归因 <span class="chip violet" style="margin-left:6px;vertical-align:middle">生成 → 投放 → 归因 → 再生成</span></h1>
+            <p>结构标签、DNA 版本与置信度、人工修正、素材/创意/镜头级效果面板，反哺 AI 资产生成变体。</p>
+          </div>
+          <div class="actions"><button class="btn primary" data-p4-action="已回写高表现 DNA 到 AI 资产工作台（示意）">反哺 AI 生成变体</button></div>
+        </div>
+        <div class="p4-evidence"><span class="ai-ico">✦</span><span><b>AI 资产生成可消费证据</b>：高表现 DNA 标签与置信度、素材/镜头级归因 ROI → 自动生成变体；低置信度 DNA 先人工修正再回写。</span></div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>数据红线</strong>：DNA 效果通过现有报表接口实时聚合 attribution_result 与素材报表，<b>不建 DNA 事实表 / 派生结果表</b>；候选素材权重实时取素材报表；全部关联复用既有 event_id / material_id / creative_id / material.file_md5 / platform_material_state。</div></div>
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>素材串联链路（媒体素材 → 本地素材 → DNA → 效果）</h3><p>只有媒体支持素材 ID 下发时才能反查媒体素材，再通过 MD5 关联本地素材；否则进入未关联素材兜底桶；DNA 效果由现有报表接口实时聚合 attribution_result 与素材报表，不建 DNA 事实表 / 派生结果表</p></div>
+            <span class="chip green">报表接口实时聚合</span>
+          </div>
+          <div class="p4-flow">
+            <div class="p4-flow-step"><span>01 媒体下发</span><strong>creative_id / material_id</strong><p>媒体报表 / 曝光点击回流带素材 ID</p></div>
+            <div class="p4-flow-step"><span>02 平台映射</span><strong>platform_material_state</strong><p>platform + material_id → md5</p></div>
+            <div class="p4-flow-step"><span>03 本地匹配</span><strong>material.file_md5</strong><p>通过 MD5 关联本地素材</p></div>
+            <div class="p4-flow-step"><span>04 资产上下文</span><strong>ai_asset_material</strong><p>pushed_material_id + 脚本/分镜/角色上下文</p></div>
+            <div class="p4-flow-step"><span>05 DNA 标签</span><strong>9 类结构标签</strong><p>版本 / 置信度 / 人工修正</p></div>
+            <div class="p4-flow-step"><span>06 效果聚合</span><strong>报表接口实时聚合</strong><p>attribution_result × 素材报表实时 SQL；不建 DNA 事实表</p></div>
+          </div>
+          <div class="p4-fallback"><b>未关联素材兜底桶</b>：媒体无素材 ID 或未匹配 MD5 时，不伪造 DNA，单独归入「未关联素材」（近 7 天归因事件 1,284 条 / 转化 612）用于提示素材回传覆盖不足。</div>
+        </div>
+
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>匹配层级与向上兼容（素材跟随广告下发）</h3><p>不同媒体广告层级不同；点击/曝光/结果优先 material_id，没有素材 ID 时向上回退到创意或计划层级，并明确标记模糊口径</p></div>
+            <span class="chip amber">不能静默混算</span>
+          </div>
+          <div class="p4-hierarchy">
+            <div class="p4-hierarchy-item"><b>计划 campaign</b>广告计划层级 · 计划 ID</div>
+            <div class="p4-hierarchy-item"><b>广告组 adgroup</b>计划下的广告组</div>
+            <div class="p4-hierarchy-item"><b>广告 promotion</b>广告层级（部分媒体）</div>
+            <div class="p4-hierarchy-item"><b>创意 creative</b>creative_id 对应 1 个或多个素材</div>
+            <div class="p4-hierarchy-item"><b>素材 material</b>material_id 精准对应本地素材</div>
+          </div>
+          <div style="margin-top:10px;font-size:9.5px;color:#6b7280">点击 / 曝光 / 归因结果匹配优先级（向上回退）：</div>
+          <div class="p4-level-chain" style="margin-top:6px">
+            <span class="p4-level-pill direct">DIRECT_MATERIAL · 有 material_id 且映射本地素材（精准）</span>
+            <span class="p4-level-arrow">→</span>
+            <span class="p4-level-pill single">CREATIVE_SINGLE · creative_id 下仅 1 个素材</span>
+            <span class="p4-level-arrow">→</span>
+            <span class="p4-level-pill group">CREATIVE_GROUP · creative_id 多素材候选 + 素材报表权重（创意级模糊）</span>
+            <span class="p4-level-arrow">→</span>
+            <span class="p4-level-pill plan">PLAN_GROUP · 仅计划/广告组 ID，素材报表筛全部候选（计划级模糊）</span>
+            <span class="p4-level-arrow">→</span>
+            <span class="p4-level-pill unmatched">UNMATCHED · 无可用层级（未关联素材桶）</span>
+          </div>
+          <div class="p4-grid-2" style="margin-top:10px">
+            <div class="p3-note green"><b>素材报表口径（精准）</b>：素材消耗 / 曝光 / 点击以素材报表素材级为准（报表接口实时聚合），始终精准获取素材自身消耗与点击，不依赖曝光点击是否带 material_id。</div>
+            <div class="p3-note amber"><b>归因效果口径</b>：归因转化 / 价值 / ROI 仅 DIRECT_MATERIAL（或单素材 CREATIVE_SINGLE）为精准；CREATIVE_GROUP / PLAN_GROUP 为按素材报表权重分摊或创意/计划级整体归集，<b>必须带模糊标记，不能静默混算</b>。</div>
+          </div>
+        </div>
+        <div class="p4-grid-2">
+          <div class="card table-card">
+            <div class="table-head">
+              <div><strong>创意 / 素材 DNA 摘要</strong><div class="hint">匹配层级（精准素材 / 创意单素材 / 创意多素材模糊 / 计划模糊 / 未关联）· 候选素材数 · 精准/估算 · 覆盖率</div></div>
+              <div class="actions">
+                <div class="q-seg" data-p4-match-toggle>
+                  <button data-p4-filter="precise">仅精准</button>
+                  <button class="active" data-p4-filter="all">含模糊回退</button>
+                </div>
+                <button class="btn small ghost" data-open-modal="p4-dna-drawer">打开 DNA 详情抽屉</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="p3-table">
+                <thead><tr><th>素材 / 创意</th><th>匹配层级</th><th>候选素材</th><th>精准 / 估算</th><th>覆盖率</th><th>DNA 版本 / 置信度</th><th>归因转化 / 价值</th><th>ROI</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr class="clickable" data-open-modal="p4-dna-drawer" data-match-level="DIRECT_MATERIAL">
+                    <td><div class="t-bold">material M1 · 逆袭开场</div><div class="t-sub">material_id M1 · creative_01</div></td>
+                    <td><span class="p3-tag green">精准素材</span><div class="t-sub">DIRECT_MATERIAL</div></td>
+                    <td>1</td><td><span class="p3-tag green">精准</span></td><td>96%</td>
+                    <td>v2 · <span class="p3-tag green">92%</span></td>
+                    <td>1,280 / ¥168,400</td><td>4.8</td><td><button class="btn small ghost">查看 DNA</button></td>
+                  </tr>
+                  <tr class="clickable" data-open-modal="p4-dna-drawer" data-match-level="CREATIVE_SINGLE">
+                    <td><div class="t-bold">creative_05 · 产品直给</div><div class="t-sub">creative_id C105 · 仅 1 个素材</div></td>
+                    <td><span class="p3-tag blue">创意单素材</span><div class="t-sub">CREATIVE_SINGLE</div></td>
+                    <td>1</td><td><span class="p3-tag blue">精准*</span></td><td>88%</td>
+                    <td>v3 · <span class="p3-tag green">95%</span></td>
+                    <td>1,640 / ¥214,800</td><td>5.1</td><td><button class="btn small ghost">查看 DNA</button></td>
+                  </tr>
+                  <tr class="clickable" data-open-modal="p4-dna-drawer" data-match-level="CREATIVE_GROUP">
+                    <td><div class="t-bold">creative_03 · 悬疑钩子</div><div class="t-sub">creative_id C123 · 3 个候选素材</div></td>
+                    <td><span class="p3-tag amber">创意多素材模糊</span><div class="t-sub">CREATIVE_GROUP</div></td>
+                    <td>3<div class="t-sub">M1/M2/M3</div></td><td><span class="p3-tag amber">估算</span></td><td>72%</td>
+                    <td>v1 · <span class="p3-tag amber">74% · 待修正</span></td>
+                    <td>860 / ¥102,200<div class="t-sub">按素材报表权重分摊</div></td><td>3.6</td><td><button class="btn small ghost">查看 DNA</button></td>
+                  </tr>
+                  <tr class="clickable" data-open-modal="p4-dna-drawer" data-match-level="PLAN_GROUP">
+                    <td><div class="t-bold">计划 campaign_A</div><div class="t-sub">campaign_id CA · 仅计划层级</div></td>
+                    <td><span class="p3-tag red">计划模糊</span><div class="t-sub">PLAN_GROUP</div></td>
+                    <td>5<div class="t-sub">计划下全部素材</div></td><td><span class="p3-tag amber">估算</span></td><td>61%</td>
+                    <td>计划级 DNA 聚合</td>
+                    <td>420 / ¥56,000<div class="t-sub">计划级整体归集</div></td><td>—</td><td><button class="btn small ghost">查看 DNA</button></td>
+                  </tr>
+                  <tr data-match-level="UNMATCHED">
+                    <td><div class="t-bold muted">未关联素材</div><div class="t-sub">无 material / creative / campaign 可用层级</div></td>
+                    <td><span class="p3-tag gray">未关联</span><div class="t-sub">UNMATCHED</div></td>
+                    <td>0</td><td><span class="p3-tag gray">未关联</span></td><td>0%</td>
+                    <td class="muted">不伪造 DNA</td><td>612 / ¥82,000<div class="t-sub">兜底桶</div></td><td>—</td><td><button class="btn small ghost" data-p4-action="查看未关联素材桶（示意）">查看</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-foot"><span>DNA 效果通过报表接口实时聚合 attribution_result 与素材报表，不建 DNA 事实表/派生结果表；候选权重实时取素材报表</span><span>归因效果仅 DIRECT_MATERIAL / CREATIVE_SINGLE 精准，多素材/计划级为估算，不能静默混算</span></div>
+          </div>
+          <div class="card p3-section-card">
+            <div class="p3-section-head">
+              <div><h3>素材 / 创意 / 镜头级效果面板</h3><p>同一 DNA 维度下查看归因转化/价值、匹配率、ROI</p></div>
+              <div class="q-seg"><button class="active">素材</button><button>创意</button><button>镜头</button></div>
+            </div>
+            <div class="table-wrap">
+              <table class="p3-table">
+                <thead><tr><th>层级</th><th>名称</th><th>归因转化</th><th>归因价值</th><th>匹配率</th><th>ROI</th><th>DNA 置信度</th></tr></thead>
+                <tbody>
+                  <tr><td>镜头</td><td class="t-bold">hook_0-3s · 悬念提问</td><td>620</td><td>¥82,400</td><td>92.4%</td><td>5.2</td><td><span class="p3-tag green">高</span></td></tr>
+                  <tr><td>镜头</td><td class="t-bold">角色冲突 3-8s</td><td>420</td><td>¥56,200</td><td>89.1%</td><td>4.3</td><td><span class="p3-tag green">高</span></td></tr>
+                  <tr><td>镜头</td><td class="t-bold">CTA 8-15s</td><td>240</td><td>¥29,800</td><td>86.8%</td><td>3.8</td><td><span class="p3-tag blue">中</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="p3-note green" style="margin-top:9px"><b>反哺 AI 生成</b>：将高表现 DNA（hook=悬念提问 / 题材=逆袭 / 角色冲突 / CTA=立即解锁 / 15s 3 镜头）回写 AI 资产工作台，自动生成同 DNA 变体用于下一轮投放测试。</div>
+          </div>
+        </div>
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>候选素材展开（向上兼容回退示例）</h3><p>曝光/点击无 material_id 时，按 creative_id 或 campaign_id 回退并列出候选素材、权重分摊与模糊标记</p></div>
+            <span class="chip amber">模糊标记</span>
+          </div>
+          <div class="p4-grid-2">
+            <div class="p4-candidate-card">
+              <div class="p4-candidate-head">
+                <div><strong style="font-size:10.5px">示例 A：仅 creative_id=C123（无 material_id）</strong><div class="t-sub">creative_id C123 · material_id = — · 匹配层级 CREATIVE_GROUP · 创意级模糊</div></div>
+                <span class="p3-tag amber">3 个候选素材</span>
+              </div>
+              <div class="table-wrap">
+                <table class="p3-table">
+                  <thead><tr><th>候选素材</th><th>素材报表权重</th><th>消耗 / 点击</th><th>DNA 标签</th><th>DNA 置信度</th><th>分摊归因转化</th></tr></thead>
+                  <tbody>
+                    <tr><td class="t-bold">M1 · 逆袭开场</td><td><b>40%</b></td><td>¥3,200 / 5,200</td><td>hook=悬念提问 · 题材=逆袭 · 3 镜头</td><td><span class="p3-tag green">92%</span></td><td>344 <span class="p3-tag amber">模糊分摊</span></td></tr>
+                    <tr><td class="t-bold">M2 · 悬疑钩子</td><td><b>35%</b></td><td>¥2,800 / 4,550</td><td>hook=悬念提问 · 题材=悬疑 · 4 镜头</td><td><span class="p3-tag amber">78%</span></td><td>301 <span class="p3-tag amber">模糊分摊</span></td></tr>
+                    <tr><td class="t-bold">M3 · 产品直给</td><td><b>25%</b></td><td>¥2,000 / 3,250</td><td>hook=结果前置 · 题材=产品 · 2 镜头</td><td><span class="p3-tag green">90%</span></td><td>215 <span class="p3-tag amber">模糊分摊</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="p3-note amber" style="margin-top:8px">权重实时取素材报表消耗/点击占比（报表接口实时聚合）；分摊归因转化/价值为<b>带标记估算</b>，不可视为精准素材效果。</div>
+            </div>
+            <div class="p4-candidate-card">
+              <div class="p4-candidate-head">
+                <div><strong style="font-size:10.5px">示例 B：仅 campaign_id=CA（无 creative/material）</strong><div class="t-sub">campaign_id CA · 匹配层级 PLAN_GROUP · 计划级模糊</div></div>
+                <span class="p3-tag red">5 个候选素材</span>
+              </div>
+              <div class="table-wrap">
+                <table class="p3-table">
+                  <thead><tr><th>计划下候选素材</th><th>素材报表权重</th><th>消耗 / 点击</th><th>DNA 标签</th><th>分摊归因转化</th><th>标记</th></tr></thead>
+                  <tbody>
+                    <tr><td class="t-bold">M1 · 逆袭开场</td><td>30%</td><td>¥1,800 / 2,900</td><td>hook=悬念提问 · 逆袭</td><td>126</td><td><span class="p3-tag red">计划级模糊</span></td></tr>
+                    <tr><td class="t-bold">M4 · 职场反差</td><td>25%</td><td>¥1,500 / 2,400</td><td>hook=冲突 · 职场</td><td>105</td><td><span class="p3-tag red">计划级模糊</span></td></tr>
+                    <tr><td class="t-bold">M5 · 利益点前置</td><td>20%</td><td>¥1,200 / 1,900</td><td>hook=结果前置 · 利益点</td><td>84</td><td><span class="p3-tag red">计划级模糊</span></td></tr>
+                    <tr><td class="t-sub" colspan="6">其余 2 个候选素材（M6 / M7）按素材报表权重 15% / 10% 分摊；仅计划/广告组 ID 时按素材报表筛出该计划下全部候选素材</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="p3-note amber" style="margin-top:8px">权重实时取素材报表；只有计划层级时只能做<b>计划级整体归集</b>或带标记权重分摊，不能静默当作素材级精准效果。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p4-alert-box amber"><span>!</span><div><strong>创意 DNA 实验口径</strong>：同一实验 treatment/control 必须使用<b>同一 matchLevel 与同一分摊方法</b>；单素材 / 精准素材可做素材级对比；多素材创意先按素材报表列出全部候选素材及 DNA 标签，做带标记的权重分摊或创意级 DNA 聚合；单镜头 / 角色 / 多素材分摊结论属于关联/对照洞察，因果结论需 A/B 或增量实验验证。</div></div>
+
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>变体示例：同脚本控制变量</h3><p>保持脚本/角色/时长/画风一致，仅切换 hook 变量，比较素材级归因效果</p></div>
+            <span class="chip violet">胜出 DNA → AI 生成下一批</span>
+          </div>
+          <div class="p4-variant-grid">
+            <div class="p4-variant"><strong>Hook A · 悬念提问</strong>归因转化 860 · 归因价值 ¥102,200 · ROI 3.6</div>
+            <div class="p4-variant win"><strong>Hook B · 直接冲突（胜出）</strong>归因转化 1,280 · 归因价值 ¥168,400 · ROI 4.8 <div class="t-sub">DNA v2 · 置信度 92%</div></div>
+            <div class="p4-variant"><strong>Hook C · 结果前置</strong>归因转化 980 · 归因价值 ¥121,600 · ROI 4.1</div>
+          </div>
+          <div class="p4-variant next" style="margin-top:8px"><strong>下一批变体（AI 生成）</strong>保留胜出 DNA（Hook B + 同脚本/角色/15s 3 镜头），仅调整台词/节奏/画风生成 A/B/C 新变体，继续投放 → 归因 → 验证。</div>
+          <div class="p3-note amber" style="margin-top:9px"><b>口径提示</b>：镜头 / 角色 / 标签级效果属于关联/对照洞察，不能直接等同因果结论；因果结论由增量实验验证。</div>
+        </div>
+
+        <div class="p4-flow">
+          <div class="p4-flow-step"><span>01</span><strong>AI 生成</strong><p>高表现 DNA → 生成变体</p></div>
+          <div class="p4-flow-step"><span>02</span><strong>投放</strong><p>媒体创意 / 素材上架</p></div>
+          <div class="p4-flow-step"><span>03</span><strong>归因</strong><p>素材 / 镜头级转化与 ROI</p></div>
+          <div class="p4-flow-step"><span>04</span><strong>沉淀 DNA</strong><p>DNA 版本与置信度</p></div>
+          <div class="p4-flow-step"><span>05</span><strong>再生成</strong><p>反哺 AI 生成下一轮</p></div>
+        </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="p4-experiment">
+        <div class="page-head">
+          <div>
+            <h1>增量实验与媒体对账 <span class="chip amber" style="margin-left:6px;vertical-align:middle">阶段 4 评审</span></h1>
+            <p>holdout / geo 增量实验 + 媒体自报 vs 我方点击/曝光/事件/归因/回传对账，闭环到预算策略与回传诊断。</p>
+          </div>
+          <div class="actions"><button class="btn primary" data-open-modal="p4-exp-create">+ 创建增量实验</button></div>
+        </div>
+        <div class="p4-evidence"><span class="ai-ico">✦</span><span><b>AI 托管可消费证据</b>：实验 lift / iROAS / 显著性 → 预算与策略调整（未达显著性不自动放量）；对账差异原因 → 回传/归因诊断任务。</span></div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>数据红线</strong>：实验配置只存人群包版本 / 比例 / 周期 / 指标，<b>不存成员名单、不建逐用户 assignment 快照表</b>；启动时按人群规则实时解析生成 treatment/control 的 OSS TXT（control 不上传媒体，仅内部对照）；实验结果与媒体对账均通过现有报表接口实时 SQL 聚合，不建派生事实表。</div></div>
+        <div class="p4-alert-box amber"><span>!</span><div><strong>实验启停 ≠ 广告启停</strong>：广告创建 / 暂停 / 预算由现有自动任务 / AI 托管负责；增量实验只控制 <b>treatment/control 分组、holdout 排除上传、计量周期与结果冻结</b>。AI 策略 gate：<b>未达显著性不自动放量；对账异常先修数据</b>。</div></div>
+        <div class="card table-card">
+          <div class="table-head">
+            <div><strong>增量实验列表</strong><div class="hint">实验配置只存人群包版本/比例/周期/指标（不存成员/assignment）；启动时按人群规则生成 treatment / control 的 OSS TXT（control 不上传媒体）；结果经报表接口实时聚合 · 状态 DRAFT/RUNNING/PAUSED/ENDED</div></div>
+            <div class="actions"><button class="btn small primary" data-open-modal="p4-exp-create">+ 创建实验</button></div>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>实验名称</th><th>类型 / 人群</th><th>周期</th><th>主指标</th><th>状态</th><th>lift / iROAS</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><div class="t-bold">高价值人群扩量实验</div><div class="t-sub mono">exp_20261218_01 · 50/50</div></td>
+                  <td>holdout · 高价值付费用户<div class="t-sub">绑定计划：计划 A</div></td><td>12-01 ~ 12-21</td><td>归因转化价值</td><td><span class="p3-tag green">RUNNING</span><div class="t-sub">运行中</div></td>
+                  <td>lift +18.4%<div class="t-sub">iROAS 1.42 · 显著性待达阈值</div></td>
+                  <td><button class="btn small ghost" data-open-modal="p4-exp-detail">详情 / 策略</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">华东 geo 投放实验</div><div class="t-sub mono">exp_20261205_02 · 30/70</div></td>
+                  <td>geo · 华东 3 城<div class="t-sub">绑定计划：计划 B</div></td><td>11-20 ~ 12-15</td><td>归因转化数</td><td><span class="p3-tag gray">ENDED</span><div class="t-sub">已结束</div></td>
+                  <td>lift +9.6%<div class="t-sub">iROAS 1.18 · 不显著</div></td>
+                  <td><button class="btn small ghost" data-open-modal="p4-exp-detail">详情 / 策略</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">低活跃排除实验</div><div class="t-sub mono">exp_20261212_03 · 10/90</div></td>
+                  <td>holdout · 低活跃排除人群<div class="t-sub">绑定计划：计划 A</div></td><td>12-12 ~ 12-26</td><td>无效曝光率</td><td><span class="p3-tag amber">DRAFT</span><div class="t-sub">草稿</div></td>
+                  <td class="muted">—</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-exp-detail">详情 / 策略</button></td>
+                </tr>
+                <tr>
+                  <td><div class="t-bold">素材 DNA Hook B 变体实验</div><div class="t-sub mono">exp_20261215_04 · 20/80</div></td>
+                  <td>holdout · 创意 DNA 变体<div class="t-sub">绑定计划：计划 A</div></td><td>12-15 ~ 12-29</td><td>归因转化价值</td><td><span class="p3-tag blue">PAUSED</span><div class="t-sub">已暂停 · 对账异常待修</div></td>
+                  <td class="muted">—</td>
+                  <td><button class="btn small ghost" data-open-modal="p4-exp-detail">详情 / 策略</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span>状态说明：DRAFT 草稿 / RUNNING 运行中 / PAUSED 暂停（数据修复或风控，非广告启停）/ ENDED 已结束并冻结结果；未达显著性不自动放量，对账异常先修数据</span><span>分组 TXT 仅 OSS；结果报表接口实时聚合</span></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-head">
+            <div><strong>媒体对账</strong><div class="hint">报表接口实时聚合：日期 / 媒体 / 账户 / 计划 / 创意：媒体自报 vs 我方点击 / 曝光 / 事件 / 归因结果 / 回传</div></div>
+            <div class="actions"><button class="btn small" data-export-scope="P4_RECON">导出对账 CSV</button></div>
+          </div>
+          <div class="p3-toolbar" style="border-bottom:1px solid var(--border)">
+            <select><option>近 7 天</option><option>近 14 天</option><option>近 30 天</option></select>
+            <select><option>全部媒体</option><option>巨量引擎</option><option>腾讯广告</option><option>Vivo</option></select>
+            <select><option>全部账户</option><option>广告账户 A</option><option>广告账户 B</option></select>
+            <select><option>全部计划</option><option>计划 A</option><option>计划 B</option></select>
+            <select><option>全部创意</option><option>creative_01</option><option>creative_03</option></select>
+            <span class="grow"></span>
+            <button class="btn small ghost" data-p4-action="已按筛选刷新对账结果（示意）">查询</button>
+          </div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>日期</th><th>媒体 / 账户 / 计划 / 创意</th><th>媒体自报点击 / 曝光</th><th>我方点击 / 曝光</th><th>事件 / 归因结果</th><th>回传数</th><th>差异率</th><th>差异原因说明</th><th>AI 策略关联</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">12-17</td><td>巨量引擎 · 账户 A · 计划 A · creative_01</td><td>12,800 / 286,000</td><td>12,480 / 281,200</td><td>8,190 / 6,420</td><td>5,640</td><td><span class="p3-tag amber">-2.5%</span></td><td>点击丢失 1.2% · 去重 0.8% · 迟到/窗口 0.5%</td><td><span class="p3-tag amber">异常可暂停计划</span><div class="t-sub">先修数据再评估</div></td></tr>
+                <tr><td class="mono">12-17</td><td>腾讯广告 · 账户 B · 计划 B · creative_03</td><td>8,300 / 164,000</td><td>8,240 / 162,800</td><td>5,780 / 4,420</td><td>4,020</td><td><span class="p3-tag green">-0.7%</span></td><td>迟到/回传窗口 0.4% · 回传扣量 0.3%</td><td><span class="p3-tag green">正常</span></td></tr>
+                <tr><td class="mono">12-16</td><td>Vivo · 账户 A · 计划 C · creative_05</td><td>4,200 / 82,000</td><td>4,060 / 80,120</td><td>3,120 / 2,480</td><td>2,140</td><td><span class="p3-tag amber">-3.3%</span></td><td>点击丢失 2.4% · 去重 0.6% · 回传扣量 0.3%</td><td><span class="p3-tag red">重试回传 / 暂停计划</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="p3-section-card" style="border-top:1px solid var(--border)">
+            <div class="p3-section-head"><div><h3>差异原因分解</h3><p>支持下钻到事件/回传诊断，闭环到回传运营</p></div><span class="chip">近 7 天汇总</span></div>
+            <div class="p4-alert-box amber" style="margin-bottom:9px"><span>!</span><div><strong>AI 策略 gate</strong>：对账异常（超阈值差异 / 回传失败）<b>先修数据</b>，可触发暂停计划或重试回传；差异原因包括点击丢失、去重、迟到/回传窗口、回传扣量等，不直接当作真实效果下降。</div></div>
+            <div class="p4-bar-list">
+              <div class="p4-bar-row amber"><span>点击丢失（SDK 上报/网络）</span><span class="p4-bar-track"><i style="width:48%"></i></span><span><b>2.4%</b></span></div>
+              <div class="p4-bar-row blue"><span>去重 / 重复拦截</span><span class="p4-bar-track"><i style="width:22%"></i></span><span><b>1.1%</b></span></div>
+              <div class="p4-bar-row violet"><span>迟到 / 回传窗口</span><span class="p4-bar-track"><i style="width:36%"></i></span><span><b>1.8%</b></span></div>
+              <div class="p4-bar-row"><span>回传扣量 / 失败</span><span class="p4-bar-track"><i style="width:16%"></i></span><span><b>0.8%</b></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="p4-cleanroom">
+        <div class="page-head">
+          <div>
+            <h1>多源融合 / Clean Room / 对外能力 <span class="chip amber" style="margin-left:6px;vertical-align:middle">阶段 4 评审</span></h1>
+            <p>数据连接与协作、哈希匹配、Clean Room 只读聚合、查询模板、调用审计与 Open API 配额示意。</p>
+          </div>
+          <div class="actions"><span class="chip red">不出原始设备数据</span><span class="chip green">只输出聚合结果</span></div>
+        </div>
+        <div class="p4-evidence"><span class="ai-ico">✦</span><span><b>AI 托管可消费证据</b>：Clean Room 聚合人群/转化提升结果 → 生成投放策略；仅可消费聚合结果与最小样本约束，不可导出原始设备数据。</span></div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>数据红线</strong>：不新增第二套归因能力、不复制/不重建归因数据；Clean Room 仅通过既有 event_id / click_id / exposure_id / user_uid / run_id 关联现有归因表做只读聚合，不建派生事实表/成员快照表/离线聚合表。</div></div>
+        <div class="p4-grid-2">
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>数据连接与协作视图</h3><p>合作方 / 数据源连接状态、哈希匹配说明与权限范围</p></div><button class="btn small ghost" data-p4-action="已发起合作方连接授权（示意）">新增连接</button></div>
+            <div class="p4-connection-list">
+              <div class="p4-connection"><div class="p4-connection-main"><strong>合作方 A · 设备哈希匹配</strong><p>哈希标识（SHA-256）：仅同步哈希后的设备标识摘要，不传输明文设备号；连接状态：已授权</p></div><span class="p3-tag green">已连接</span></div>
+              <div class="p4-connection"><div class="p4-connection-main"><strong>数据源 B · 订单聚合数据</strong><p>哈希匹配：按订单时间 + 渠道聚合；数据仅入 Clean Room 只读视图</p></div><span class="p3-tag amber">待授权</span></div>
+              <div class="p4-connection"><div class="p4-connection-main"><strong>媒体 C · 曝光日志</strong><p>曝光/点击聚合回传；不对外提供设备级原始明细</p></div><span class="p3-tag green">已连接</span></div>
+            </div>
+            <div class="p4-policy">
+              <span class="chip red">原始设备数据：禁止出库</span>
+              <span class="chip">最小样本阈值 k-anonymity ≥ 1,000</span>
+              <span class="chip amber">敏感字段不可导出</span>
+              <span class="chip blue">主体 / 项目权限隔离</span>
+            </div>
+          </div>
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>Clean Room 查询模板</h3><p>只读聚合查询模板；结果只输出聚合指标</p></div><span class="chip">只读</span></div>
+            <label class="p3-field" style="margin-bottom:9px"><span>模板选择</span>
+              <select><option>曝光人群 × 转化提升分析</option><option>高价值人群 × 合作方消费分布</option><option>自定义聚合模板（管理员）</option></select>
+            </label>
+            <div class="p4-sql-preview"><span class="c">-- Clean Room 只读聚合模板（示意）</span>
+<span class="k">SELECT</span> cohort, count(distinct hashed_device) <span class="k">AS</span> users,
+       sum(conversion_value) <span class="k">AS</span> value
+<span class="k">FROM</span> cleanroom_joined_agg
+<span class="k">WHERE</span> project_id = :projectId
+<span class="k">GROUP BY</span> cohort
+<span class="k">HAVING</span> count(distinct hashed_device) &gt;= 1000; <span class="c">-- k-anonymity</span></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+              <button class="btn small primary" data-p4-action="已执行 Clean Room 聚合查询（示意），仅返回聚合结果">运行查询</button>
+              <span class="hint">敏感字段不可导出；查询结果无设备/用户明文明细</span>
+            </div>
+          </div>
+        </div>
+        <div class="p4-grid-2">
+          <div class="card table-card">
+            <div class="table-head"><div><strong>查询结果聚合视图</strong><div class="hint">仅展示聚合维度与指标，最小样本阈值已应用</div></div><span class="chip green">样本 ≥ 1,000</span></div>
+            <div class="table-wrap">
+              <table class="p3-table">
+                <thead><tr><th>聚合分组</th><th>匹配用户数</th><th>归因转化数</th><th>转化提升</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td class="t-bold">高价值曝光人群</td><td class="num">18,420</td><td class="num">3,260</td><td><span class="p3-tag green">+32%</span></td><td>相对未曝光对照</td></tr>
+                  <tr><td class="t-bold">普通曝光人群</td><td class="num">42,180</td><td class="num">4,120</td><td><span class="p3-tag blue">+11%</span></td><td>仅聚合结果</td></tr>
+                  <tr><td class="t-bold">小样本分组</td><td class="num">620</td><td class="muted">—</td><td class="muted">—</td><td><span class="p3-tag red">低于 k-anonymity 被屏蔽</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>调用审计 / Open API 配额与权限</h3><p>所有 Clean Room / Open API 调用留痕，权限入口示意</p></div><button class="btn small ghost" data-p4-action="已打开权限配置（示意）">权限配置</button></div>
+            <div style="margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#6b7280;margin-bottom:4px"><span>本月 Open API 配额使用</span><b style="color:#344054">62% · 6,200 / 10,000</b></div>
+              <div class="p4-quota-bar"><i style="width:62%"></i></div>
+            </div>
+            <div class="table-wrap">
+              <table class="p3-table">
+                <thead><tr><th>时间</th><th>调用方</th><th>能力 / 范围</th><th>返回行数</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">12-18 10:24</td><td>合作方 A</td><td>Clean Room 聚合查询</td><td>2 组聚合</td><td><span class="p3-tag green">成功</span></td></tr>
+                  <tr><td class="mono">12-18 09:58</td><td>Open API · 代理商</td><td>人群包投放同步</td><td>18,420 人</td><td><span class="p3-tag green">成功</span></td></tr>
+                  <tr><td class="mono">12-17 18:12</td><td>Open API · 旧密钥</td><td>归因结果查询</td><td>0</td><td><span class="p3-tag red">权限拒绝</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="p3-note" style="margin-top:9px"><b>原则</b>：不出原始设备数据、只输出聚合结果；Open API 配额与权限按主体 / 项目分配并在调用审计中留痕。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proto-view hidden" data-proto-view="p4-loop">
+        <div class="page-head">
+          <div>
+            <h1>跨能力闭环示意 <span class="chip violet" style="margin-left:6px;vertical-align:middle">阶段 4 总览</span></h1>
+            <p>各能力沉淀的证据被 AI 托管 / 自动任务消费，形成「生成 → 投放 → 归因 → 实验/对账 → 再生成」闭环。</p>
+          </div>
+          <div class="actions"><span class="chip">不新增一级菜单</span><span class="chip blue">主体 / 项目 / 隐私权限</span></div>
+        </div>
+        <div class="p4-alert-box red"><span>!</span><div><strong>全局数据红线</strong>：阶段 4 <b>不新增第二套归因能力、不复制/不重建归因数据</b>；除已确认的曝光 / 多触点模型扩展沿用现有归因结果链路外，DNA / 人群 / 实验 / 对账等全部通过既有 ID（event_id / click_id / exposure_id / material_id / creative_id / user_uid / run_id）关联现有归因表；所有聚合数据通过现有报表接口实时 SQL 聚合，<b>不建派生事实表 / 成员快照表 / 离线聚合表</b>。</div></div>
+
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>系统使用主线 · 创意到再生成（人工操作入口 / 自动动作）</h3><p>从素材生成到归因、实验验证、AI 策略调整与 DNA 反哺的完整上下游串联；每步标明产出证据与下游消费方式</p></div>
+            <span class="chip violet">闭环主线</span>
+          </div>
+          <div class="p4-mainline">
+            <div class="p4-mainline-step"><span class="num">1</span><strong>准备项目 / 媒体账户 / SDK / 监测链接 / 素材</strong><div class="out"><b>谁产出</b>：运营在项目配置、账户绑定、SDK、监测链接、本地素材页完成准备。</div><div class="use"><b>下游消费</b>：给素材生成提供上下文，给自动任务提供可投放账户与项目范围。</div></div>
+            <div class="p4-mainline-step"><span class="num">2</span><strong>AI 资产工作台生成素材并记录上下文</strong><div class="out"><b>谁产出</b>：AI 资产工作台产出本地 material_id、file_md5、脚本 / 分镜 / 角色上下文。</div><div class="use"><b>下游消费</b>：素材 DNA 详情、平台素材映射、媒体计划创建时引用。</div></div>
+            <div class="p4-mainline-step"><span class="num">3</span><strong>人群包圈人并同步媒体设备人群</strong><div class="out"><b>谁产出</b>：DB 仅存规则/版本/覆盖统计/同步元数据；导出/同步时实时解析设备标识生成 OSS TXT（OAID/OAID MD5/IMEI MD5/IDFA MD5/CAID 等），媒体适配器读取上传并返回 media audience id；holdout 导出时生成 control TXT 不上传媒体。</div><div class="use"><b>下游消费</b>：自动任务按人群包做投放 / 排除 / 扩量；holdout 仅用于内部 lift 对照。</div></div>
+            <div class="p4-mainline-step"><span class="num">4</span><strong>现有自动任务 / AI 托管创建或调整计划并下发</strong><div class="out"><b>谁产出</b>：自动任务 / AI 托管绑定人群 + 素材 + 计划预算并下发媒体（人工操作入口：任务配置/审批）。</div><div class="use"><b>下游消费</b>：媒体曝光/点击开始回流，供监测链接/SDK 与归因引擎使用。</div></div>
+            <div class="p4-mainline-step"><span class="num">5</span><strong>监测链接 / SDK 回流曝光、点击、事件 → 归因引擎</strong><div class="out"><b>谁产出</b>：回流曝光/点击/事件事实；归因引擎生成 attribution_result（点击归因 + 曝光 view-through + 多触点模型 credit）。</div><div class="use"><b>下游消费</b>：报表指标、素材 DNA 效果聚合、人群再圈选、实验/对账证据。</div></div>
+            <div class="p4-mainline-step"><span class="num">6</span><strong>媒体对账 + 增量实验验证</strong><div class="out"><b>谁产出</b>：报表接口实时聚合对账差异率/差异原因、实验 treatment/control lift、iROAS、样本与显著性；实验分组名单仅在 OSS TXT，不落成员表。</div><div class="use"><b>下游消费</b>：AI 策略 gate（未达显著性不自动放量、对账异常先修数据）与诊断任务。</div></div>
+            <div class="p4-mainline-step"><span class="num">7</span><strong>AI 策略调整预算/人群/素材 + DNA 反哺生成新变体</strong><div class="out"><b>谁产出</b>：AI 策略产出预算/人群/素材调整；DNA 反哺高表现 DNA 到 AI 资产工作台生成下一代素材。</div><div class="use"><b>下游消费</b>：回到 ② 创意生成，继续投放 → 归因 → 验证闭环。</div></div>
+          </div>
+          <div class="p3-note green" style="margin-top:9px"><b>人工操作入口</b>：项目/账户/SDK/监测链接准备、人群包创建、实验创建、AI 动作审批/确认；<b>自动动作</b>：自动任务/AI 托管创建/调整/暂停计划、人群同步、再归因与 DNA 生成建议（受显著性/对账/隐私 gate 约束）。</div>
+        </div>
+
+        <div class="card p3-section-card">
+          <div class="p3-section-head">
+            <div><h3>W0 用户维度反哺报表（现有广告报表内）</h3><p>attribution_result.event_id 实时关联 event_fact 取 user_uid，再关联 user_profile / user_identity；实时 SQL，不向结果复制 user_uid、不建日聚合表；不新增页面或菜单</p></div>
+            <span class="chip green">实时 SQL · 按需查询</span>
+          </div>
+          <div class="p3-toolbar" style="padding:0 0 9px;border:0;background:transparent">
+            <select><option>用户画像：全部</option><option>用户画像：超级管理员</option><option>用户画像：运营</option></select>
+            <select><option>活跃价值分层：全部</option><option>活跃价值分层：高活跃</option><option>活跃价值分层：高价值</option></select>
+            <select><option>留存分层：全部</option><option>留存分层：D7 留存</option><option>留存分层：D14 留存</option></select>
+            <select><option>归因来源：全部</option><option>归因来源：巨量引擎</option><option>归因来源：腾讯广告</option><option>归因来源：自然流量</option></select>
+            <select><option>分组维度：用户画像</option><option>分组维度：活跃价值分层</option><option>分组维度：留存</option><option>分组维度：归因来源</option></select>
+          </div>
+          <div class="p3-note">口径：attribution_result.event_id 实时关联 event_fact 取 user_uid，再关联 user_profile / user_identity；实时 SQL，不向结果复制 user_uid、不建日聚合表；沿用报表权限、时间范围与空态保护，数据不足时显示「数据不足」不补 0。</div>
+        </div>
+
+        <div class="card p3-section-card">
+          <div class="p4-flow">
+            <div class="p4-flow-step"><span>01 创意生成</span><strong>创意 DNA</strong><p>高表现 DNA → AI 生成变体</p></div>
+            <div class="p4-flow-step"><span>02 投放</span><strong>人群包 / 自动任务</strong><p>高价值放量 · 低价值排除</p></div>
+            <div class="p4-flow-step"><span>03 触点归因</span><strong>归因 2.0</strong><p>点击 + 曝光 · 多触点模型 credit</p></div>
+            <div class="p4-flow-step"><span>04 验证与对账</span><strong>增量实验 / 媒体对账</strong><p>lift / iROAS / 差异原因诊断</p></div>
+            <div class="p4-flow-step"><span>05 反哺</span><strong>AI 托管策略</strong><p>预算 / 策略调整 · 再生成</p></div>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="table-head"><div><strong>能力面板 → 可消费证据 → 自动动作</strong><div class="hint">每个能力面板均标注 AI 托管/自动任务可消费证据与动作，便于评审闭环</div></div><span class="chip violet">证据驱动</span></div>
+          <div class="table-wrap">
+            <table class="p3-table">
+              <thead><tr><th>能力面板</th><th>可消费证据</th><th>自动动作 / 策略</th><th>约束 / 权限</th></tr></thead>
+              <tbody>
+                <tr><td><b>归因 2.0 / 模型对比</b></td><td>多模型 run 差异摘要、模型置信度、触点路径 credit</td><td>AI 选模；渠道预算/策略调整建议</td><td>曝光归因默认关；模型版本 as-of 保留</td></tr>
+                <tr><td><b>人群包 / 投放人群</b></td><td>人群覆盖、价值分层、holdout lift、媒体同步状态</td><td>自动排除低价值人群；高价值人群自动放量</td><td>最小覆盖阈值 1,000；主体/项目隔离</td></tr>
+                <tr><td><b>创意 DNA / 素材归因</b></td><td>高表现 DNA 标签/置信度、素材/镜头级归因 ROI</td><td>回写 AI 资产工作台，自动生成变体</td><td>低置信度 DNA 需人工修正；人工修正留版本</td></tr>
+                <tr><td><b>增量实验</b></td><td>treatment/control、lift、iROAS、样本/显著性</td><td>预算/策略调整；未达显著性不自动放量</td><td>实验状态管理：草稿/运行中/已结束</td></tr>
+                <tr><td><b>媒体对账</b></td><td>差异率、差异原因分解（点击丢失/去重/迟到窗口/扣量）</td><td>回传诊断 / 补数 / 重试任务建议</td><td>按日期/媒体/账户/计划/创意权限范围</td></tr>
+                <tr><td><b>多源融合 / Clean Room</b></td><td>聚合匹配人群、转化提升、最小样本约束结果</td><td>合作方投放策略与人群协同建议</td><td>不出原始设备数据；k-anonymity；Open API 配额/审计</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="p4-grid-2">
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>项目 / 账户 / 隐私权限提示</h3><p>所有能力沿用统一权限与审计</p></div><span class="chip blue">DynamicCondition</span></div>
+            <div class="p4-note-list">
+              <div class="p4-note-item"><b>项目 / 主体</b>：沿用实体 DynamicCondition 主体、部门、项目隔离；跨项目不聚合。</div>
+              <div class="p4-note-item"><b>媒体账户</b>：人群同步、实验投放、对账查询均需账户授权与项目白名单；越权账户不展示。</div>
+              <div class="p4-note-item"><b>隐私</b>：Clean Room 只输出聚合结果；原始设备数据不出库；敏感字段不可导出；k-anonymity 阈值前置。</div>
+            </div>
+          </div>
+          <div class="card p3-section-card">
+            <div class="p3-section-head"><div><h3>阶段 4 冻结前需确认的交互问题</h3><p>评审后冻结字段与接口</p></div><span class="chip amber">待确认</span></div>
+            <div class="p4-note-list">
+              <div class="p4-note-item"><b>曝光归因</b>：默认关闭；开启后归因通道策略是否强制「点击+曝光」，以及曝光回看窗口上限。</div>
+              <div class="p4-note-item"><b>多触点权重</b>：POSITION / J_SHAPED 是否开放项目级配置与版本化；模型对比默认展示哪些 run。</div>
+              <div class="p4-note-item"><b>人群同步 / 实验</b>：媒体同步权限、holdout 比例范围、实验自动放量的显著性阈值。</div>
+              <div class="p4-note-item"><b>Clean Room</b>：k-anonymity 默认阈值、可查询模板范围、Open API 配额与审计保留周期。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </div>
   </div>
 </div>
@@ -915,6 +1681,150 @@
   </div>
 </div>
 
+<div class="compare-overlay hidden" id="p4-audience-drawer">
+  <div class="compare-drawer" style="width:680px">
+    <div class="compare-head">
+      <div><h3>创建 / 编辑人群包</h3><p>入口：用户分析 / 人群资产；不新增一级菜单</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>基本信息与来源规则</h3><p>用户分析条件 / 归因结果条件 / 高价值 / 排除人群</p></div><span class="chip">规则版本</span></div>
+        <div class="p3-form-grid">
+          <label class="p3-field full"><span>人群包名称</span><input value="高价值付费用户" /></label>
+          <label class="p3-field"><span>来源规则</span><select><option>用户分析条件</option><option>归因结果条件</option><option>高价值人群</option><option>排除人群</option></select></label>
+          <label class="p3-field"><span>刷新策略</span><select><option>每日自动刷新</option><option>每周自动刷新</option><option>手动刷新</option></select></label>
+          <label class="p3-field full"><span>条件预览</span><input value="高价值门槛 ≥ 10000 且 周期内付费 ≥ 1 且 归因来源 ∈ 巨量引擎/腾讯广告" /></label>
+        </div>
+        <div class="p3-note amber" style="margin-top:9px">隐私阈值：覆盖人数 &lt; 1,000 不允许发布与媒体同步；人群包仅输出聚合用户集合，不展示用户明细。</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap">
+          <button class="btn small ghost" data-p4-action="预估覆盖：18,420 人（示意）">预估覆盖</button>
+          <span class="chip green">预估覆盖 18,420</span>
+          <span class="chip">最小阈值 1,000 ✓</span>
+        </div>
+      </div>
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>媒体同步与 holdout 对照</h3><p>投放 / 排除 / 扩量 · holdout 用于 lift 对照</p></div><span class="chip amber">待同步</span></div>
+        <div class="p3-form-grid">
+          <label class="p3-field"><span>目标媒体</span><select><option>巨量引擎</option><option>腾讯广告</option><option>Vivo</option><option>OPPO</option></select></label>
+          <label class="p3-field"><span>目标媒体账户</span><select><option>账户 A（已授权）</option><option>账户 B（已授权）</option></select></label>
+          <label class="p3-field full"><span>标识类型映射（按媒体支持）</span><select><option>OAID → 媒体 OAID（原始标识，按媒体支持）</option><option>OAID MD5 → 媒体 OAID_MD5</option><option>IMEI MD5 / IDFA MD5 / CAID（按媒体支持）</option></select></label>
+          <div class="p3-field"><span>同步动作</span>
+            <div class="p3-check-grid">
+              <label class="p3-check active"><input type="checkbox" checked /> 投放</label>
+              <label class="p3-check"><input type="checkbox" /> 排除</label>
+              <label class="p3-check active"><input type="checkbox" checked /> 扩量</label>
+            </div>
+          </div>
+          <label class="p3-field"><span>同步状态</span><select><option>待同步</option><option>已同步</option><option>部分同步</option><option>同步失败</option></select></label>
+          <label class="p3-field"><span>返回的 media audience id</span><input value="aud_8482910" placeholder="媒体同步成功后返回" /></label>
+          <label class="p3-field full"><span>OSS TXT 文件路径（导出/同步时生成，DB 不存设备/名单）</span><input value="oss://proxy-ads/{mainId}/audience/{audienceId}/v3/treatment_devices_20261218.txt" /></label>
+          <label class="p3-field"><span>文件过期时间</span><input value="2026-12-19 10:00" /></label>
+          <label class="p3-field"><span>校验 / 状态</span><select><option>SHA-256 校验通过 · 待媒体上传</option><option>已上传</option><option>已过期</option></select></label>
+          <label class="p3-field"><span>holdout 比例</span><input value="10%" /></label>
+          <label class="p3-field"><span>holdout 抽取方式</span><select><option>导出时稳定哈希抽样</option><option>导出时随机种子</option></select></label>
+        </div>
+        <div class="p3-note amber" style="margin-top:9px"><b>holdout 组：导出时生成 control TXT，不上传媒体、仅内部对照</b>；treatment / 排除等 TXT 由媒体适配器从 OSS 读取上传。DB 仅存规则/版本/覆盖统计/同步元数据，不存设备信息、不建成员快照表；创建/预估预览名单同样只写设备 ID 列表到 OSS TXT，不落 DB。</div>
+      </div>
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>版本历史</h3><p>每次刷新 / 规则变更生成新版本（仅规则 / 覆盖统计 / 同步元数据，不存成员）</p></div><span class="chip">v3</span></div>
+        <div class="p4-version-list">
+          <div class="p4-version-item"><span><b>v3 · 12-18 09:00</b><div class="t-sub">18,420 人 · 规则：高价值 + 归因来源 · holdout 10%</div></span><span class="p3-tag green">当前</span></div>
+          <div class="p4-version-item"><span><b>v2 · 12-11 09:00</b><div class="t-sub">17,860 人 · holdout 10%</div></span><span class="p3-tag gray">历史</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>取消</button>
+      <button class="btn primary" data-p4-action="人群包已保存并生成 v4 版本（示意）" data-close-modal>保存并生成新版本</button>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="p4-dna-drawer">
+  <div class="compare-drawer" style="width:700px">
+    <div class="compare-head">
+      <div><h3>素材 / 创意 DNA 详情</h3><p>creative_01 · 逆袭开场 · 15s · 3 镜头</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="compare-meta-row">
+        <span class="chip green">DNA v2</span><span class="chip blue">置信度 92%</span><span class="chip">人工修正 0 次</span><span class="chip violet">可反哺 AI 生成</span>
+      </div>
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>结构标签</h3><p>hook / 题材 / 角色 / 场景 / 卖点 / 画风 / CTA / 时长 / 镜头数</p></div><button class="btn small ghost" data-p4-action="已进入人工修正模式（示意）">人工修正</button></div>
+        <div class="p4-dna-tags">
+          <span>hook <b>悬念提问</b></span><span>题材 <b>逆袭</b></span><span>角色 <b>职场女主</b></span><span>场景 <b>办公室冲突</b></span>
+          <span>卖点 <b>3 秒反转</b></span><span>画风 <b>写实电影感</b></span><span>CTA <b>立即解锁</b></span><span>时长 <b>15s</b></span><span>镜头数 <b>3</b></span>
+        </div>
+        <div class="p3-note" style="margin-top:9px"><b>DNA 版本与置信度</b>：v2 · 由 3 个高表现变体聚类形成 · 置信度 92%；人工修正后生成 v3 并保留历史。</div>
+      </div>
+      <div class="card p3-section-card">
+        <div class="p3-section-head"><div><h3>素材 / 创意 / 镜头级效果</h3><p>归因转化 / 价值、匹配率、ROI</p></div><span class="chip">近 7 天</span></div>
+        <div class="p4-kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <div class="p4-kpi"><span>归因转化</span><strong>1,280</strong><small>有效匹配</small></div>
+          <div class="p4-kpi"><span>归因价值</span><strong>¥168,400</strong><small>事件值汇总</small></div>
+          <div class="p4-kpi"><span>匹配率</span><strong>92.4%</strong><small>当前归因结果</small></div>
+          <div class="p4-kpi"><span>ROI</span><strong>4.8</strong><small>转化价值 / 消耗</small></div>
+        </div>
+      </div>
+      <div class="p3-note green"><b>反哺 AI 生成</b>：把该 DNA（hook=悬念提问 / 题材=逆袭 / 角色冲突 / CTA=立即解锁 / 15s 3 镜头）回写 AI 资产工作台，生成同 DNA 变体。</div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>关闭</button>
+      <button class="btn primary" data-p4-action="已将高表现 DNA 回写 AI 资产工作台（示意）" data-close-modal>反哺 AI 生成变体</button>
+    </div>
+  </div>
+</div>
+
+<div class="p3-modal-overlay hidden" id="p4-exp-create">
+  <div class="p3-modal">
+    <div class="p3-modal-head"><div><h3>创建增量实验</h3><p>holdout / geo · 人群包 · 实验组/对照组比例 · 周期 · 主指标</p></div><button class="compare-close" data-close-modal>×</button></div>
+    <div class="p3-modal-body">
+      <div class="p3-form-grid">
+        <label class="p3-field"><span>实验名称</span><input value="高价值人群扩量实验" /></label>
+        <label class="p3-field"><span>实验类型</span><select><option>holdout</option><option>geo</option></select></label>
+        <label class="p3-field"><span>人群包</span><select><option>高价值付费用户 v3</option><option>低活跃排除人群 v1</option><option>暑期活动回流用户 v2</option></select></label>
+        <label class="p3-field"><span>实验组 / 对照组比例</span><input value="50% / 50%" /></label>
+        <label class="p3-field"><span>绑定计划</span><select><option>计划 A（巨量引擎）</option><option>计划 B（腾讯广告）</option><option>计划 A + 计划 B</option></select></label>
+        <label class="p3-field"><span>实验周期</span><input value="2026-12-19 ~ 2027-01-08" /></label>
+        <label class="p3-field"><span>主指标</span><select><option>归因转化价值</option><option>归因转化数</option><option>无效曝光率</option><option>ROI</option></select></label>
+      </div>
+      <div class="p3-note amber"><b>实验启停 ≠ 广告启停</b>：广告创建/暂停/预算由自动任务/AI 托管负责；实验只控制 treatment/control 分组、holdout 排除上传、计量周期与结果冻结。启动时按人群规则生成 treatment / control 的 OSS TXT（control 不上传媒体）；不存成员名单/逐用户 assignment，结果通过报表接口实时聚合。主指标与显著性阈值创建后锁定，未达显著性不自动放量。</div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>取消</button>
+      <button class="btn primary" data-close-modal data-p4-action="增量实验已创建为草稿（示意）">创建实验</button>
+    </div>
+  </div>
+</div>
+
+<div class="compare-overlay hidden" id="p4-exp-detail">
+  <div class="compare-drawer" style="width:720px">
+    <div class="compare-head">
+      <div><h3>增量实验详情</h3><p>exp_20261218_01 · holdout · 高价值付费用户 v3</p></div>
+      <button class="compare-close" data-close-modal>×</button>
+    </div>
+    <div class="p3-drawer-body">
+      <div class="compare-meta-row"><span class="chip green">运行中</span><span class="chip">50% treatment / 50% control</span><span class="chip amber">显著性待达阈值</span></div>
+      <div class="p4-kpi-grid">
+        <div class="p4-kpi"><span>lift</span><strong>+18.4%</strong><small>主指标：归因转化价值</small></div>
+        <div class="p4-kpi"><span>iROAS</span><strong>1.42</strong><small>增量收入 / 增量花费</small></div>
+        <div class="p4-kpi"><span>样本量</span><strong>n=2,460</strong><small>treatment 1,240 / control 1,220</small></div>
+        <div class="p4-kpi"><span>显著性</span><strong>未达阈值</strong><small>p=0.084（示意）</small></div>
+      </div>
+      <div class="p3-empty-state" style="min-height:108px"><strong>结论不足（显著性未达阈值）</strong><span>当前样本/周期不足，暂不输出放量结论；可继续观察或扩大样本。AI 策略 gate 生效：未达显著性不自动放量，对账异常先修数据。</span></div>
+      <div class="p3-note amber"><b>AI 托管策略建议</b>：未达显著性，暂不自动放量；建议继续观察 4 天或扩大 holdout 样本。若达到显著性阈值且对账正常后再触发预算/策略调整。</div>
+      <div class="p3-note"><b>实验启停 ≠ 广告启停</b>：实验配置只存人群包版本 / 比例 / 周期 / 指标，不存成员/逐用户 assignment；启动时按人群规则生成 treatment / control 的 OSS TXT（control 不上传媒体，仅内部对照）；结果通过报表接口实时聚合，不建派生事实表。状态：DRAFT → RUNNING → PAUSED / ENDED。</div>
+    </div>
+    <div class="p3-modal-foot">
+      <button class="btn ghost" data-close-modal>关闭</button>
+      <button class="btn ghost" data-p4-action="实验已暂停（示意）">暂停实验</button>
+      <button class="btn primary" data-p4-action="实验已结束并锁定结果（示意）">结束实验</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-text">已更新</span></div>
 
 <script>
@@ -1034,7 +1944,13 @@
   const VIEW_LABELS = {
     callbacks: '回传监控',
     config: '归因配置',
-    results: '归因结果'
+    results: '归因结果',
+    'p4-attribution': '归因 2.0',
+    'p4-audience': '人群包 / 投放人群',
+    'p4-dna': '创意 DNA',
+    'p4-experiment': '增量实验与媒体对账',
+    'p4-cleanroom': '多源融合 / Clean Room',
+    'p4-loop': '跨能力闭环'
   };
   function setProtoView(view) {
     if (!VIEW_LABELS[view]) view = 'callbacks';
@@ -1094,6 +2010,26 @@
       toast('已创建再归因批次（示意）：runId=2133807189062598658 · 默认不重复回传');
     });
   }
+  $$('[data-p4-action]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toast(el.dataset.p4Action || '操作已执行（示意）');
+    });
+  });
+
+  $$('[data-p4-match-toggle] button').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      $$('[data-p4-match-toggle] button').forEach((b) => b.classList.toggle('active', b === btn));
+      const precise = btn.dataset.p4Filter === 'precise';
+      $$('[data-proto-view="p4-dna"] tr[data-match-level]').forEach((row) => {
+        const level = row.dataset.matchLevel || '';
+        row.style.display = precise && !['DIRECT_MATERIAL', 'CREATIVE_SINGLE'].includes(level) ? 'none' : '';
+      });
+      toast(precise ? '已切换：仅精准素材（DIRECT_MATERIAL / CREATIVE_SINGLE）' : '已切换：含模糊回退');
+    });
+  });
+
   setProtoView(new URLSearchParams(location.search).get('view') || 'callbacks');
 })();
 </script>

@@ -33,10 +33,30 @@ import SelectMetricModal from '../adreportdata/selectmetric.vue';
 import TemplateListDrawer from '../components/ReportTemplateListDrawer.vue';
 import SaveTemplateModal from '../components/ReportTemplateSaveModal.vue';
 import MaterialReportFilterForm from './MaterialReportFilterForm.vue';
+import CreativeDnaDrawer from './CreativeDnaDrawer.vue';
 
 const tmplateData = ref();
 // 表单 ref
 const filterFormRef = ref();
+const dnaOpen = ref(false);
+const dnaProjectId = ref<string | undefined>();
+const dnaDateRange = ref<string[] | undefined>();
+
+async function openCreativeDna() {
+  const values = await filterFormRef.value?.getValues();
+  const rawProject = values?.projectId;
+  dnaProjectId.value = Array.isArray(rawProject)
+    ? rawProject[0]
+      ? String(rawProject[0])
+      : undefined
+    : rawProject
+      ? String(rawProject)
+      : undefined;
+  dnaDateRange.value = Array.isArray(values?.dateTimeRange)
+    ? values.dateTimeRange.map(String)
+    : undefined;
+  dnaOpen.value = true;
+}
 
 /* ---------------- 模板抽屉 ---------------- */
 const [TemplateDrawer, drawerApi] = useVbenDrawer({
@@ -809,6 +829,7 @@ const isShowActions = ref(true);
             </Typography.Text>
           </div>
           <Space>
+            <Button @click="openCreativeDna">创意 DNA</Button>
             <Button @click="openPlatformMetricMapDetailModal">
               {{ $t('core.metric') }} {{ currentQueryMetric.length }}
             </Button>
@@ -872,6 +893,11 @@ const isShowActions = ref(true);
       </div>
     </div>
 
+    <CreativeDnaDrawer
+      v-model:open="dnaOpen"
+      :default-date-range="dnaDateRange"
+      :default-project-id="dnaProjectId"
+    />
     <SelectMetricModalModal
       @confirm-metric="reloadFromStart"
       :selected-metrics="currentQueryMetric"

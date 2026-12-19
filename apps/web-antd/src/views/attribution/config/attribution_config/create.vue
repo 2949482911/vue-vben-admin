@@ -92,6 +92,62 @@ const formSchema = [
       defaultValue: 30,
     },
   ]),
+  defineFormGroup('attribution-multitouch', '曝光归因与多触点', [
+    {
+      component: 'Switch',
+      componentProps: { class: 'w-auto' },
+      fieldName: 'viewThroughEnabled',
+      label: '曝光归因开关',
+      defaultValue: false,
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        options: [
+          { label: '仅点击（CLICK_ONLY）', value: 'CLICK_ONLY' },
+          { label: '点击 + 曝光（CLICK_OR_EXPOSURE）', value: 'CLICK_OR_EXPOSURE' },
+        ],
+      },
+      fieldName: 'viewThroughChannelPolicy',
+      label: '归因通道策略',
+      defaultValue: 'CLICK_ONLY',
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { min: 0, max: 1, step: 0.01 },
+      fieldName: 'positionFirst',
+      label: 'POSITION 首触权重',
+      defaultValue: 0.4,
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { min: 0, max: 1, step: 0.01 },
+      fieldName: 'positionLast',
+      label: 'POSITION 尾触权重',
+      defaultValue: 0.4,
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { min: 0, max: 1, step: 0.01 },
+      fieldName: 'jShapedFirst',
+      label: 'J_SHAPED 首触权重',
+      defaultValue: 0.3,
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { min: 0, max: 1, step: 0.01 },
+      fieldName: 'jShapedMiddle',
+      label: 'J_SHAPED 中触权重',
+      defaultValue: 0.2,
+    },
+    {
+      component: 'InputNumber',
+      componentProps: { min: 0, max: 1, step: 0.01 },
+      fieldName: 'jShapedLast',
+      label: 'J_SHAPED 尾触权重',
+      defaultValue: 0.5,
+    },
+  ]),
   defineFormGroup('attribution-replay', '再归因与迟到窗口', [
     {
       component: 'InputNumber',
@@ -169,6 +225,25 @@ const [Form, formApi] = useVbenForm({
       : ['CONFIG_CHANGE', 'MODEL_CHANGE'];
     formVal.lateWindowDays = formVal.lateWindowDays ?? 7;
     formVal.replayWindowDays = formVal.replayWindowDays ?? 7;
+    formVal.viewThroughEnabled = Boolean(formVal.viewThroughEnabled);
+    formVal.viewThroughChannelPolicy =
+      formVal.viewThroughChannelPolicy || 'CLICK_ONLY';
+    formVal.multiTouchWeights = {
+      jShaped: {
+        first: Number(formVal.jShapedFirst ?? 0.3),
+        last: Number(formVal.jShapedLast ?? 0.5),
+        middle: Number(formVal.jShapedMiddle ?? 0.2),
+      },
+      position: {
+        first: Number(formVal.positionFirst ?? 0.4),
+        last: Number(formVal.positionLast ?? 0.4),
+      },
+    };
+    delete formVal.positionFirst;
+    delete formVal.positionLast;
+    delete formVal.jShapedFirst;
+    delete formVal.jShapedMiddle;
+    delete formVal.jShapedLast;
     formVal.idMatchPriority = preparedIdMatchPriority.value;
     const params = formVal as
       | CreateAttributionConfigRequest
@@ -233,6 +308,7 @@ const [Drawer, drawerApi] = useVbenDrawer<UpdateAttributionConfigRequest>({
         isUpdate.value = true;
         preparedIdMatchPriority.value =
           (data.idMatchPriority as Record<string, any>) || {};
+        const weights = data.multiTouchWeights || {};
         formApi.setValues({
           ...data,
           autoReplayEnabled: data.autoReplayEnabled ?? false,
@@ -240,8 +316,16 @@ const [Drawer, drawerApi] = useVbenDrawer<UpdateAttributionConfigRequest>({
             ? data.autoReplayTriggers
             : ['CONFIG_CHANGE', 'MODEL_CHANGE'],
           idMatchPriority: JSON.stringify(data.idMatchPriority || {}, null, 2),
+          jShapedFirst: weights?.jShaped?.first ?? 0.3,
+          jShapedLast: weights?.jShaped?.last ?? 0.5,
+          jShapedMiddle: weights?.jShaped?.middle ?? 0.2,
           lateWindowDays: data.lateWindowDays ?? 7,
+          positionFirst: weights?.position?.first ?? 0.4,
+          positionLast: weights?.position?.last ?? 0.4,
           replayWindowDays: data.replayWindowDays ?? 7,
+          viewThroughChannelPolicy:
+            data.viewThroughChannelPolicy || 'CLICK_ONLY',
+          viewThroughEnabled: data.viewThroughEnabled ?? false,
         });
       } else {
         isUpdate.value = false;

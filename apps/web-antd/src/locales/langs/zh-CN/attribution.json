@@ -77,7 +77,10 @@
     "modelOptions": {
       "lastClick": "最后点击",
       "firstClick": "首次点击",
-      "timeDecay": "时间衰减"
+      "timeDecay": "时间衰减",
+      "linear": "线性归因",
+      "position": "首尾加权",
+      "jShaped": "J 型归因"
     }
   },
   "sdkConfig": {

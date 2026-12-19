@@ -351,7 +351,11 @@ function updateTableStructure(columns: string[], footData: any, columnOrder?: st
         // needCname 时后端把列名翻成中文（platform → 平台），这里反查回英文字段名再判断
         ...(rawDimFieldOf(key) === 'platform'
           ? { slots: { default: 'platform' } }
-          : {})
+          : rawDimFieldOf(key) === 'userScope'
+            ? { slots: { default: 'userScope' } }
+            : rawDimFieldOf(key) === 'userActivityTier'
+              ? { slots: { default: 'userActivityTier' } }
+              : {})
       });
     });
 
@@ -545,6 +549,29 @@ function sortDataByField(data: any[], field: string, order: "asc" | "desc"): any
   });
 }
 
+const USER_SCOPE_VALUE_LABELS: Record<string, string> = {
+  ANONYMOUS: '匿名',
+  ATTRIBUTED: '已归因',
+  IDENTIFIED: '已识别'
+};
+
+const USER_ACTIVITY_TIER_VALUE_LABELS: Record<string, string> = {
+  HIGH: '高活跃',
+  LOW: '低活跃',
+  MEDIUM: '中活跃',
+  UNKNOWN: '未知'
+};
+
+function userScopeValueLabel(value: unknown) {
+  const text = String(value ?? '');
+  return USER_SCOPE_VALUE_LABELS[text] || text || '—';
+}
+
+function userActivityTierLabel(value: unknown) {
+  const text = String(value ?? '');
+  return USER_ACTIVITY_TIER_VALUE_LABELS[text] || text || '—';
+}
+
 /* 优化7：表单提交防抖 */
 const decimalPoint = ref<number>();
 // 辅助函数
@@ -563,7 +590,9 @@ function buildReportParams(values: any): AdReportRequest {
     adgroup_id,
     promotion_id,
     creative_id,
-    advertiserTagId
+    advertiserTagId,
+    userScope,
+    userActivityTier
   } = values;
 
   const normalizeArray = (val?: string | string[]) =>
@@ -577,7 +606,9 @@ function buildReportParams(values: any): AdReportRequest {
     ...(makeFilter("adgroup_id", normalizeArray(adgroup_id)) ?? []),
     ...(makeFilter("promotion_id", normalizeArray(promotion_id)) ?? []),
     ...(makeFilter("creative_id", normalizeArray(creative_id)) ?? []),
-    ...(makeFilter("advertiserTagId", normalizeArray(advertiserTagId)) ?? [])
+    ...(makeFilter("advertiserTagId", normalizeArray(advertiserTagId)) ?? []),
+    ...(makeFilter("userScope", normalizeArray(userScope)) ?? []),
+    ...(makeFilter("userActivityTier", normalizeArray(userActivityTier)) ?? [])
   ];
 
   return {
@@ -792,6 +823,9 @@ const isShowActions = ref(true);
                 querySummary || "选择时间范围与维度后查询，数据为全量聚合结果"
               }}
             </Typography.Text>
+            <Typography.Text type="secondary" class="!text-xs">
+              提示：用户维度筛选 / 分组通过实时 SQL 作用于归因事件指标（媒体指标按账户 / 计划总口径展示，不按用户拆分）；不建聚合表 / 不复制用户数据。
+            </Typography.Text>
           </div>
           <Space>
             <Button @click="openPlatformMetricMapDetailModal">
@@ -855,6 +889,19 @@ const isShowActions = ref(true);
               :color="getPlatformColor(String(row[column.field] ?? ''))"
             >
               {{ getPlatformLabel(String(row[column.field] ?? '')) }}
+            </Tag>
+          </template>
+          <template #userScope="{ row, column }">
+            <Tag
+              :bordered="false"
+              :color="String(row[column.field]) === 'IDENTIFIED' ? 'green' : 'default'"
+            >
+              {{ userScopeValueLabel(row[column.field]) }}
+            </Tag>
+          </template>
+          <template #userActivityTier="{ row, column }">
+            <Tag :bordered="false" :color="row[column.field] === 'HIGH' ? 'green' : row[column.field] === 'MEDIUM' ? 'blue' : 'default'">
+              {{ userActivityTierLabel(row[column.field]) }}
             </Tag>
           </template>
         </Grid>

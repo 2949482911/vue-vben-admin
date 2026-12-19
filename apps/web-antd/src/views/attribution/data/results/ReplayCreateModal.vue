@@ -64,6 +64,9 @@ const modelOptions = [
   { label: 'LAST_CLICK', value: 'LAST_CLICK' },
   { label: 'FIRST_CLICK', value: 'FIRST_CLICK' },
   { label: 'TIME_DECAY', value: 'TIME_DECAY' },
+  { label: 'LINEAR', value: 'LINEAR' },
+  { label: 'POSITION', value: 'POSITION' },
+  { label: 'J_SHAPED', value: 'J_SHAPED' },
 ];
 
 function eventOptions() {

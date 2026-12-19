@@ -29,6 +29,8 @@ export const DIM_COLUMN_NAMES: Record<string, string> = {
   createdBy: '优化师ID',
   org_id: '部门ID',
   material_id: '本地素材ID',
+  userScope: '用户范围',
+  userActivityTier: '用户活跃分层',
   editor_id: '剪辑师ID',
   advertiserName: '广告主名字',
   creativeName: '创意名字',

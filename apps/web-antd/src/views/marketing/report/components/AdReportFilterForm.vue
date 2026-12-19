@@ -14,6 +14,19 @@ import { accountLabelApi, advertiserApi, projectApi } from "#/api";
 import { ACTIVE_PLATFORM, DIMS } from "#/constants/locales";
 
 import { useAdLinkage } from '../adreportdata/adDropdown';
+
+const USER_SCOPE_OPTIONS = [
+  { label: '已识别', value: 'IDENTIFIED' },
+  { label: '匿名', value: 'ANONYMOUS' },
+  { label: '已归因', value: 'ATTRIBUTED' },
+];
+
+const USER_ACTIVITY_TIER_OPTIONS = [
+  { label: '高活跃', value: 'HIGH' },
+  { label: '中活跃', value: 'MEDIUM' },
+  { label: '低活跃', value: 'LOW' },
+  { label: '未知', value: 'UNKNOWN' },
+];
 // Props 定义
 interface Props {
   initialValues?: Record<string, any>;
@@ -100,6 +113,8 @@ async function resetFormToDefault() {
   await formApi.setFieldValue('creative_id', []);      // 创意
   await formApi.setFieldValue('queryMetric', []);
   await formApi.setFieldValue('advertiserTagId', []);
+  await formApi.setFieldValue('userScope', []);
+  await formApi.setFieldValue('userActivityTier', []);
 
   // 3. 重置联动选项的加载状态（清空已缓存的选项列表）
   await resetLoadedMap(); // 确保此函数内部将 planOptions.value 等置为 []
@@ -356,6 +371,30 @@ const formOptions: VbenFormProps = {
       },
       fieldName: 'advertiserTagId',
       label: '账户标签',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        mode: 'multiple',
+        maxTagCount: 1,
+        options: USER_SCOPE_OPTIONS,
+        placeholder: `${$t('common.choice')}`,
+      },
+      fieldName: 'userScope',
+      label: '用户范围',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        mode: 'multiple',
+        maxTagCount: 1,
+        options: USER_ACTIVITY_TIER_OPTIONS,
+        placeholder: `${$t('common.choice')}`,
+      },
+      fieldName: 'userActivityTier',
+      label: '用户活跃分层',
     },
   ],
   showDefaultActions: props.isShowActions,

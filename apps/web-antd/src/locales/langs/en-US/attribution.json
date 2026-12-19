@@ -66,7 +66,10 @@
     "modelOptions": {
       "lastClick": "Last Click",
       "firstClick": "First Click",
-      "timeDecay": "Time Decay"
+      "timeDecay": "Time Decay",
+      "linear": "Linear",
+      "position": "Position Based",
+      "jShaped": "J-Shaped"
     }
   },
   "sdkConfig": {

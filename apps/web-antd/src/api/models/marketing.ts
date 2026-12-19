@@ -260,6 +260,8 @@ export interface AdReportRequest {
   /** 账户名字 */
   filters?: ReportFilter[];
   decimalPoint?: number;
+  /** 是否返回字段中文名映射 */
+  needCname?: boolean;
 }
 
 export interface ReportTemplate {

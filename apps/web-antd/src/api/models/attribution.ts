@@ -236,8 +236,11 @@ export interface AttributionConfigItem extends BaseItem {
   ipLookbackWindow: number;
   isDefault: boolean;
   lateWindowDays?: null | number;
+  multiTouchWeights?: any;
   name: string;
   replayWindowDays?: null | number;
+  viewThroughChannelPolicy?: AttributionViewThroughChannelPolicy | null | string;
+  viewThroughEnabled?: boolean | null;
   attributionModel: string;
   version: number;
 }
@@ -258,15 +261,21 @@ export interface AttributionConfigVersionItem {
   ipLookbackWindow?: null | number;
   isDefault?: null | boolean;
   lateWindowDays?: null | number;
+  multiTouchWeights?: any;
   name?: null | string;
   replayWindowDays?: null | number;
+  viewThroughChannelPolicy?: AttributionViewThroughChannelPolicy | null | string;
+  viewThroughEnabled?: boolean | null;
 }
 
 export interface CreateAttributionConfigRequest {
   autoReplayEnabled?: boolean;
   autoReplayTriggers?: string[];
   lateWindowDays?: number;
+  multiTouchWeights?: any;
   replayWindowDays?: number;
+  viewThroughChannelPolicy?: AttributionViewThroughChannelPolicy | string;
+  viewThroughEnabled?: boolean;
   name: string;
   attributionModel: string;
   clickLookbackWindow: number;
@@ -355,8 +364,18 @@ export interface UpdateSdkAppRequest extends CreateSdkAppRequest {
 
 /* ==================== 归因查询（MVP-1） ==================== */
 
-export type AttributionModel = 'FIRST_CLICK' | 'LAST_CLICK' | 'TIME_DECAY';
+export type AttributionModel =
+  | 'FIRST_CLICK'
+  | 'J_SHAPED'
+  | 'LAST_CLICK'
+  | 'LINEAR'
+  | 'POSITION'
+  | 'TIME_DECAY';
 export type AttributionMatchType = 'ID_MATCH' | 'IP_MATCH' | 'NO_MATCH';
+export type AttributionBasis = 'CLICK' | 'EXPOSURE' | 'MULTI_TOUCH';
+export type AttributionViewThroughChannelPolicy =
+  | 'CLICK_ONLY'
+  | 'CLICK_OR_EXPOSURE';
 export type AttributionEnv = 'prod' | 'test';
 export type AttributionAccessType =
   | 'app'
@@ -381,11 +400,26 @@ export interface AttributionResultQuery extends PageRequestParams {
   campaignId?: string;
   adgroupId?: string;
   materialId?: string;
+  attributionBasis?: AttributionBasis;
   attributionModel?: AttributionModel;
   matchType?: AttributionMatchType;
   callbackStatus?: AttributionCallbackStatus;
   startTime?: string;
   endTime?: string;
+}
+
+export interface AttributionTouchItem {
+  adgroupId?: null | string;
+  advertiserId?: null | string;
+  campaignId?: null | string;
+  creativeId?: null | string;
+  credit?: null | number | string;
+  materialId?: null | string;
+  platform?: null | string;
+  promotionId?: null | string;
+  time?: null | string;
+  touchId?: null | string;
+  touchType?: 'CLICK' | 'EXPOSURE' | string | null;
 }
 
 export interface AttributionResultItem {
@@ -402,6 +436,9 @@ export interface AttributionResultItem {
   creativeId?: null | string;
   materialId?: null | string;
   clickId?: null | string;
+  exposureId?: null | string;
+  attributionBasis?: AttributionBasis | null | string;
+  touchPath?: AttributionTouchItem[] | null;
   matchType: AttributionMatchType;
   matchDeviceId?: null | string;
   confidence?: null | number;
@@ -469,6 +506,9 @@ export interface AttributionResultConfig {
   model?: AttributionModel | null;
   replayWindowDays?: null | number;
   snapshotAvailable?: null | boolean;
+  viewThroughChannelPolicy?: AttributionViewThroughChannelPolicy | null | string;
+  viewThroughEnabled?: boolean | null;
+  multiTouchWeights?: any;
 }
 
 export type AttributionCallbackRetryState = 'DEAD' | 'RETRYING' | 'SUCCESS';

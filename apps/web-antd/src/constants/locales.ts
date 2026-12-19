@@ -723,6 +723,14 @@ export const DIMS = [
     label: '标签维度',
     value: 'tagId',
   },
+  {
+    label: '用户范围',
+    value: 'userScope',
+  },
+  {
+    label: '用户活跃分层',
+    value: 'userActivityTier',
+  },
 ];
 
 /**
