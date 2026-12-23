@@ -12,6 +12,8 @@ export interface CreativeDnaProfileItem {
   extractorVersion?: null | string;
   fileMd5?: null | string;
   id: string;
+  labelIds?: Array<number | string> | null;
+  labelNames?: string[] | null;
   materialId?: null | string;
   materialName?: null | string;
   projectId?: null | string;
@@ -23,10 +25,11 @@ export interface CreativeDnaProfileItem {
 export interface CreativeDnaSaveRequest {
   confidence?: number;
   extractorVersion?: string;
+  labelIds?: string[];
   materialId: string;
   projectId: string;
   source?: string;
-  tags: Record<string, any>;
+  tags?: Record<string, any>;
 }
 
 export interface CreativeDnaPerformanceRequest {
@@ -52,6 +55,8 @@ export interface CreativeDnaPerformanceItem {
   dnaVersion?: null | number;
   eventCount?: null | number;
   fileMd5?: null | string;
+  labelIds?: Array<number | string> | null;
+  labelNames?: string[] | null;
   localMaterialId?: null | string;
   matchLevel?: null | string;
   materialKey?: null | string;

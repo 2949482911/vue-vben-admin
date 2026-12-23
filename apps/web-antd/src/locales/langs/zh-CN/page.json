@@ -197,7 +197,11 @@
     "callback_template": "回传模板",
     "analysis": "分析",
     "event_analysis": "事件分析",
-    "property_analysis": "用户分析"
+    "property_analysis": "用户分析",
+    "reconcile": "媒体对账",
+    "experiment": "增量实验",
+    "clean_room": "Clean Room",
+    "audience": "人群包"
   },
   "ai_asset": {
     "title": "Ai 资产工作台",

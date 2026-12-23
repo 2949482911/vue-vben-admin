@@ -84,6 +84,15 @@ function platformLabel(value?: null | string) {
   return PLATFORM_LABELS[String(value).toLowerCase()] || value;
 }
 
+function taskMediaHint(row: AudienceTaskItem) {
+  if (row.mediaAudienceId) return '';
+  if (row.errorMessage) return `媒体同步未执行/失败：${row.errorMessage}`;
+  if (String(row.taskState) === 'READY') {
+    return '目标平台适配器待接入（当前已内置 VIVO 示例适配器）';
+  }
+  return '—';
+}
+
 function actionLabel(value?: null | string) {
   if (!value) return '—';
   return ACTION_LABELS[String(value).toUpperCase()] || value;
@@ -526,8 +535,16 @@ void loadProjectOptions();
                     <div class="table-sub">过期 {{ prettyTime(row.expireAt) }}</div>
                   </template>
                   <template #media="{ row }">
-                    <span :class="row.mediaAudienceId ? 'mono' : 'muted'">
-                      {{ row.mediaAudienceId || '媒体适配器上传待接入' }}
+                    <template v-if="row.mediaAudienceId">
+                      <span class="mono">{{ row.mediaAudienceId }}</span>
+                      <div class="table-sub">VIVO crowdId</div>
+                    </template>
+                    <span
+                      v-else
+                      :class="row.errorMessage ? 'sync-warning' : 'muted'"
+                      :title="taskMediaHint(row)"
+                    >
+                      {{ taskMediaHint(row) }}
                     </span>
                   </template>
                   <template #createTime="{ row }">
@@ -722,6 +739,15 @@ void loadProjectOptions();
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 10.5px;
+}
+
+.sync-warning {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1.45;
+  color: hsl(32 95% 38%);
+  white-space: normal;
+  word-break: break-word;
 }
 
 .muted {

@@ -3,8 +3,9 @@ import type {
   CreativeDnaPerformanceResponse,
   CreativeDnaProfileItem,
 } from '#/api/models/creative_dna';
+import type { AdReportRequest } from '#/api/models/marketing';
 
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import {
   Button,
@@ -23,7 +24,9 @@ import {
 import dayjs from 'dayjs';
 
 import { creativeDnaApi } from '#/api/core/creative_dna';
-import { projectApi } from '#/api/core/marketing';
+import { projectApi, reportApi } from '#/api/core/marketing';
+
+import { useAccountLabelOptions } from '../../account/label/useAccountLabelOptions';
 
 const props = withDefaults(
   defineProps<{
@@ -37,19 +40,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void;
 }>();
-
-const DNA_TAG_FIELDS = [
-  { key: 'hookType', label: 'Hook（开场钩子）' },
-  { key: 'genre', label: '题材' },
-  { key: 'character', label: '角色' },
-  { key: 'scene', label: '场景' },
-  { key: 'visualStyle', label: '画风' },
-  { key: 'sellingPoint', label: '卖点' },
-  { key: 'cta', label: 'CTA' },
-  { key: 'durationBucket', label: '时长' },
-  { key: 'shotCount', label: '镜头数' },
-  { key: 'scriptTraits', label: '脚本特征（可选）' },
-];
 
 const TAG_SHORT_LABELS: Record<string, string> = {
   hookType: 'hook',
@@ -78,6 +68,7 @@ const PRECISION_META: Record<string, { color: string; label: string }> = {
   UNMATCHED: { color: 'default', label: '未关联' },
 };
 
+const { labelOptions, loadLabelOptions } = useAccountLabelOptions();
 const projects = ref<Array<{ label: string; value: string }>>([]);
 const projectId = ref('');
 const dateRange = ref<[string, string]>([
@@ -90,6 +81,8 @@ const loading = ref(false);
 const profilesLoading = ref(false);
 const performance = ref<CreativeDnaPerformanceResponse | null>(null);
 const profiles = ref<CreativeDnaProfileItem[]>([]);
+const materialCostMap = ref<Record<string, number>>({});
+let costRequestId = 0;
 
 const editing = ref(false);
 const editLoading = ref(false);
@@ -99,10 +92,8 @@ const editMaterialName = ref('');
 const editFileMd5 = ref('');
 const editVersion = ref<null | number>(null);
 const editConfidence = ref<number | undefined>();
-const editSource = ref('MANUAL');
 const editExtractorVersion = ref('');
-const editTags = reactive<Record<string, string>>({});
-const extraTags = ref<Record<string, any>>({});
+const editLabelIds = ref<string[]>([]);
 
 const summary = computed(() => performance.value?.summary || null);
 const summaryCards = computed(() => {
@@ -144,6 +135,14 @@ function prettyTime(value?: null | string) {
   return value ? String(value).replace('T', ' ').slice(0, 19) : '—';
 }
 
+async function ensureLabelOptions() {
+  try {
+    await loadLabelOptions();
+  } catch {
+    // 标签加载失败不阻塞 DNA 主流程，编辑区仍可重试选择
+  }
+}
+
 function matchLevelMeta(level?: null | string) {
   return (
     MATCH_LEVEL_META[String(level || '')] || {
@@ -165,7 +164,12 @@ function precisionMeta(value?: null | string) {
 function tagSummary(tags?: null | Record<string, any>) {
   if (!tags) return '—';
   const entries = Object.entries(tags).filter(
-    ([, value]) => value !== null && value !== undefined && value !== '',
+    ([key, value]) =>
+      key !== 'labelIds' &&
+      key !== 'labelNames' &&
+      value !== null &&
+      value !== undefined &&
+      value !== '',
   );
   if (!entries.length) return '—';
   const parts = entries.slice(0, 4).map(([key, value]) => {
@@ -208,18 +212,94 @@ function resolveProjectId() {
   return projects.value[0]?.value || '';
 }
 
+function metricValue(row: Record<string, any>, key: string) {
+  if (key in row) return row[key];
+  const lowerKey = key.toLowerCase();
+  const matched = Object.keys(row).find(
+    (itemKey) => itemKey.toLowerCase() === lowerKey,
+  );
+  return matched ? row[matched] : undefined;
+}
+
+function materialCostOf(localMaterialId?: null | string) {
+  if (!localMaterialId) return null;
+  const id = String(localMaterialId);
+  return Object.prototype.hasOwnProperty.call(materialCostMap.value, id)
+    ? materialCostMap.value[id]!
+    : null;
+}
+
+async function loadMaterialCosts(
+  items: NonNullable<CreativeDnaPerformanceResponse['items']>,
+  pid: string,
+  range: [string, string],
+  requestId: number,
+) {
+  const localIds = Array.from(
+    new Set(
+      items
+        .map((item) => (item.localMaterialId ? String(item.localMaterialId) : ''))
+        .filter(Boolean),
+    ),
+  );
+  if (!localIds.length) {
+    if (requestId === costRequestId) materialCostMap.value = {};
+    return;
+  }
+  try {
+    const payload: AdReportRequest = {
+      dateTimeRange: [...range],
+      decimalPoint: 2,
+      dims: ['platform', 'material_id'],
+      filters: [
+        { field: 'projectId', operator: 1, values: [pid] },
+        { field: 'material_id', operator: 1, values: localIds },
+      ],
+      needAllMetric: false,
+      needCname: false,
+      queryMetric: ['2091813313607483394'],
+    };
+    const result = await reportApi.fetchMaterialReport(payload, {
+      skipErrorMessage: true,
+    });
+    if (requestId !== costRequestId) return;
+    const nextMap: Record<string, number> = {};
+    for (const row of result?.items || []) {
+      const rawId = row.material_id ?? row.materialId;
+      const materialId = rawId === null || rawId === undefined ? '' : String(rawId);
+      if (!materialId) continue;
+      const cost = Number(metricValue(row, 'AdMaterialCost') ?? 0);
+      if (!Number.isFinite(cost)) continue;
+      nextMap[materialId] = (nextMap[materialId] ?? 0) + cost;
+    }
+    materialCostMap.value = nextMap;
+  } catch {
+    if (requestId === costRequestId) materialCostMap.value = {};
+  }
+}
+
 async function loadPerformance() {
   if (!projectId.value) {
     performance.value = null;
+    materialCostMap.value = {};
     return;
   }
+  const pid = projectId.value;
+  const range: [string, string] = [dateRange.value[0], dateRange.value[1]];
+  const requestId = ++costRequestId;
   loading.value = true;
   try {
-    performance.value = await creativeDnaApi.fetchCreativeDnaPerformance({
-      dateTimeRange: [...dateRange.value],
+    const result = await creativeDnaApi.fetchCreativeDnaPerformance({
+      dateTimeRange: [...range],
       includeFuzzy: includeFuzzy.value,
-      projectId: projectId.value,
+      projectId: pid,
     });
+    performance.value = result;
+    materialCostMap.value = {};
+    void loadMaterialCosts(result?.items || [], pid, range, requestId);
+  } catch {
+    performance.value = null;
+    materialCostMap.value = {};
   } finally {
     loading.value = false;
   }
@@ -251,12 +331,8 @@ async function queryAll() {
 }
 
 function resetEditForm() {
-  for (const field of DNA_TAG_FIELDS) {
-    editTags[field.key] = '';
-  }
-  extraTags.value = {};
+  editLabelIds.value = [];
   editConfidence.value = undefined;
-  editSource.value = 'MANUAL';
   editExtractorVersion.value = '';
   editVersion.value = null;
   editMaterialName.value = '';
@@ -273,25 +349,18 @@ function applyProfile(profile?: null | Partial<CreativeDnaProfileItem>) {
       profile.confidence === null || profile.confidence === undefined
         ? undefined
         : Number(profile.confidence);
-    editSource.value = profile.source || 'MANUAL';
     editExtractorVersion.value = profile.extractorVersion || '';
-    const tags = (profile.tags || {}) as Record<string, any>;
-    const knownKeys = new Set(DNA_TAG_FIELDS.map((field) => field.key));
-    for (const field of DNA_TAG_FIELDS) {
-      editTags[field.key] =
-        tags[field.key] === null || tags[field.key] === undefined
-          ? ''
-          : String(tags[field.key]);
-    }
-    extraTags.value = Object.fromEntries(
-      Object.entries(tags).filter(([key]) => !knownKeys.has(key)),
-    );
+    editLabelIds.value = Array.isArray(profile.labelIds)
+      ? profile.labelIds.map((id) => String(id))
+      : [];
   }
 }
 
 async function openEdit(item: {
   dnaVersion?: null | number;
   fileMd5?: null | string;
+  labelIds?: Array<number | string> | null;
+  labelNames?: string[] | null;
   localMaterialId?: null | string;
   materialId?: null | string;
   materialName?: null | string;
@@ -306,6 +375,7 @@ async function openEdit(item: {
   editMaterialName.value = item.materialName || '';
   editFileMd5.value = item.fileMd5 || '';
   editVersion.value = item.dnaVersion ?? null;
+  await ensureLabelOptions();
   try {
     const detail = await creativeDnaApi.fetchCreativeDnaDetail({
       materialId,
@@ -316,6 +386,7 @@ async function openEdit(item: {
     applyProfile({
       dnaVersion: item.dnaVersion ?? null,
       fileMd5: item.fileMd5 ?? '',
+      labelIds: item.labelIds ?? [],
       materialName: item.materialName ?? '',
       tags: item.tags ?? {},
     });
@@ -330,11 +401,6 @@ async function saveEdit() {
     message.warning('缺少项目或素材 ID');
     return;
   }
-  const tags: Record<string, any> = { ...extraTags.value };
-  for (const field of DNA_TAG_FIELDS) {
-    const value = (editTags[field.key] || '').trim();
-    if (value) tags[field.key] = value;
-  }
   saving.value = true;
   try {
     await creativeDnaApi.saveCreativeDna({
@@ -343,12 +409,13 @@ async function saveEdit() {
           ? undefined
           : Number(editConfidence.value),
       extractorVersion: editExtractorVersion.value.trim() || undefined,
+      labelIds: editLabelIds.value.map((id) => String(id)),
       materialId: editMaterialId.value,
       projectId: projectId.value,
-      source: editSource.value.trim() || undefined,
-      tags,
+      source: 'MANUAL',
+      tags: {},
     });
-    message.success('DNA 标签已保存，版本已递增');
+    message.success('DNA 全局标签已保存，版本已递增');
     editing.value = false;
     await queryAll();
   } catch {
@@ -372,6 +439,7 @@ watch(
     editing.value = false;
     activeTab.value = 'performance';
     includeFuzzy.value = true;
+    void ensureLabelOptions();
     if (!projects.value.length) {
       await loadProjects();
     }
@@ -403,7 +471,7 @@ watch(
   <Drawer :open="open" title="创意 DNA" :width="1080" @close="close">
     <div class="dna-drawer">
       <div class="dna-redline">
-        数据红线：DNA 只存本地素材标签元数据；效果由现有 attribution_result + event_fact + platform_material_state + material 实时 SQL 聚合，不建 DNA 事实表；候选多素材权重 / 媒体消耗关联下一步补齐；模糊 / 未关联行明显标记，不静默混入精准指标。
+        数据红线：DNA 标签复用素材库全局标签（现有标签功能，人工维护并同步 material.label_ids），不做 LLM 自动打标；只存本地素材标签元数据；效果由现有 attribution_result + event_fact + platform_material_state + material 实时 SQL 聚合，不建 DNA 事实表；素材消耗复用素材报表查询（本地素材ID），不单独 join 消耗表；候选多素材权重下一步补齐；模糊 / 未关联行明显标记，不静默混入精准指标。
       </div>
 
       <template v-if="!editing">
@@ -450,12 +518,13 @@ watch(
                       <th>精准 / 估算</th>
                       <th>候选素材数</th>
                       <th>DNA 版本</th>
-                      <th>标签摘要</th>
+                      <th>全局标签</th>
                       <th>事件数</th>
                       <th>归因成功数</th>
                       <th>未关联数</th>
                       <th>归因用户数</th>
                       <th>归因转化价值</th>
+                      <th>素材消耗</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -485,12 +554,27 @@ watch(
                       </td>
                       <td class="num">{{ item.candidateCount ?? '—' }}</td>
                       <td>{{ item.dnaVersion ? `v${item.dnaVersion}` : '—' }}</td>
-                      <td class="tag-cell" :title="tagSummary(item.tags)">{{ tagSummary(item.tags) }}</td>
+                      <td
+                        class="tag-cell"
+                        :title="(item.labelNames || []).join('、') || tagSummary(item.tags)"
+                      >
+                        <div v-if="item.labelNames?.length" class="label-tags">
+                          <Tag
+                            v-for="name in item.labelNames"
+                            :key="name"
+                            color="blue"
+                          >
+                            {{ name }}
+                          </Tag>
+                        </div>
+                        <span v-else>{{ tagSummary(item.tags) }}</span>
+                      </td>
                       <td class="num">{{ formatCount(item.eventCount) }}</td>
                       <td class="num">{{ formatCount(item.attributedCount) }}</td>
                       <td class="num">{{ formatCount(item.unmatchedCount) }}</td>
                       <td class="num">{{ formatCount(item.attributionUserCount) }}</td>
                       <td class="num">{{ formatMoney(item.conversionValue) }}</td>
+                      <td class="num">{{ formatMoney(materialCostOf(item.localMaterialId)) }}</td>
                       <td>
                         <Button
                           v-if="item.localMaterialId"
@@ -512,7 +596,7 @@ watch(
                 description="当前时间范围暂无 DNA 效果数据"
               />
               <div class="dna-note">
-                模糊（CREATIVE_GROUP / PLAN_GROUP）与未关联（UNMATCHED）行带明显标记，不计入精准指标口径；媒体素材精度报表扩展（候选多素材权重）下一步补齐。
+                模糊（CREATIVE_GROUP / PLAN_GROUP）与未关联（UNMATCHED）行带明显标记，不计入精准指标口径；素材消耗复用素材报表查询（本地素材ID），不单独 join 消耗表；候选多素材权重下一步补齐。
               </div>
             </Spin>
           </Tabs.TabPane>
@@ -527,7 +611,7 @@ watch(
                       <th>DNA 版本</th>
                       <th>置信度</th>
                       <th>来源 / 提取器</th>
-                      <th>标签摘要</th>
+                      <th>全局标签</th>
                       <th>更新时间</th>
                       <th>操作</th>
                     </tr>
@@ -545,7 +629,21 @@ watch(
                         <div>{{ item.source || '—' }}</div>
                         <div class="t-sub">{{ item.extractorVersion || '—' }}</div>
                       </td>
-                      <td class="tag-cell" :title="tagSummary(item.tags)">{{ tagSummary(item.tags) }}</td>
+                      <td
+                        class="tag-cell"
+                        :title="(item.labelNames || []).join('、') || tagSummary(item.tags)"
+                      >
+                        <div v-if="item.labelNames?.length" class="label-tags">
+                          <Tag
+                            v-for="name in item.labelNames"
+                            :key="name"
+                            color="blue"
+                          >
+                            {{ name }}
+                          </Tag>
+                        </div>
+                        <span v-else>{{ tagSummary(item.tags) }}</span>
+                      </td>
                       <td>{{ prettyTime(item.updateTime || item.createTime) }}</td>
                       <td>
                         <Button
@@ -582,12 +680,24 @@ watch(
         <Spin :spinning="editLoading">
           <div class="edit-card">
             <div class="edit-grid">
-              <label v-for="field in DNA_TAG_FIELDS" :key="field.key" class="edit-field">
-                <span>{{ field.label }}</span>
-                <Input v-model:value="editTags[field.key]" placeholder="自由文本" />
+              <label class="edit-field full">
+                <span>全局标签（labelIds）</span>
+                <Select
+                  v-model:value="editLabelIds"
+                  :options="labelOptions"
+                  allow-clear
+                  class="w-full"
+                  mode="multiple"
+                  option-filter-prop="label"
+                  placeholder="选择工具内全局标签（同步 material.label_ids）"
+                  show-search
+                />
+                <small class="field-hint">
+                  DNA 标签复用素材库全局标签（现有标签功能，人工维护并同步 material.label_ids），不做 LLM 自动打标；保存 source=MANUAL。
+                </small>
               </label>
               <label class="edit-field">
-                <span>置信度（0~1）</span>
+                <span>置信度（0~1，可选）</span>
                 <InputNumber
                   v-model:value="editConfidence"
                   :max="1"
@@ -597,16 +707,12 @@ watch(
                 />
               </label>
               <label class="edit-field">
-                <span>来源 source</span>
-                <Input v-model:value="editSource" placeholder="MANUAL / AUTO / LLM" />
-              </label>
-              <label class="edit-field">
-                <span>提取器版本 extractorVersion</span>
+                <span>提取器版本 extractorVersion（可选）</span>
                 <Input v-model:value="editExtractorVersion" placeholder="如 dna-rule-v1" />
               </label>
             </div>
             <div class="dna-note">
-              保存后同一本地素材递增 DNA 版本；只存本地素材标签元数据，效果仍由既有归因/素材映射链实时聚合，不复制归因数据。
+              保存后同一本地素材递增 DNA 版本；标签复用工具内现有全局标签（人工维护，同步 material.label_ids），不做 LLM 自动打标；效果仍由既有归因/素材映射链实时聚合，不复制归因数据。
             </div>
             <div class="edit-actions">
               <Button @click="editing = false">取消</Button>
@@ -746,10 +852,14 @@ watch(
 }
 
 .dna-table .tag-cell {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 240px;
+  white-space: normal;
+}
+
+.label-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .dna-table .muted {
@@ -804,6 +914,16 @@ watch(
 
 .edit-field > span {
   font-size: 10.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.edit-field.full {
+  grid-column: 1 / -1;
+}
+
+.field-hint {
+  font-size: 10px;
+  line-height: 1.45;
   color: hsl(var(--muted-foreground));
 }
 

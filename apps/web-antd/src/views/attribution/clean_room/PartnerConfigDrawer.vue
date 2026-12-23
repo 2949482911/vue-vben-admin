@@ -1,5 +1,7 @@
 <script lang="ts" setup name="CleanRoomPartnerDrawer">
 import type {
+  CleanRoomHashImportResult,
+  CleanRoomHashSummaryItem,
   CleanRoomPartnerItem,
   SaveCleanRoomPartnerRequest,
 } from '#/api/models/attribution_clean_room';
@@ -15,10 +17,16 @@ import {
   message,
   Select,
   Spin,
+  Switch,
   Tag,
 } from 'ant-design-vue';
 
 import { attributionCleanRoomApi } from '#/api/core/attribution_clean_room';
+
+import {
+  CLEAN_ROOM_MATCH_KEY_OPTIONS,
+  cleanRoomMatchKeyLabel,
+} from './constants';
 
 const props = defineProps<{
   open: boolean;
@@ -40,20 +48,7 @@ const PARTNER_TYPE_OPTIONS = [
 const HASH_ALGO_OPTIONS = [
   { label: 'HMAC_SHA256', value: 'HMAC_SHA256' },
   { label: 'SHA256', value: 'SHA256' },
-];
-
-const MATCH_KEY_OPTIONS = [
-  { label: 'device_id', value: 'device_id' },
-  { label: 'OAID（oaid）', value: 'oaid' },
-  { label: 'OAID MD5（oaid_md5）', value: 'oaid_md5' },
-  { label: 'IMEI（imei）', value: 'imei' },
-  { label: 'IMEI MD5（imei_md5）', value: 'imei_md5' },
-  { label: 'IDFA（idfa）', value: 'idfa' },
-  { label: 'IDFA MD5（idfa_md5）', value: 'idfa_md5' },
-  { label: 'Android ID（android_id）', value: 'android_id' },
-  { label: 'Android ID MD5（android_id_md5）', value: 'android_id_md5' },
-  { label: 'CAID（caid）', value: 'caid' },
-  { label: '手机号 MD5（phone_md5）', value: 'phone_md5' },
+  { label: 'MD5', value: 'MD5' },
 ];
 
 const PARTNER_TYPE_LABELS: Record<string, string> = {
@@ -64,15 +59,26 @@ const PARTNER_TYPE_LABELS: Record<string, string> = {
 };
 
 const partners = ref<CleanRoomPartnerItem[]>([]);
+const hashSummaryMap = ref<Record<string, CleanRoomHashSummaryItem[]>>({});
 const listLoading = ref(false);
 const saving = ref(false);
 const formOpen = ref(false);
 const editingId = ref('');
+const editingHasSecret = ref(false);
 const name = ref('');
 const partnerType = ref('PARTNER');
 const hashAlgo = ref('HMAC_SHA256');
+const hashSecret = ref('');
 const matchKeyTypes = ref<string[]>([]);
 const description = ref('');
+
+const importPartnerId = ref('');
+const importMatchKeyType = ref<string | undefined>();
+const importHashesText = ref('');
+const importReplace = ref(false);
+const importSourceTag = ref('');
+const importSubmitting = ref(false);
+const importResult = ref<CleanRoomHashImportResult | null>(null);
 
 const formTitle = computed(() =>
   editingId.value ? '编辑合作方连接' : '新建合作方连接',
@@ -80,6 +86,12 @@ const formTitle = computed(() =>
 
 function pickItems<T>(response: any): T[] {
   return (Array.isArray(response) ? response : response?.items || []) as T[];
+}
+
+function formatCount(value: unknown) {
+  if (value === null || value === undefined || value === '') return '0';
+  const num = Number(value);
+  return Number.isFinite(num) ? num.toLocaleString('zh-CN') : String(value);
 }
 
 function partnerTypeLabel(value?: null | string) {
@@ -91,18 +103,73 @@ function prettyTime(value?: null | string) {
   return value ? String(value).replace('T', ' ').slice(0, 19) : '—';
 }
 
+function partnerHashSummary(partnerId?: null | string) {
+  if (!partnerId) return [];
+  return hashSummaryMap.value[String(partnerId)] || [];
+}
+
+function partnerMatchKeyOptions(item?: CleanRoomPartnerItem) {
+  const configured = (item?.matchKeyTypes || [])
+    .map((key) => String(key))
+    .filter(Boolean);
+  if (!configured.length) {
+    return CLEAN_ROOM_MATCH_KEY_OPTIONS;
+  }
+  return configured.map((key) => ({
+    label: cleanRoomMatchKeyLabel(key),
+    value: key,
+  }));
+}
+
 function resetForm() {
   editingId.value = '';
+  editingHasSecret.value = false;
   name.value = '';
   partnerType.value = 'PARTNER';
   hashAlgo.value = 'HMAC_SHA256';
+  hashSecret.value = '';
   matchKeyTypes.value = [];
   description.value = '';
+}
+
+function resetImport() {
+  importPartnerId.value = '';
+  importMatchKeyType.value = undefined;
+  importHashesText.value = '';
+  importReplace.value = false;
+  importSourceTag.value = '';
+  importSubmitting.value = false;
+  importResult.value = null;
+}
+
+async function loadHashSummary() {
+  if (!props.projectId || !partners.value.length) {
+    hashSummaryMap.value = {};
+    return;
+  }
+  const entries = await Promise.all(
+    partners.value.map(async (partner) => {
+      try {
+        const response = await attributionCleanRoomApi.fetchPartnerHashSummary({
+          partnerId: String(partner.id),
+          projectId: props.projectId,
+        });
+        return [
+          String(partner.id),
+          pickItems<CleanRoomHashSummaryItem>(response),
+        ] as const;
+      } catch {
+        return [String(partner.id), []] as const;
+      }
+    }),
+  );
+  hashSummaryMap.value = Object.fromEntries(entries);
 }
 
 async function loadPartners() {
   if (!props.projectId) {
     partners.value = [];
+    hashSummaryMap.value = {};
     return;
   }
   listLoading.value = true;
@@ -113,8 +180,10 @@ async function loadPartners() {
       projectId: props.projectId,
     });
     partners.value = pickItems<CleanRoomPartnerItem>(response);
+    await loadHashSummary();
   } catch {
     partners.value = [];
+    hashSummaryMap.value = {};
   } finally {
     listLoading.value = false;
   }
@@ -122,14 +191,18 @@ async function loadPartners() {
 
 function openCreate() {
   resetForm();
+  resetImport();
   formOpen.value = true;
 }
 
 function openEdit(item: CleanRoomPartnerItem) {
+  resetImport();
   editingId.value = String(item.id || '');
+  editingHasSecret.value = Boolean(item.hasSecret);
   name.value = item.name || '';
   partnerType.value = String(item.partnerType || 'PARTNER').toUpperCase();
   hashAlgo.value = String(item.hashAlgo || 'HMAC_SHA256').toUpperCase();
+  hashSecret.value = '';
   matchKeyTypes.value = Array.isArray(item.matchKeyTypes)
     ? item.matchKeyTypes.map((key) => String(key))
     : [];
@@ -157,6 +230,7 @@ async function save() {
     const payload: SaveCleanRoomPartnerRequest = {
       description: description.value.trim() || undefined,
       hashAlgo: hashAlgo.value,
+      hashSecret: hashSecret.value.trim() ? hashSecret.value.trim() : undefined,
       id: editingId.value || undefined,
       matchKeyTypes: matchKeyTypes.value.length
         ? [...matchKeyTypes.value]
@@ -177,6 +251,71 @@ async function save() {
   }
 }
 
+function openImport(item: CleanRoomPartnerItem) {
+  closeForm();
+  importPartnerId.value = String(item.id);
+  const options = partnerMatchKeyOptions(item);
+  importMatchKeyType.value =
+    options.length === 1 ? String(options[0]!.value) : undefined;
+  importHashesText.value = '';
+  importReplace.value = false;
+  importSourceTag.value = '';
+  importResult.value = null;
+}
+
+function closeImport() {
+  resetImport();
+}
+
+async function submitImport(item: CleanRoomPartnerItem) {
+  if (importSubmitting.value) return;
+  if (!importMatchKeyType.value) {
+    message.warning('请选择匹配标识类型');
+    return;
+  }
+  const hashes = importHashesText.value
+    .split(/[\s,]+/)
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  if (!hashes.length) {
+    message.warning('请粘贴至少一个哈希值');
+    return;
+  }
+  if (hashes.length > 100000) {
+    message.warning('单次导入哈希数量不能超过 100000');
+    return;
+  }
+  const invalid = hashes.find((hash) => !/^[0-9a-f]{16,128}$/.test(hash));
+  if (invalid) {
+    message.warning(
+      '仅允许十六进制哈希值（16~128 位），禁止粘贴原始设备/账号标识',
+    );
+    return;
+  }
+  importSubmitting.value = true;
+  try {
+    const response = await attributionCleanRoomApi.importPartnerHashes({
+      hashes,
+      matchKeyType: importMatchKeyType.value,
+      partnerId: String(item.id),
+      projectId: props.projectId,
+      replace: importReplace.value,
+      sourceTag: importSourceTag.value.trim() || undefined,
+    });
+    importResult.value = response || {};
+    message.success(
+      `哈希数据已提交：接收 ${formatCount(response?.receivedCount)} 条，新增 ${formatCount(response?.insertedCount)} 条`,
+    );
+    importHashesText.value = '';
+    await loadHashSummary();
+    emit('saved');
+  } catch {
+    // 错误信息由全局 request 拦截器展示
+  } finally {
+    importSubmitting.value = false;
+  }
+}
+
 function close() {
   emit('update:open', false);
 }
@@ -186,6 +325,7 @@ watch(
   ([open]) => {
     if (!open) return;
     closeForm();
+    resetImport();
     void loadPartners();
   },
   { immediate: true },
@@ -193,10 +333,10 @@ watch(
 </script>
 
 <template>
-  <Drawer :open="open" :width="780" title="合作方连接配置" @close="close">
+  <Drawer :open="open" :width="820" title="合作方连接配置" @close="close">
     <div class="partner-drawer">
       <div class="partner-notice">
-        合作方连接只保存名称、类型、哈希算法、匹配标识类型与描述等配置元数据；不存合作方原始数据、原始设备标识或查询明细。哈希数据实体接入、MMP 融合与跨方交集能力为下一批。
+        合作方连接只保存名称、类型、哈希算法、匹配标识类型、HMAC 密钥等配置元数据与合作方哈希标识值（仅十六进制哈希）；不存原始设备/账号标识，不存查询明细。hashSecret 不回显，仅用于 HMAC_SHA256 交集计算。
       </div>
 
       <div class="drawer-toolbar">
@@ -242,13 +382,31 @@ watch(
             <span>匹配标识类型（matchKeyTypes）</span>
             <Select
               v-model:value="matchKeyTypes"
-              :options="MATCH_KEY_OPTIONS"
+              :options="CLEAN_ROOM_MATCH_KEY_OPTIONS"
               class="w-full"
               mode="multiple"
               option-filter-prop="label"
               placeholder="选择哈希匹配标识类型"
               show-search
             />
+          </label>
+          <label class="field full">
+            <span>HMAC 密钥（hashSecret）</span>
+            <Input.Password
+              v-model:value="hashSecret"
+              :maxlength="255"
+              autocomplete="new-password"
+              :placeholder="
+                editingId
+                  ? editingHasSecret
+                    ? '已配置，留空表示不修改'
+                    : '未配置，请输入 HMAC 密钥'
+                  : 'HMAC_SHA256 交集计算需要，可稍后配置'
+              "
+            />
+            <small class="field-hint">
+              HMAC_SHA256 交集计算需要；更新时不回显原值，留空表示不修改。
+            </small>
           </label>
           <label class="field full">
             <span>描述</span>
@@ -275,13 +433,20 @@ watch(
             v-for="item in partners"
             :key="item.id"
             class="partner-card"
-            :class="{ active: editingId === String(item.id) && formOpen }"
+            :class="{
+              active:
+                (editingId === String(item.id) && formOpen) ||
+                importPartnerId === String(item.id),
+            }"
           >
             <div class="partner-head">
               <div class="partner-title">
                 <strong>{{ item.name }}</strong>
                 <Tag color="blue">{{ partnerTypeLabel(item.partnerType) }}</Tag>
                 <Tag color="purple">{{ item.hashAlgo || '—' }}</Tag>
+                <Tag :color="item.hasSecret ? 'green' : 'default'">
+                  {{ item.hasSecret ? '密钥已配置' : '密钥未配置' }}
+                </Tag>
               </div>
               <Button size="small" type="link" @click="openEdit(item)">
                 编辑
@@ -298,7 +463,28 @@ watch(
                   {{ key }}
                 </Tag>
               </div>
-              <span v-else class="muted">未配置匹配标识</span>
+              <span v-else class="muted">未配置匹配标识（不限制导入类型）</span>
+            </div>
+            <div class="partner-keys">
+              <span>哈希数据</span>
+              <div
+                v-if="partnerHashSummary(item.id).length"
+                class="key-tags"
+              >
+                <Tag
+                  v-for="summary in partnerHashSummary(item.id)"
+                  :key="summary.matchKeyType || 'unknown'"
+                  color="geekblue"
+                >
+                  {{ cleanRoomMatchKeyLabel(summary.matchKeyType) }}：{{
+                    formatCount(summary.hashCount)
+                  }} 条
+                </Tag>
+              </div>
+              <span v-else class="muted">暂无哈希数据</span>
+              <Button size="small" type="link" @click="openImport(item)">
+                导入哈希数据
+              </Button>
             </div>
             <div v-if="item.description" class="partner-desc">
               {{ item.description }}
@@ -306,6 +492,80 @@ watch(
             <div class="partner-foot">
               <span class="mono">ID {{ item.id }}</span>
               <span>更新 {{ prettyTime(item.updateTime || item.createTime) }}</span>
+            </div>
+
+            <div
+              v-if="importPartnerId === String(item.id)"
+              class="import-panel"
+            >
+              <div class="import-head">
+                <strong>导入哈希数据 · {{ item.name }}</strong>
+                <Button size="small" type="link" @click="closeImport">
+                  收起
+                </Button>
+              </div>
+              <div class="import-notice">
+                仅允许十六进制哈希值（[0-9a-f]{{ '{16,128}' }}，如 SHA256 / HMAC_SHA256 / MD5）；禁止粘贴原始设备或账号标识；数据库只存哈希，不存原始标识与明细。
+              </div>
+              <div class="form-grid">
+                <label class="field">
+                  <span>匹配标识类型 <em>*</em></span>
+                  <Select
+                    v-model:value="importMatchKeyType"
+                    :options="partnerMatchKeyOptions(item)"
+                    allow-clear
+                    option-filter-prop="label"
+                    placeholder="选择 matchKeyType"
+                    show-search
+                  />
+                </label>
+                <label class="field">
+                  <span>导入模式</span>
+                  <div class="switch-line">
+                    <Switch v-model:checked="importReplace" />
+                    <span>
+                      {{
+                        importReplace
+                          ? '覆盖该合作方同类型旧哈希数据'
+                          : '增量追加并自动去重'
+                      }}
+                    </span>
+                  </div>
+                </label>
+                <label class="field full">
+                  <span>哈希标识（多行文本，一行一个或逗号分隔）<em>*</em></span>
+                  <textarea
+                    v-model="importHashesText"
+                    class="partner-textarea import-textarea"
+                    rows="5"
+                    placeholder="粘贴十六进制哈希值，例如 64 位 SHA256 / HMAC_SHA256 或 32 位 MD5"
+                  ></textarea>
+                </label>
+                <label class="field full">
+                  <span>sourceTag（可选）</span>
+                  <Input
+                    v-model:value="importSourceTag"
+                    :maxlength="64"
+                    placeholder="来源标记，如 partner-upload-202612"
+                  />
+                </label>
+              </div>
+              <div v-if="importResult" class="import-result">
+                本次提交：接收 {{ formatCount(importResult.receivedCount) }} 条，
+                新增 {{ formatCount(importResult.insertedCount) }} 条；标识类型
+                {{ cleanRoomMatchKeyLabel(importResult.matchKeyType) }}，模式
+                {{ importResult.replaced ? '覆盖' : '增量' }}。
+              </div>
+              <div class="import-actions">
+                <Button @click="closeImport">取消</Button>
+                <Button
+                  :loading="importSubmitting"
+                  type="primary"
+                  @click="submitImport(item)"
+                >
+                  导入哈希数据
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -317,7 +577,7 @@ watch(
       </Spin>
 
       <div class="drawer-footnote">
-        说明：本页当前只维护连接配置元数据；实际合作方哈希数据导入 / 跨方交集权限待下一批接入。
+        说明：合作方哈希标识仅用于 Clean Room 只读聚合交集计算；支持增量去重或按同标识类型覆盖导入；hashSecret 等敏感配置不回显、不落日志。
       </div>
     </div>
   </Drawer>
@@ -423,6 +683,12 @@ watch(
   }
 }
 
+.field-hint {
+  font-size: 10px;
+  line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+}
+
 .partner-textarea {
   width: 100%;
   padding: 6px 8px;
@@ -436,7 +702,13 @@ watch(
   resize: vertical;
 }
 
-.form-actions {
+.import-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+
+.form-actions,
+.import-actions {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
@@ -519,6 +791,58 @@ watch(
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.import-panel {
+  padding: 10px;
+  margin-top: 10px;
+  background: hsl(var(--muted) / 25%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.import-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+
+  strong {
+    font-size: 11.5px;
+    color: hsl(var(--foreground));
+  }
+}
+
+.import-notice {
+  padding: 8px 10px;
+  margin-bottom: 9px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: hsl(32 95% 38%);
+  background: hsl(32 95% 44% / 8%);
+  border: 1px solid hsl(32 95% 44% / 22%);
+  border-radius: 7px;
+}
+
+.switch-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 11px;
+  color: hsl(var(--foreground));
+}
+
+.import-result {
+  padding: 8px 10px;
+  margin-top: 9px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: hsl(152 57% 30%);
+  background: hsl(152 57% 36% / 8%);
+  border: 1px solid hsl(152 57% 36% / 22%);
+  border-radius: 7px;
 }
 
 .drawer-footnote {

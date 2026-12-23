@@ -29,6 +29,11 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { attributionCleanRoomApi } from '#/api/core/attribution_clean_room';
 
 import { useAttributionProject } from '../composables/useAttributionProject';
+import {
+  CLEAN_ROOM_MATCH_KEY_OPTIONS,
+  cleanRoomMatchKeyLabel,
+} from './constants';
+import OpenApiClientDrawer from './OpenApiClientDrawer.vue';
 import PartnerConfigDrawer from './PartnerConfigDrawer.vue';
 
 const { loadProjectOptions, projectId, projectSelectOptions } =
@@ -48,7 +53,16 @@ const PARTNER_TYPE_LABELS: Record<string, string> = {
   THIRD_PARTY: '第三方数据源',
 };
 
+const PARTNER_HASH_TEMPLATE = 'PARTNER_HASH_OVERLAP';
+
 const RESULT_KEY_ORDER = [
+  'matchKeyType',
+  'hashAlgo',
+  'partnerHashCount',
+  'internalIdentityCount',
+  'overlapCount',
+  'partnerOverlapRate',
+  'internalOverlapRate',
   'platform',
   'eventCount',
   'userCount',
@@ -59,10 +73,24 @@ const RESULT_KEY_ORDER = [
 const RESULT_COLUMN_LABELS: Record<string, string> = {
   conversionValue: '转化价值',
   eventCount: '事件数',
+  hashAlgo: '哈希算法',
+  internalIdentityCount: '内部身份数',
+  internalOverlapRate: '内部交集覆盖率',
+  matchKeyType: '匹配标识类型',
   matchedCount: '匹配数',
+  overlapCount: '交集数',
+  partnerHashCount: '合作方哈希数',
+  partnerOverlapRate: '合作方交集覆盖率',
   platform: '平台',
   userCount: '去重用户数',
 };
+
+const RESULT_RATE_KEYS = new Set([
+  'internalOverlapRate',
+  'partnerOverlapRate',
+]);
+
+const RESULT_STRING_KEYS = new Set(['hashAlgo', 'matchKeyType', 'platform']);
 
 const QUERY_STATE_META: Record<string, { color: string; label: string }> = {
   FAILED: { color: 'red', label: 'FAILED' },
@@ -75,16 +103,34 @@ const templatesLoading = ref(false);
 const templateKey = ref('');
 const dateRange = ref<[string, string] | undefined>();
 const partnerId = ref<string | undefined>();
+const matchKeyType = ref<string | undefined>();
 const minK = ref<number | undefined>(1000);
 const partners = ref<CleanRoomPartnerItem[]>([]);
 const partnersLoading = ref(false);
 const querying = ref(false);
 const queryResult = ref<CleanRoomQueryResponse | null>(null);
 const partnerOpen = ref(false);
+const openApiOpen = ref(false);
 
 const selectedTemplate = computed(() =>
   templates.value.find((item) => item.templateKey === templateKey.value),
 );
+const isPartnerHashTemplate = computed(
+  () => templateKey.value === PARTNER_HASH_TEMPLATE,
+);
+const selectedPartner = computed(() =>
+  partners.value.find((item) => String(item.id) === String(partnerId.value)),
+);
+const matchKeyOptions = computed(() => {
+  const configured = (selectedPartner.value?.matchKeyTypes || [])
+    .map((key) => String(key))
+    .filter(Boolean);
+  if (!configured.length) return CLEAN_ROOM_MATCH_KEY_OPTIONS;
+  return configured.map((key) => ({
+    label: cleanRoomMatchKeyLabel(key),
+    value: key,
+  }));
+});
 const templateOptions = computed(() =>
   templates.value.map((item) => ({
     label: `${item.name || item.templateKey}（默认 k=${item.defaultMinK ?? 1000} · ${
@@ -102,6 +148,15 @@ const partnerOptions = computed(() =>
 const resultRows = computed<CleanRoomQueryRow[]>(
   () => queryResult.value?.rows || [],
 );
+const queryStateCode = computed(() =>
+  String(queryResult.value?.queryState || '').toUpperCase(),
+);
+const queryFailed = computed(() => queryStateCode.value === 'FAILED');
+const querySuppressed = computed(() => {
+  if (queryStateCode.value === 'SUPPRESSED') return true;
+  if (queryStateCode.value === 'FAILED') return false;
+  return !queryStateCode.value && queryResult.value?.suppressed === true;
+});
 const resultColumns = computed(() => {
   const keys = new Set<string>();
   for (const row of resultRows.value) {
@@ -114,7 +169,7 @@ const resultColumns = computed(() => {
   return [...ordered, ...extra].map((key) => ({
     key,
     label: RESULT_COLUMN_LABELS[key] || key,
-    numeric: key !== 'platform',
+    numeric: !RESULT_STRING_KEYS.has(key),
   }));
 });
 
@@ -158,8 +213,13 @@ function formatCount(value: unknown) {
 function formatResultCell(key: string, value: unknown) {
   if (value === null || value === undefined || value === '') return '—';
   if (key === 'platform') return platformLabel(String(value));
+  if (key === 'matchKeyType') return cleanRoomMatchKeyLabel(String(value));
+  if (key === 'hashAlgo') return String(value);
   const num = Number(value);
   if (Number.isFinite(num) && String(value).trim() !== '') {
+    if (RESULT_RATE_KEYS.has(key)) {
+      return `${num.toFixed(2)}%`;
+    }
     if (key === 'conversionValue') {
       return `¥${num.toLocaleString('zh-CN', {
         maximumFractionDigits: 2,
@@ -195,6 +255,23 @@ function queryStateMeta(value?: null | string) {
   );
 }
 
+function syncMatchKeyType() {
+  if (!isPartnerHashTemplate.value) {
+    matchKeyType.value = undefined;
+    return;
+  }
+  const options = matchKeyOptions.value;
+  if (
+    matchKeyType.value &&
+    !options.some((item) => item.value === matchKeyType.value)
+  ) {
+    matchKeyType.value = undefined;
+  }
+  if (!matchKeyType.value && options.length === 1) {
+    matchKeyType.value = String(options[0]!.value);
+  }
+}
+
 function applyTemplateDefaults() {
   const template = selectedTemplate.value;
   if (!template) return;
@@ -206,6 +283,7 @@ function applyTemplateDefaults() {
   } else {
     dateRange.value = undefined;
   }
+  syncMatchKeyType();
 }
 
 async function loadTemplates() {
@@ -248,6 +326,7 @@ async function loadPartners() {
     ) {
       partnerId.value = undefined;
     }
+    syncMatchKeyType();
   } catch {
     partners.value = [];
   } finally {
@@ -358,6 +437,16 @@ async function executeQuery() {
     message.warning('请选择 Clean Room 白名单模板');
     return;
   }
+  if (isPartnerHashTemplate.value) {
+    if (!partnerId.value) {
+      message.warning('合作方哈希标识交集模板必须选择合作方');
+      return;
+    }
+    if (!matchKeyType.value) {
+      message.warning('合作方哈希标识交集模板必须选择匹配标识类型 matchKeyType');
+      return;
+    }
+  }
   if (selectedTemplate.value?.requireDateRange) {
     if (!dateRange.value || !dateRange.value[0] || !dateRange.value[1]) {
       message.warning('该模板必须选择日期范围');
@@ -381,6 +470,9 @@ async function executeQuery() {
       dateTimeRange: selectedTemplate.value?.requireDateRange
         ? dateRange.value
         : undefined,
+      matchKeyType: isPartnerHashTemplate.value
+        ? matchKeyType.value
+        : undefined,
       minK: minK.value ?? undefined,
       partnerId: partnerId.value || undefined,
       projectId: projectId.value,
@@ -398,7 +490,12 @@ async function executeQuery() {
 watch(templateKey, (key, oldKey) => {
   if (key === oldKey) return;
   queryResult.value = null;
+  matchKeyType.value = undefined;
   applyTemplateDefaults();
+});
+
+watch(partnerId, () => {
+  syncMatchKeyType();
 });
 
 watch(
@@ -406,6 +503,7 @@ watch(
   (pid) => {
     queryResult.value = null;
     partnerId.value = undefined;
+    matchKeyType.value = undefined;
     if (pid) {
       void loadPartners();
       logGridApi.reload();
@@ -425,10 +523,13 @@ void loadProjectOptions();
         <div>
           <h2>Clean Room</h2>
           <p>
-            白名单只读聚合 / k-anonymity 最小样本阈值 / 合作方连接元数据 / 查询审计；不输出原始设备或事件明细。
+            白名单只读聚合 / 合作方哈希标识交集 / k-anonymity 最小样本阈值 / 查询审计 / Open API 治理；不输出原始设备或事件明细。
           </p>
         </div>
         <div class="page-actions">
+          <Button :disabled="!projectId" @click="openApiOpen = true">
+            Open API 客户端
+          </Button>
           <Button :disabled="!projectId" @click="partnerOpen = true">
             合作方连接配置
           </Button>
@@ -436,7 +537,7 @@ void loadProjectOptions();
       </div>
 
       <div class="clean-room-notice">
-        Clean Room 首版仅做白名单只读聚合：实时 SQL 基于 attribution_result / event_fact / user_profile，不输出原始设备或事件明细，也不存储合作方原始数据；合作方连接只保存配置元数据；低于 k 阈值的分组/整单响应抑制并写入查询审计。合作方哈希数据实体接入与跨方交集融合为下一批。
+        Clean Room 只做白名单只读聚合与可信合作方哈希交集：实时 SQL 基于 attribution_result / event_fact / user_profile 与项目 user_identity；只存合作方哈希值（仅十六进制）/配置/聚合结果与调用审计，不存原始设备数据/事件明细；hashSecret 不回显；低于 k 阈值分组/整单抑制并写入查询审计；外部 Open API 强制 scope/限流/日配额/审计。
       </div>
 
       <Card :bordered="false" class="query-card">
@@ -479,14 +580,28 @@ void loadProjectOptions();
             />
           </label>
           <label class="filter-field partner-field">
-            <span>合作方</span>
+            <span>
+              合作方
+              <em v-if="isPartnerHashTemplate">*</em>
+            </span>
             <Select
               v-model:value="partnerId"
               :loading="partnersLoading"
               :options="partnerOptions"
               allow-clear
               option-filter-prop="label"
-              placeholder="不指定合作方"
+              :placeholder="isPartnerHashTemplate ? '选择合作方（必填）' : '不指定合作方'"
+              show-search
+            />
+          </label>
+          <label v-if="isPartnerHashTemplate" class="filter-field matchkey-field">
+            <span>匹配标识类型 matchKeyType <em>*</em></span>
+            <Select
+              v-model:value="matchKeyType"
+              :options="matchKeyOptions"
+              allow-clear
+              option-filter-prop="label"
+              placeholder="选择 matchKeyType"
               show-search
             />
           </label>
@@ -541,8 +656,8 @@ void loadProjectOptions();
             <span>仅返回白名单模板聚合值（rows）；不返回原始设备或事件明细</span>
           </div>
           <div v-if="queryResult" class="result-head-meta">
-            <Tag :color="queryResult.suppressed ? 'orange' : 'green'">
-              {{ queryResult.suppressed ? '已抑制' : '已返回' }}
+            <Tag :color="queryFailed ? 'red' : querySuppressed ? 'orange' : 'green'">
+              {{ queryFailed ? '查询失败' : querySuppressed ? '已抑制' : '已返回' }}
             </Tag>
             <span>k={{ queryResult.kThreshold ?? '—' }}</span>
             <span class="mono">auditId {{ queryResult.auditId || '—' }}</span>
@@ -554,14 +669,16 @@ void loadProjectOptions();
             <div
               :class="[
                 'result-banner',
-                queryResult.suppressed ? 'suppressed' : 'ok',
+                queryFailed ? 'failed' : querySuppressed ? 'suppressed' : 'ok',
               ]"
             >
               <strong>
                 {{
-                  queryResult.suppressed
-                    ? '结果已抑制（k-anonymity）'
-                    : 'Clean Room 只读聚合完成'
+                  queryFailed
+                    ? '查询失败（FAILED）'
+                    : querySuppressed
+                      ? '结果已抑制（k-anonymity）'
+                      : 'Clean Room 只读聚合完成'
                 }}
               </strong>
               <span>{{ queryResult.message || '—' }}</span>
@@ -577,8 +694,16 @@ void loadProjectOptions();
                 <b>{{ queryResult.kThreshold ?? '—' }}</b>
               </div>
               <div>
-                <span>是否抑制</span>
-                <b>{{ queryResult.suppressed ? '是（SUPPRESSED）' : '否' }}</b>
+                <span>查询状态</span>
+                <b :class="{ 'error-text': queryFailed }">
+                  {{
+                    queryFailed
+                      ? 'FAILED · 查询失败'
+                      : querySuppressed
+                        ? 'SUPPRESSED · 已抑制'
+                        : queryResult.queryState || 'SUCCESS'
+                  }}
+                </b>
               </div>
               <div>
                 <span>审计记录 ID（auditId）</span>
@@ -586,7 +711,13 @@ void loadProjectOptions();
               </div>
             </div>
 
-            <div v-if="resultRows.length" class="result-table-wrap">
+            <div v-if="queryFailed" class="result-failed-box">
+              <strong>查询失败（FAILED）</strong>
+              <p>
+                {{ queryResult.message || 'Clean Room 查询执行失败，请查看审计日志或调整条件后重试。' }}
+              </p>
+            </div>
+            <div v-else-if="resultRows.length" class="result-table-wrap">
               <table class="result-table">
                 <thead>
                   <tr>
@@ -616,17 +747,18 @@ void loadProjectOptions();
               </table>
             </div>
             <Empty
-              v-else
+              v-else-if="!queryFailed"
               :image-style="{ height: '48px' }"
               :description="
-                queryResult.suppressed
+                querySuppressed
                   ? '结果低于 k 阈值或无可聚合数据，后端已抑制返回明细；可调整日期范围或 minK 后重试。'
                   : '本次查询没有可展示的聚合行'
               "
             />
 
             <div v-if="queryResult.auditId" class="result-foot">
-              本次查询已写入查询审计日志（auditId {{ queryResult.auditId }}），可在下方审计日志表格核对。
+              {{ queryFailed ? '本次失败查询已写入查询审计日志' : '本次查询已写入查询审计日志' }}
+              （auditId {{ queryResult.auditId }}），可在下方审计日志表格核对。
             </div>
           </template>
 
@@ -636,7 +768,7 @@ void loadProjectOptions();
               description="配置项目、模板、日期范围与 minK 后点击“执行查询”"
             />
             <p>
-              结果只包含白名单只读聚合（如按平台事件数 / 去重用户数 / 匹配数 / 转化价值，或用户画像覆盖人数）；小于 k 阈值会抑制返回并记录审计。
+              结果只包含白名单只读聚合（如归因平台聚合、用户画像覆盖人数或合作方哈希标识交集计数/覆盖率）；小于 k 阈值会抑制返回并记录审计，不返回原始标识或事件明细。
             </p>
           </div>
         </Spin>
@@ -699,6 +831,10 @@ void loadProjectOptions();
         v-model:open="partnerOpen"
         :project-id="projectId"
         @saved="onPartnerSaved"
+      />
+      <OpenApiClientDrawer
+        v-model:open="openApiOpen"
+        :project-id="projectId"
       />
     </div>
   </Page>
@@ -814,6 +950,10 @@ void loadProjectOptions();
 
 .partner-field {
   width: 215px;
+}
+
+.matchkey-field {
+  width: 220px;
 }
 
 .k-field {
@@ -939,6 +1079,33 @@ void loadProjectOptions();
   color: hsl(32 95% 38%);
   background: hsl(32 95% 44% / 8%);
   border: 1px solid hsl(32 95% 44% / 22%);
+}
+
+.result-banner.failed {
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 8%);
+  border: 1px solid hsl(var(--destructive) / 20%);
+}
+
+.result-failed-box {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 8%);
+  border: 1px solid hsl(var(--destructive) / 20%);
+  border-radius: 8px;
+
+  strong {
+    display: block;
+    font-size: 11.5px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 10.5px;
+    line-height: 1.55;
+    word-break: break-word;
+  }
 }
 
 .result-meta-grid {
@@ -1089,6 +1256,7 @@ void loadProjectOptions();
   .template-field,
   .date-field,
   .partner-field,
+  .matchkey-field,
   .k-field {
     width: 100%;
     max-width: none;

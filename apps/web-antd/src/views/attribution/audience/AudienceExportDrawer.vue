@@ -5,12 +5,11 @@ import type {
   AudienceTaskItem,
 } from '#/api/models/attribution_audience';
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import {
   Button,
   Drawer,
-  Input,
   InputNumber,
   message,
   Select,
@@ -18,6 +17,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
+import AccountSelect from '#/components/account-select/AccountSelect.vue';
 import { attributionAudienceApi } from '#/api/core/attribution_audience';
 
 const props = withDefaults(
@@ -68,7 +68,14 @@ const TASK_STATE_META: Record<string, { color: string; label: string }> = {
 };
 
 const platform = ref('vivo');
-const platformAccountId = ref('');
+const platformAccountId = ref<string | undefined>(undefined);
+const accountSelectRef = ref<InstanceType<typeof AccountSelect> | null>(null);
+const accountSelectValue = computed<string | string[] | undefined>({
+  get: () => platformAccountId.value,
+  set: (value) => {
+    platformAccountId.value = Array.isArray(value) ? value[0] : value;
+  },
+});
 const action = ref<AudienceAction>('INCLUDE');
 const identityType = ref('oaid_md5');
 const holdoutOverride = ref<number | undefined>(undefined);
@@ -160,7 +167,7 @@ async function submitExport() {
       holdoutRatio: holdoutOverride.value ?? undefined,
       identityType: identityType.value,
       platform: platform.value,
-      platformAccountId: platformAccountId.value.trim() || undefined,
+      platformAccountId: platformAccountId.value?.trim() || undefined,
       projectId: props.projectId,
       version: props.audience.currentVersion ?? undefined,
     });
@@ -181,15 +188,17 @@ function prettyTime(value?: null | string) {
 
 watch(
   () => props.open,
-  (open) => {
+  async (open) => {
     if (open) {
       stopPolling();
       taskId.value = '';
       task.value = null;
-      platformAccountId.value = '';
+      platformAccountId.value = undefined;
       holdoutOverride.value = undefined;
       action.value = 'INCLUDE';
       identityType.value = 'oaid_md5';
+      await nextTick();
+      void accountSelectRef.value?.refresh?.();
     } else {
       stopPolling();
     }
@@ -208,7 +217,7 @@ onBeforeUnmount(stopPolling);
   >
     <div class="export-drawer">
       <div class="export-notice">
-        数据红线：数据库只存规则 / 版本 / 覆盖统计 / 同步元数据，不存成员设备信息；提交导出后才按规则实时解析设备标识并生成 OSS TXT。treatment 文件用于上传媒体（媒体适配器上传待接入），control 文件仅内部 OSS 不上传媒体。
+        数据红线：数据库只存规则 / 版本 / 覆盖统计 / 同步元数据，不存成员设备信息；提交导出后才按规则实时解析设备标识并生成 OSS TXT。treatment 文件用于上传媒体（当前已内置 VIVO 示例适配器；未授权/未配置时保留 OSS TXT 并记录原因），control 文件仅内部 OSS 不上传媒体。
       </div>
 
       <div class="audience-summary" v-if="audience">
@@ -228,10 +237,15 @@ onBeforeUnmount(stopPolling);
           </label>
           <label class="field">
             <span>媒体账户 ID</span>
-            <Input
-              v-model:value="platformAccountId"
-              allow-clear
-              placeholder="可选，如 advertiser_id"
+            <AccountSelect
+              ref="accountSelectRef"
+              v-model:value="accountSelectValue"
+              :auto-load="false"
+              :multiple="false"
+              :page-size="100"
+              :platform="platform"
+              :project-id="projectId"
+              placeholder="选择广告主（选填）"
             />
           </label>
           <label class="field">
@@ -309,16 +323,35 @@ onBeforeUnmount(stopPolling);
           </div>
           <div class="oss-row">
             <span>媒体人群 ID</span>
-            <code>{{ task.mediaAudienceId || '媒体适配器上传待接入' }}</code>
+            <code v-if="task.mediaAudienceId">{{ task.mediaAudienceId }}（VIVO crowdId）</code>
+            <code v-else>未生成媒体人群 ID</code>
           </div>
-          <div v-if="task.errorMessage" class="task-error">
-            失败原因：{{ task.errorMessage }}
+          <div
+            v-if="!task.mediaAudienceId && String(task.taskState) !== 'FAILED'"
+            :class="task.errorMessage ? 'sync-warning' : 'sync-hint'"
+          >
+            {{
+              task.errorMessage
+                ? `媒体同步未执行/失败：${task.errorMessage}`
+                : '目标平台适配器待接入（当前已内置 VIVO 示例适配器）'
+            }}
+          </div>
+          <div v-if="String(task.taskState) === 'FAILED' && task.errorMessage" class="task-error">
+            任务失败原因：{{ task.errorMessage }}
           </div>
           <div v-if="taskId && !isFinished && task" class="task-polling">
             任务处理中，正在轮询任务状态…
           </div>
           <div v-if="String(task.taskState) === 'READY'" class="task-ready">
-            OSS TXT 已生成：treatment 上传媒体能力待接入；control 仅内部对照，不上传媒体。
+            <template v-if="task.mediaAudienceId">
+              OSS TXT 已生成，媒体人群已同步（VIVO crowdId）；control 仅内部对照，不上传媒体。
+            </template>
+            <template v-else-if="task.errorMessage">
+              OSS TXT 已生成（可下载）：媒体同步未完成，详见上方提示；control 仅内部对照，不上传媒体。
+            </template>
+            <template v-else>
+              OSS TXT 已生成：treatment 已可供媒体适配器上传（当前已内置 VIVO 示例适配器）；control 仅内部对照，不上传媒体。
+            </template>
           </div>
         </div>
       </Spin>
@@ -502,6 +535,25 @@ onBeforeUnmount(stopPolling);
   margin-top: 8px;
   font-size: 10.5px;
   color: hsl(var(--destructive));
+}
+
+.sync-warning {
+  padding: 6px 8px;
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: hsl(32 95% 38%);
+  word-break: break-word;
+  background: hsl(32 95% 44% / 8%);
+  border: 1px solid hsl(32 95% 44% / 22%);
+  border-radius: 6px;
+}
+
+.sync-hint {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
 }
 
 .task-polling,

@@ -24,6 +24,7 @@ import dayjs from 'dayjs';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { reportApi } from '#/api/core/marketing';
+import { attributionReconcileApi } from '#/api/core/attribution_reconcile';
 
 import { useAttributionProject } from '../composables/useAttributionProject';
 
@@ -152,6 +153,7 @@ const dateRange = ref<[string, string]>([
 const platforms = ref<string[]>([]);
 const platformAccountId = ref('');
 const loading = ref(false);
+const exportLoading = ref(false);
 const queried = ref(false);
 const response = ref<ReconcileResponse | null>(null);
 
@@ -643,8 +645,47 @@ function resetFilters() {
   void runQuery();
 }
 
-function onExportClick() {
-  message.info('媒体对账导出暂未接入，后续复用下载中心异步导出');
+async function onExportClick() {
+  if (exportLoading.value) return;
+  if (!projectId.value) {
+    message.warning('请先选择项目');
+    return;
+  }
+  if (!dateRange.value || !dateRange.value[0] || !dateRange.value[1]) {
+    message.warning('请选择日期范围');
+    return;
+  }
+  if (dateRange.value[0] > dateRange.value[1]) {
+    message.warning('开始日期不能晚于结束日期');
+    return;
+  }
+  if (platforms.value.length > 1) {
+    message.warning('导出接口当前仅支持单个平台筛选，请只选择一个平台或清空平台后重试');
+    return;
+  }
+  exportLoading.value = true;
+  try {
+    const result = await attributionReconcileApi.exportReconcile({
+      dateTimeRange: [dateRange.value[0], dateRange.value[1]],
+      platform: platforms.value[0] || undefined,
+      platformAccountId: platformAccountId.value.trim() || undefined,
+      projectId: projectId.value,
+    });
+    const downloadCenterId = result?.downloadCenterId
+      ? `，下载中心 ID：${result.downloadCenterId}`
+      : '';
+    if (Number(result?.taskState) === 3) {
+      message.error(
+        `导出任务提交失败${result?.message ? `：${result.message}` : ''}`,
+      );
+      return;
+    }
+    message.success(`导出任务已提交，请前往下载中心查看（Excel）${downloadCenterId}`);
+  } catch {
+    // 错误信息由全局 request 拦截器展示
+  } finally {
+    exportLoading.value = false;
+  }
 }
 
 watch(
@@ -664,29 +705,8 @@ void loadProjectOptions();
 </script>
 
 <template>
-  <Page auto-content-height content-class="p-5">
+  <Page auto-content-height>
     <div class="reconcile-page">
-      <div class="page-head">
-        <div>
-          <h2>媒体对账</h2>
-          <p>
-            复用广告效果数据内置指标实时对比媒体自报消耗 / 点击 / 曝光与我方点击 /
-            曝光 / 归因事件 / 回传结果；不维护独立对账接口、不对账事实表与日快照。
-          </p>
-        </div>
-        <div class="page-actions">
-          <Button @click="onExportClick">导出对账（待接入）</Button>
-          <Button :loading="loading" :disabled="!projectId" type="primary" @click="runQuery">
-            查询对账
-          </Button>
-        </div>
-      </div>
-
-      <div class="reconcile-notice">
-        本页只做数据口径核对，不操作媒体广告（不改价 / 不改预算 / 不启停计划）；对账复用广告效果数据
-        POST /platform/report/adreport 固定指标查询，按日期 + 平台 + 账户实时聚合，不再维护独立对账接口，不落对账事实表、不生成日快照；导出能力复用下载中心异步导出，当前版本暂未接入导出接口。
-      </div>
-
       <Card :bordered="false" class="filter-card">
         <div class="filter-row">
           <Select
@@ -723,6 +743,9 @@ void loadProjectOptions();
           />
           <Button :loading="loading" type="primary" @click="runQuery">查询</Button>
           <Button @click="resetFilters">重置</Button>
+          <Button :loading="exportLoading" @click="onExportClick">
+            导出对账（Excel）
+          </Button>
         </div>
       </Card>
 
@@ -859,7 +882,7 @@ void loadProjectOptions();
               <li>所选日期范围内媒体报表、我方点击 / 曝光、归因事件与回传数据是否已回流；</li>
               <li>平台支持多选/搜索（vivo / oppo / tencent / bytedance），可清空平台与账户筛选后重试。</li>
             </ul>
-            <p>对账复用广告效果数据内置指标实时聚合，不维护独立对账接口、不生成对账事实表或日快照；导出接口待接入。</p>
+            <p>对账复用广告效果数据内置指标实时聚合，不维护独立对账接口、不生成对账事实表或日快照；导出复用下载中心（Excel）异步任务。</p>
           </div>
         </Card>
       </Spin>

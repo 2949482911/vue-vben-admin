@@ -1,8 +1,10 @@
 import type {
+  AttributionExperimentBindingItem,
   AttributionExperimentItem,
   AttributionExperimentPageRequest,
   AttributionExperimentPerformance,
   AttributionExperimentSaveRequest,
+  SaveAttributionExperimentBindingsRequest,
 } from '#/api/models/attribution_experiment';
 import type { PageResult } from '#/api/models/core';
 
@@ -63,6 +65,29 @@ class AttributionExperimentApi extends BaseApi {
       undefined,
       { params: { id } },
     );
+  }
+
+  fetchExperimentBindings(experimentId: string) {
+    return requestClient.get<
+      AttributionExperimentBindingItem[] | PageResult<AttributionExperimentBindingItem>
+    >(this.getServiceUrl('experiment/bindings'), {
+      params: { experimentId },
+    });
+  }
+
+  saveExperimentBindings(data: SaveAttributionExperimentBindingsRequest) {
+    return requestClient.post<
+      AttributionExperimentBindingItem[] | PageResult<AttributionExperimentBindingItem>
+    >(this.getServiceUrl('experiment/bindings/save'), data);
+  }
+
+  unbindExperiment(experimentId: string, bindingId: string) {
+    return requestClient.post<
+      AttributionExperimentBindingItem[] | PageResult<AttributionExperimentBindingItem>
+    >(this.getServiceUrl('experiment/bindings/unbind'), {
+      bindingId,
+      experimentId,
+    });
   }
 }
 

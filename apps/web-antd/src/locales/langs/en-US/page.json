@@ -197,7 +197,11 @@
     "callback_template": "Callback Template",
     "analysis": "Analysis",
     "event_analysis": "Event Analysis",
-    "property_analysis": "User Analysis"
+    "property_analysis": "User Analysis",
+    "reconcile": "Media Bill",
+    "experiment": "Experiment",
+    "clean_room": "Clean Room",
+    "audience": "Audience"
   },
   "ai_asset": {
     "title": "Ai Asset Workspace",
