@@ -286,8 +286,15 @@ class ReportApi extends BaseApi {
   }
 
   /** 素材报表 */
-  fetchMaterialReport(params: AdReportRequest) {
-    return requestClient.post<AdReportResponse>(this.getServiceUrl("material_report"), params);
+  fetchMaterialReport(
+    params: AdReportRequest,
+    config?: { skipErrorMessage?: boolean },
+  ) {
+    return requestClient.post<AdReportResponse>(
+      this.getServiceUrl("material_report"),
+      params,
+      config,
+    );
   }
 
   // 测试报表发送

@@ -27,6 +27,13 @@ const USER_ACTIVITY_TIER_OPTIONS = [
   { label: '低活跃', value: 'LOW' },
   { label: '未知', value: 'UNKNOWN' },
 ];
+
+const ATTRIBUTION_SOURCE_OPTIONS = [
+  { label: '平台自有', value: 'PLATFORM' },
+  { label: 'MMP', value: 'MMP' },
+  { label: '自然量', value: 'NATURAL' },
+  { label: '三方回传', value: 'THIRD_PARTY' },
+];
 // Props 定义
 interface Props {
   initialValues?: Record<string, any>;
@@ -115,6 +122,7 @@ async function resetFormToDefault() {
   await formApi.setFieldValue('advertiserTagId', []);
   await formApi.setFieldValue('userScope', []);
   await formApi.setFieldValue('userActivityTier', []);
+  await formApi.setFieldValue('attributionSource', []);
 
   // 3. 重置联动选项的加载状态（清空已缓存的选项列表）
   await resetLoadedMap(); // 确保此函数内部将 planOptions.value 等置为 []
@@ -395,6 +403,18 @@ const formOptions: VbenFormProps = {
       },
       fieldName: 'userActivityTier',
       label: '用户活跃分层',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        mode: 'multiple',
+        maxTagCount: 1,
+        options: ATTRIBUTION_SOURCE_OPTIONS,
+        placeholder: `${$t('common.choice')}`,
+      },
+      fieldName: 'attributionSource',
+      label: '归因来源',
     },
   ],
   showDefaultActions: props.isShowActions,

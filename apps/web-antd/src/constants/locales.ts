@@ -731,6 +731,10 @@ export const DIMS = [
     label: '用户活跃分层',
     value: 'userActivityTier',
   },
+  {
+    label: '归因来源',
+    value: 'attributionSource',
+  },
 ];
 
 /**

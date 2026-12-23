@@ -262,6 +262,8 @@ export interface AdReportRequest {
   decimalPoint?: number;
   /** 是否返回字段中文名映射 */
   needCname?: boolean;
+  /** 是否返回全部指标（含未查询指标） */
+  needAllMetric?: boolean;
 }
 
 export interface ReportTemplate {

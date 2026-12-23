@@ -31,6 +31,7 @@ export const DIM_COLUMN_NAMES: Record<string, string> = {
   material_id: '本地素材ID',
   userScope: '用户范围',
   userActivityTier: '用户活跃分层',
+  attributionSource: '归因来源',
   editor_id: '剪辑师ID',
   advertiserName: '广告主名字',
   creativeName: '创意名字',

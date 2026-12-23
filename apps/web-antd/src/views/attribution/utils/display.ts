@@ -2,6 +2,7 @@ import type {
   AttributionCallbackStatus,
   AttributionBasis,
   AttributionModel,
+  AttributionSourceType,
 } from '#/api/models/attribution';
 
 export const ATTRIBUTION_MODEL_OPTIONS: Array<{
@@ -31,6 +32,26 @@ export function attributionBasisMeta(value?: null | string) {
     ATTRIBUTION_BASIS_OPTIONS.find((item) => item.value === value) || {
       color: 'default',
       label: '—',
+    }
+  );
+}
+
+export const ATTRIBUTION_SOURCE_OPTIONS: Array<{
+  color: string;
+  label: string;
+  value: AttributionSourceType;
+}> = [
+  { color: 'blue', label: '平台自有', value: 'PLATFORM' },
+  { color: 'purple', label: 'MMP', value: 'MMP' },
+  { color: 'green', label: '自然量', value: 'NATURAL' },
+  { color: 'orange', label: '三方回传', value: 'THIRD_PARTY' },
+];
+
+export function attributionSourceMeta(value?: null | string) {
+  return (
+    ATTRIBUTION_SOURCE_OPTIONS.find((item) => item.value === value) || {
+      color: 'default',
+      label: value || '—',
     }
   );
 }

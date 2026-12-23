@@ -14,6 +14,7 @@ import CallbackLogDetailDrawer from '../callbacks/CallbackLogDetailDrawer.vue';
 import {
   attributionBasisMeta,
   attributionResultMeta,
+  attributionSourceMeta,
   callbackStatusMeta,
   configVersionLabel,
   displayId,
@@ -65,6 +66,10 @@ const eventValueText = computed(() =>
 
 const basisMeta = computed(() =>
   attributionBasisMeta(detail.value?.event?.attributionBasis),
+);
+
+const sourceMeta = computed(() =>
+  attributionSourceMeta(detail.value?.event?.attributionSource),
 );
 
 const touchPath = computed<AttributionTouchItem[]>(() => {
@@ -328,6 +333,9 @@ const historyDiff = computed(() => {
               <Tag v-if="basisMeta.label !== '—'" :color="basisMeta.color">
                 归因依据：{{ basisMeta.label }}
               </Tag>
+              <Tag v-if="sourceMeta.label !== '—'" :color="sourceMeta.color">
+                归因来源：{{ sourceMeta.label }}
+              </Tag>
             </div>
           </div>
           <div class="hero-value">
@@ -356,6 +364,10 @@ const historyDiff = computed(() => {
           <div class="summary-item">
             <span>归因依据</span>
             <b>{{ basisMeta.label }}</b>
+          </div>
+          <div class="summary-item">
+            <span>归因来源</span>
+            <b>{{ sourceMeta.label }}</b>
           </div>
         </div>
 
@@ -432,6 +444,10 @@ const historyDiff = computed(() => {
               <div class="field">
                 <span>归因依据</span>
                 <b>{{ basisMeta.label }}</b>
+              </div>
+              <div class="field">
+                <span>归因来源</span>
+                <b>{{ sourceMeta.label }}</b>
               </div>
             </div>
           </section>

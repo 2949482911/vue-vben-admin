@@ -355,7 +355,9 @@ function updateTableStructure(columns: string[], footData: any, columnOrder?: st
             ? { slots: { default: 'userScope' } }
             : rawDimFieldOf(key) === 'userActivityTier'
               ? { slots: { default: 'userActivityTier' } }
-              : {})
+              : rawDimFieldOf(key) === 'attributionSource'
+                ? { slots: { default: 'attributionSource' } }
+                : {})
       });
     });
 
@@ -562,6 +564,20 @@ const USER_ACTIVITY_TIER_VALUE_LABELS: Record<string, string> = {
   UNKNOWN: '未知'
 };
 
+const ATTRIBUTION_SOURCE_VALUE_LABELS: Record<string, string> = {
+  MMP: 'MMP',
+  NATURAL: '自然量',
+  PLATFORM: '平台自有',
+  THIRD_PARTY: '三方回传'
+};
+
+const ATTRIBUTION_SOURCE_COLORS: Record<string, string> = {
+  MMP: 'purple',
+  NATURAL: 'green',
+  PLATFORM: 'blue',
+  THIRD_PARTY: 'orange'
+};
+
 function userScopeValueLabel(value: unknown) {
   const text = String(value ?? '');
   return USER_SCOPE_VALUE_LABELS[text] || text || '—';
@@ -570,6 +586,15 @@ function userScopeValueLabel(value: unknown) {
 function userActivityTierLabel(value: unknown) {
   const text = String(value ?? '');
   return USER_ACTIVITY_TIER_VALUE_LABELS[text] || text || '—';
+}
+
+function attributionSourceValueLabel(value: unknown) {
+  const text = String(value ?? '');
+  return ATTRIBUTION_SOURCE_VALUE_LABELS[text] || text || '—';
+}
+
+function attributionSourceColor(value: unknown) {
+  return ATTRIBUTION_SOURCE_COLORS[String(value ?? '')] || 'default';
 }
 
 /* 优化7：表单提交防抖 */
@@ -592,7 +617,8 @@ function buildReportParams(values: any): AdReportRequest {
     creative_id,
     advertiserTagId,
     userScope,
-    userActivityTier
+    userActivityTier,
+    attributionSource
   } = values;
 
   const normalizeArray = (val?: string | string[]) =>
@@ -608,7 +634,8 @@ function buildReportParams(values: any): AdReportRequest {
     ...(makeFilter("creative_id", normalizeArray(creative_id)) ?? []),
     ...(makeFilter("advertiserTagId", normalizeArray(advertiserTagId)) ?? []),
     ...(makeFilter("userScope", normalizeArray(userScope)) ?? []),
-    ...(makeFilter("userActivityTier", normalizeArray(userActivityTier)) ?? [])
+    ...(makeFilter("userActivityTier", normalizeArray(userActivityTier)) ?? []),
+    ...(makeFilter("attributionSource", normalizeArray(attributionSource)) ?? [])
   ];
 
   return {
@@ -902,6 +929,11 @@ const isShowActions = ref(true);
           <template #userActivityTier="{ row, column }">
             <Tag :bordered="false" :color="row[column.field] === 'HIGH' ? 'green' : row[column.field] === 'MEDIUM' ? 'blue' : 'default'">
               {{ userActivityTierLabel(row[column.field]) }}
+            </Tag>
+          </template>
+          <template #attributionSource="{ row, column }">
+            <Tag :bordered="false" :color="attributionSourceColor(row[column.field])">
+              {{ attributionSourceValueLabel(row[column.field]) }}
             </Tag>
           </template>
         </Grid>

@@ -150,6 +150,8 @@ export const attributionDataApi = {
     attributionQueryApi.fetchReplayList(params),
   fetchReplayDetail: (params: AttributionReplayDetailQuery) =>
     attributionQueryApi.fetchReplayDetail(params),
+  compareReplay: (params: { compareGroupId: string; projectId: string }) =>
+    attributionQueryApi.compareReplay(params),
   fetchCallbackAlertConfig: (projectId: string) =>
     attributionQueryApi.fetchCallbackAlertConfig({ projectId }),
   saveCallbackAlertConfig: (data: AttributionCallbackAlertConfig) =>

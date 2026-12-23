@@ -35,6 +35,7 @@ import type {
   AttributionResultItem,
   AttributionResultQuery,
   AttributionResultSummary,
+  AttributionReplayCompareResponse,
   AttributionReplayCreateResponse,
   AttributionReplayDetailQuery,
   AttributionReplayListQuery,
@@ -372,6 +373,13 @@ class AttributionQueryApi extends BaseApi {
   fetchReplayDetail(params: AttributionReplayDetailQuery) {
     return requestClient.get<AttributionReplayRunItem>(
       this.getServiceUrl('replay/detail'),
+      { params },
+    );
+  }
+
+  compareReplay(params: { compareGroupId: string; projectId: string }) {
+    return requestClient.get<AttributionReplayCompareResponse>(
+      this.getServiceUrl('replay/compare'),
       { params },
     );
   }

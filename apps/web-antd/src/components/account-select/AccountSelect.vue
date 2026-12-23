@@ -15,16 +15,20 @@ interface AccountOption {
 
 const props = withDefaults(
   defineProps<{
+    autoLoad?: boolean;
     disabled?: boolean;
     maxTagCount?: 'responsive' | number;
+    multiple?: boolean;
     pageSize?: number;
     placeholder?: string;
     platform?: string;
     projectId?: string;
   }>(),
   {
+    autoLoad: true,
     disabled: false,
     maxTagCount: 1,
+    multiple: true,
     pageSize: 20,
     placeholder: '请选择账户',
     platform: 'bytedance',
@@ -32,7 +36,29 @@ const props = withDefaults(
   },
 );
 
-const value = defineModel<string[]>('value', { default: () => [] });
+const value = defineModel<string | string[] | undefined>('value', {
+  default: undefined,
+});
+
+const isMultiple = computed(() => props.multiple !== false);
+
+const selectedIds = computed<string[]>(() => {
+  if (Array.isArray(value.value)) return value.value;
+  return value.value ? [String(value.value)] : [];
+});
+
+const selectValue = computed<string | string[] | undefined>({
+  get: () =>
+    isMultiple.value ? selectedIds.value : selectedIds.value[0],
+  set: (next) => {
+    if (isMultiple.value) {
+      value.value = Array.isArray(next) ? next : next ? [String(next)] : [];
+      return;
+    }
+    const nextValue = Array.isArray(next) ? next[0] : next;
+    value.value = nextValue ? String(nextValue) : undefined;
+  },
+});
 
 const options = ref<AccountOption[]>([]);
 const selectedLabels = ref(new Map<string, AccountOption>());
@@ -48,7 +74,7 @@ let requestSeq = 0;
 const displayOptions = computed(() => {
   const map = new Map(options.value.map((item) => [item.value, item]));
   // 外部回显的 ID 尚未出现在已加载分页时，用缓存名称或 ID 占位
-  for (const id of value.value ?? []) {
+  for (const id of selectedIds.value) {
     if (!map.has(id)) {
       map.set(id, selectedLabels.value.get(id) ?? { label: id, name: id, value: id });
     }
@@ -89,7 +115,7 @@ function mergeOptions(current: AccountOption[], incoming: AccountOption[]) {
 }
 
 async function ensureSelectedLabels() {
-  const selected = value.value ?? [];
+  const selected = selectedIds.value;
   if (!selected.length) {
     return;
   }
@@ -207,9 +233,9 @@ function handleFocus() {
 }
 
 watch(
-  value,
+  selectedIds,
   (next) => {
-    const allowed = new Set(next ?? []);
+    const allowed = new Set(next);
     const cache = new Map(
       [...selectedLabels.value].filter(([id]) => allowed.has(id)),
     );
@@ -222,7 +248,7 @@ watch(
 watch(
   () => [props.platform, props.projectId],
   () => {
-    value.value = [];
+    value.value = isMultiple.value ? [] : undefined;
     options.value = [];
     loaded.value = false;
     hasMore.value = true;
@@ -232,7 +258,9 @@ watch(
 );
 
 onMounted(() => {
-  void loadFirst();
+  if (props.autoLoad !== false) {
+    void loadFirst();
+  }
 });
 
 defineExpose({ refresh: loadFirst });
@@ -240,14 +268,14 @@ defineExpose({ refresh: loadFirst });
 
 <template>
   <Select
-    v-model:value="value"
+    v-model:value="selectValue"
     allow-clear
     class="account-select"
     :disabled="disabled"
     :filter-option="false"
     :loading="loading"
-    :max-tag-count="maxTagCount"
-    mode="multiple"
+    :max-tag-count="isMultiple ? maxTagCount : undefined"
+    :mode="isMultiple ? 'multiple' : undefined"
     :options="displayOptions"
     :placeholder="placeholder"
     show-search

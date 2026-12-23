@@ -373,6 +373,11 @@ export type AttributionModel =
   | 'TIME_DECAY';
 export type AttributionMatchType = 'ID_MATCH' | 'IP_MATCH' | 'NO_MATCH';
 export type AttributionBasis = 'CLICK' | 'EXPOSURE' | 'MULTI_TOUCH';
+export type AttributionSourceType =
+  | 'MMP'
+  | 'NATURAL'
+  | 'PLATFORM'
+  | 'THIRD_PARTY';
 export type AttributionViewThroughChannelPolicy =
   | 'CLICK_ONLY'
   | 'CLICK_OR_EXPOSURE';
@@ -438,6 +443,7 @@ export interface AttributionResultItem {
   clickId?: null | string;
   exposureId?: null | string;
   attributionBasis?: AttributionBasis | null | string;
+  attributionSource?: AttributionSourceType | null | string;
   touchPath?: AttributionTouchItem[] | null;
   matchType: AttributionMatchType;
   matchDeviceId?: null | string;
@@ -803,6 +809,7 @@ export type AttributionReplayRunState =
 
 export interface AttributionReplayRequest {
   attributionModel?: string;
+  attributionModels?: string[];
   configId?: number | string;
   configVersion?: number;
   dateTimeRange: [string, string] | string[];
@@ -820,9 +827,46 @@ export interface AttributionReplayPreviewResponse {
 }
 
 export interface AttributionReplayCreateResponse {
+  compareGroupId?: null | string;
   message?: null | string;
   runId?: null | number | string;
   runState?: null | string;
+  runs?: AttributionReplayCompareRunItem[] | null;
+}
+
+export interface AttributionReplayCompareRunItem {
+  attributedCount?: null | number;
+  attributedValue?: null | number | string;
+  attributionModel?: null | string;
+  changedEvents?: null | number;
+  changes?: AttributionReplayChangeItem[] | null;
+  clickCount?: null | number;
+  compareGroupId?: null | string;
+  configVersion?: null | number;
+  createdAt?: null | string;
+  errorMessage?: null | string;
+  eventCount?: null | number;
+  eventValue?: null | number | string;
+  exposureCount?: null | number;
+  finishedAt?: null | string;
+  matchRate?: null | string;
+  multiTouchCount?: null | number;
+  processedEvents?: null | number;
+  projectId?: null | string;
+  runId?: null | number | string;
+  runState?: AttributionReplayRunState | string | null;
+  startedAt?: null | string;
+  totalEvents?: null | number;
+  unmatchedCount?: null | number;
+}
+
+export interface AttributionReplayCompareResponse {
+  compareGroupId?: null | string;
+  dateTimeRange?: string[] | null;
+  eventConfigIds?: string[] | null;
+  projectId?: null | string;
+  runs?: AttributionReplayCompareRunItem[] | null;
+  scopeSummary?: null | string;
 }
 
 export interface AttributionReplayChangeItem {
@@ -848,6 +892,7 @@ export interface AttributionReplayRunItem {
   attributionConfigId?: null | number | string;
   attributionModel?: null | string;
   changedEvents?: null | number;
+  compareGroupId?: null | string;
   configVersion?: null | number;
   createdAt?: null | string;
   createUsername?: null | string;
@@ -868,6 +913,7 @@ export interface AttributionReplayRunItem {
 }
 
 export interface AttributionReplayListQuery extends PageRequestParams {
+  compareGroupId?: string;
   projectId: string;
   runState?: AttributionReplayRunState;
   runType?: string;

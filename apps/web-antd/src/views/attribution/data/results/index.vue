@@ -27,6 +27,7 @@ import {
   ATTRIBUTION_MODEL_OPTIONS,
   attributionBasisMeta,
   attributionResultMeta,
+  attributionSourceMeta,
   CALLBACK_STATUS_OPTIONS,
   callbackStatusMeta,
   configVersionLabel,
@@ -36,6 +37,7 @@ import {
 import ReplayBatchDrawer from './ReplayBatchDrawer.vue';
 import ReplayCreateModal from './ReplayCreateModal.vue';
 import ResultDetailDrawer from './ResultDetailDrawer.vue';
+import SourceFusionDrawer from './SourceFusionDrawer.vue';
 
 const { loadProjectOptions, projectId, projectSelectOptions } =
   useAttributionProject();
@@ -46,6 +48,7 @@ const activeEventId = ref('');
 const exporting = ref(false);
 const replayOpen = ref(false);
 const batchOpen = ref(false);
+const sourceOpen = ref(false);
 
 const spanClass = 'col-span-12 md:col-span-6 xl:col-span-4 2xl:col-span-3';
 
@@ -219,6 +222,12 @@ const gridOptions: VxeGridProps<AttributionResultItem> = {
       title: '归因依据',
     },
     {
+      field: 'attributionSource',
+      minWidth: 120,
+      slots: { default: 'attributionSource' },
+      title: '归因来源',
+    },
+    {
       minWidth: 145,
       slots: { default: 'attributionResult' },
       title: '归因结果',
@@ -372,6 +381,9 @@ onMounted(initProjectFilter);
     <div class="results-page">
       <div class="page-head">
         <div class="page-actions">
+          <Button :disabled="!projectId" @click="sourceOpen = true">
+            多源融合规则
+          </Button>
           <Button :disabled="!projectId" @click="batchOpen = true">重算批次</Button>
           <Button :disabled="!projectId" type="primary" @click="replayOpen = true">
             发起再归因
@@ -422,6 +434,11 @@ onMounted(initProjectFilter);
             {{ row.touchPath?.length }} 个触点
           </div>
         </template>
+        <template #attributionSource="{ row }">
+          <Tag :color="attributionSourceMeta(row.attributionSource).color">
+            {{ attributionSourceMeta(row.attributionSource).label }}
+          </Tag>
+        </template>
         <template #attributionResult="{ row }">
           <Tag :color="attributionResultMeta(row).color">
             {{ attributionResultMeta(row).label }}
@@ -468,6 +485,10 @@ onMounted(initProjectFilter);
       />
       <ReplayBatchDrawer
         v-model:open="batchOpen"
+        :project-id="projectId"
+      />
+      <SourceFusionDrawer
+        v-model:open="sourceOpen"
         :project-id="projectId"
       />
     </div>
