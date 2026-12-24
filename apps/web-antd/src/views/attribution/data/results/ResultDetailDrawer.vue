@@ -7,7 +7,8 @@ import type {
 
 import { computed, ref, watch } from 'vue';
 
-import { Button, Drawer, Empty, Spin, Tag } from 'ant-design-vue';
+import { Button, Drawer, Spin, Tag } from 'ant-design-vue';
+import AppEmptyState from '#/components/app-empty-state/AppEmptyState.vue';
 
 import { attributionDataApi } from '../../api';
 import CallbackLogDetailDrawer from '../callbacks/CallbackLogDetailDrawer.vue';
@@ -307,7 +308,7 @@ const historyDiff = computed(() => {
 </script>
 
 <template>
-  <Drawer v-model:open="visible" :width="760" title="归因详情">
+  <Drawer v-model:open="visible" :width="880" title="归因详情">
     <Spin :spinning="loading">
       <div v-if="detail" class="result-detail">
         <div class="detail-hero">
@@ -736,16 +737,16 @@ const historyDiff = computed(() => {
               </div>
             </div>
           </div>
-          <Empty
+          <AppEmptyState
             v-else
-            :image-style="{ height: '44px' }"
+            image-height="44px"
             description="暂无回传记录"
           />
         </section>
       </div>
-      <Empty
+      <AppEmptyState
         v-else-if="!loading"
-        :image-style="{ height: '60px' }"
+        image-height="60px"
         description="暂无归因详情"
       />
     </Spin>
@@ -1072,7 +1073,7 @@ const historyDiff = computed(() => {
 .snapshot-legacy-note {
   padding: 7px 9px;
   margin-bottom: 8px;
-  font-size: 10px;
+  font-size: 11px;
   color: #b45309;
   background: #fff7e8;
   border: 1px solid #f5d9a6;
@@ -1099,7 +1100,7 @@ const historyDiff = computed(() => {
 }
 
 .history-diff-table th {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: hsl(var(--muted-foreground));
   background: hsl(var(--muted) / 35%);
@@ -1150,7 +1151,7 @@ const historyDiff = computed(() => {
 
 .history-time {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1159,7 +1160,7 @@ const historyDiff = computed(() => {
   flex-wrap: wrap;
   gap: 5px 12px;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1193,7 +1194,7 @@ const historyDiff = computed(() => {
   flex: none;
   width: 18px;
   height: 18px;
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 650;
   color: hsl(var(--primary-foreground, 0 0% 100%));
   background: hsl(var(--primary));
@@ -1227,19 +1228,19 @@ const historyDiff = computed(() => {
 }
 
 .touch-path-head strong {
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--foreground));
 }
 
 .touch-time {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
 .touch-dims {
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.45;
   color: hsl(var(--muted-foreground));
   word-break: break-all;
@@ -1250,7 +1251,7 @@ const historyDiff = computed(() => {
   gap: 8px;
   align-items: center;
   margin-top: 6px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1275,7 +1276,7 @@ const historyDiff = computed(() => {
 
 .touch-foot {
   margin-top: 2px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1290,7 +1291,7 @@ const historyDiff = computed(() => {
 .snapshot-legacy-note {
   padding: 7px 9px;
   margin-bottom: 8px;
-  font-size: 10px;
+  font-size: 11px;
   color: #b45309;
   background: #fff7e8;
   border: 1px solid #f5d9a6;
@@ -1317,7 +1318,7 @@ const historyDiff = computed(() => {
 }
 
 .history-diff-table th {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: hsl(var(--muted-foreground));
   background: hsl(var(--muted) / 35%);
@@ -1368,7 +1369,7 @@ const historyDiff = computed(() => {
 
 .history-time {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1377,7 +1378,7 @@ const historyDiff = computed(() => {
   flex-wrap: wrap;
   gap: 5px 12px;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1411,7 +1412,7 @@ const historyDiff = computed(() => {
   flex: none;
   width: 18px;
   height: 18px;
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 650;
   color: hsl(var(--primary-foreground, 0 0% 100%));
   background: hsl(var(--primary));
@@ -1445,19 +1446,19 @@ const historyDiff = computed(() => {
 }
 
 .touch-path-head strong {
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--foreground));
 }
 
 .touch-time {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
 .touch-dims {
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.45;
   color: hsl(var(--muted-foreground));
   word-break: break-all;
@@ -1468,7 +1469,7 @@ const historyDiff = computed(() => {
   gap: 8px;
   align-items: center;
   margin-top: 6px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1493,7 +1494,7 @@ const historyDiff = computed(() => {
 
 .touch-foot {
   margin-top: 2px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 

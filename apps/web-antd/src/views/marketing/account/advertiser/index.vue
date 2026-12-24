@@ -786,6 +786,8 @@ async function loadAgentData(platform: string) {
         <Switch
           v-if="row.advertiserRole === 'advertiser'"
           :checked="row.hourlyState === 1"
+          :checked-children="$t('common.enable')"
+          :un-checked-children="$t('common.disable')"
           @click="handlerHourlyState(row)"
         />
         <span v-else>-</span>
@@ -854,7 +856,11 @@ async function loadAgentData(platform: string) {
         </Dropdown>
       </template>
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch
+          :checked="row.status === 1"
+          :checked-children="$t('common.enable')"
+          :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
 
       <template #toolbar-tools>

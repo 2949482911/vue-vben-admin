@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   Drawer,
-  Empty,
   Input,
   InputNumber,
   message,
@@ -21,6 +20,7 @@ import {
   Tabs,
   Tag,
 } from 'ant-design-vue';
+import AppEmptyState from '#/components/app-empty-state/AppEmptyState.vue';
 
 import { attributionSourceApi } from '#/api/core/attribution_source';
 
@@ -368,7 +368,7 @@ watch(
 </script>
 
 <template>
-  <Drawer :open="open" :width="900" title="多源融合规则" @close="close">
+  <Drawer :open="open" :width="920" title="多源融合规则" @close="close">
     <div class="source-drawer">
       <div class="source-notice">
         多源融合仅保存来源规则与 eventId/clickId/requestId/userUid 关联证据，不复制归因结果或事件明细；归因来源按项目规则优先级（整数越小越高）与去重键/窗口实时解析；平台自有与自然量为内置来源，证据接入仅支持 MMP / 三方回传。来源标签统一：PLATFORM=平台自有、MMP=MMP、NATURAL=自然量、THIRD_PARTY=三方回传。
@@ -492,9 +492,9 @@ watch(
                   </div>
                 </div>
               </div>
-              <Empty
+              <AppEmptyState
                 v-else-if="!rulesLoading"
-                :image-style="{ height: '52px' }"
+                image-height="52px"
                 description="当前项目暂无来源规则，将使用默认来源优先级"
               />
             </Spin>
@@ -668,9 +668,9 @@ watch(
                   </tbody>
                 </table>
               </div>
-              <Empty
+              <AppEmptyState
                 v-else-if="!evidenceLoading"
-                :image-style="{ height: '48px' }"
+                image-height="48px"
                 description="暂无来源证据"
               />
             </Spin>
@@ -724,7 +724,7 @@ watch(
   }
 
   span {
-    font-size: 10px;
+    font-size: 11px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -757,7 +757,7 @@ watch(
   }
 
   span {
-    font-size: 10px;
+    font-size: 11px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -849,7 +849,7 @@ watch(
 
 .hint {
   margin-top: 8px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   color: hsl(var(--muted-foreground));
 }
@@ -900,7 +900,7 @@ watch(
 
   span {
     display: block;
-    font-size: 9.5px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 
@@ -929,7 +929,7 @@ watch(
 }
 
 .count-text {
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -956,7 +956,7 @@ watch(
   }
 
   th {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: hsl(var(--muted-foreground));
     background: hsl(var(--muted) / 45%);
@@ -978,7 +978,7 @@ watch(
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 @media (max-width: 720px) {

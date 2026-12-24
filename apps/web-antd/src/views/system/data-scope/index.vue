@@ -168,7 +168,10 @@ onMounted(() => {
   <Page>
     <Grid>
       <template #status="{ row }">
-        <Switch :checked="row.status == 1" @click="handlerState(row)" />
+        <Switch :checked="row.status == 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
 
       <template #type="{ row }">

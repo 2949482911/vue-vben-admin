@@ -148,7 +148,10 @@ function pageReload() {
   <Page>
     <Grid>
       <template #status="{ row }">
-        <Switch :checked="row.status == 1" @change="handlerState(row)"/>
+        <Switch :checked="row.status == 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @change="handlerState(row)"/>
       </template>
 
       <template #isSystem="{ row }">

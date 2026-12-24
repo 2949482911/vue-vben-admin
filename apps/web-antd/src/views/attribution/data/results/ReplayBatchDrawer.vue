@@ -11,12 +11,12 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import {
   Button,
   Drawer,
-  Empty,
   Input,
   Select,
   Spin,
   Tag,
 } from 'ant-design-vue';
+import AppEmptyState from '#/components/app-empty-state/AppEmptyState.vue';
 
 import { attributionDataApi } from '../../api';
 import { callbackStatusMeta, displayId } from '../../utils/display';
@@ -400,9 +400,9 @@ onBeforeUnmount(stopComparePolling);
             </tbody>
           </table>
         </div>
-        <Empty
+        <AppEmptyState
           v-else
-          :image-style="{ height: '48px' }"
+          image-height="48px"
           description="当前批次暂无变更明细"
         />
       </Spin>
@@ -501,9 +501,9 @@ onBeforeUnmount(stopComparePolling);
             </tbody>
           </table>
         </div>
-        <Empty
+        <AppEmptyState
           v-else
-          :image-style="{ height: '48px' }"
+          image-height="48px"
           description="对比组暂无模型 run"
         />
       </Spin>
@@ -602,7 +602,7 @@ onBeforeUnmount(stopComparePolling);
             </tbody>
           </table>
         </div>
-        <Empty v-else :image-style="{ height: '48px' }" description="暂无重算批次" />
+        <AppEmptyState v-else image-height="48px" description="暂无重算批次" />
         <div v-if="total > pageSize" class="batch-pager">
           <Button :disabled="page <= 1" size="small" @click="changePage(-1)">上一页</Button>
           <span>共 {{ total }} 条 · 第 {{ page }} 页</span>
@@ -659,7 +659,7 @@ onBeforeUnmount(stopComparePolling);
 }
 
 .batch-table th {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: hsl(var(--muted-foreground));
   background: hsl(var(--muted) / 35%);
@@ -671,13 +671,13 @@ onBeforeUnmount(stopComparePolling);
 
 .batch-table .sub {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
 .batch-table .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .batch-table .t-bold {
@@ -716,7 +716,7 @@ onBeforeUnmount(stopComparePolling);
   max-width: 180px;
   margin-top: 3px;
   overflow: hidden;
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--destructive));
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -773,7 +773,7 @@ onBeforeUnmount(stopComparePolling);
 }
 
 .changes-head span {
-  font-size: 10px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 

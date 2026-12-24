@@ -71,29 +71,48 @@ const ASSET_ICONS: Record<string, any> = {
   title_package: AppstoreOutlined,
 };
 
+const reuseAssetCodes = computed(() => {
+  const codes = new Set<string>();
+  for (const label of planData.value?.labels ?? []) {
+    for (const code of label.reuseStrategyAssets ?? []) {
+      if (code) codes.add(String(code));
+    }
+  }
+  return codes;
+});
+
 const assetCards = computed(() =>
   (planData.value?.supportedAssets ?? []).map((asset) => ({
     ...asset,
     count: planData.value?.totals?.[asset.code] ?? 0,
     icon: ASSET_ICONS[asset.code] ?? AppstoreOutlined,
+    reused: reuseAssetCodes.value.has(asset.code),
   })),
 );
 
 const labelRows = computed(() =>
   (planData.value?.labels ?? []).map((label) => {
+    const reusedCodes = new Set(
+      (label.reuseStrategyAssets ?? []).map((code) => String(code)),
+    );
     const conditions = (planData.value?.supportedAssets ?? []).map((asset) => {
-      const count = Number(label.counts?.[asset.code] ?? 0);
+      const reused = reusedCodes.has(asset.code);
+      const count = reused ? 0 : Number(label.counts?.[asset.code] ?? 0);
       return {
         ...asset,
         count,
-        ok: asset.required ? count > 0 : true,
+        ok: reused || (asset.required ? count > 0 : true),
+        reused,
       };
     });
     const okCount = conditions.filter((condition) => condition.ok).length;
     return {
       ...label,
       conditions,
-      hitCount: conditions.reduce((sum, condition) => sum + condition.count, 0),
+      hitCount: conditions.reduce(
+        (sum, condition) => sum + (condition.reused ? 0 : condition.count),
+        0,
+      ),
       okCount,
       percent: conditions.length
         ? Math.round((okCount / conditions.length) * 100)
@@ -278,7 +297,10 @@ const [Drawer, drawerApi] = useVbenDrawer({
                       {{ asset.required ? '必填' : '可选' }}
                     </Tag>
                   </template>
-                  <Statistic :value="asset.count" suffix="项" />
+                  <Tag v-if="asset.reused" :bordered="false" color="purple">
+                    复用策略组
+                  </Tag>
+                  <Statistic v-else :value="asset.count" suffix="项" />
                   <Typography.Text
                     type="secondary"
                     class="mt-3 block text-xs"
@@ -322,7 +344,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
                         :percent="row.percent"
                         :show-info="false"
                         :stroke-color="
-                          row.blockers.length ? '#faad14' : '#52c41a'
+                          row.blockers.length
+                            ? 'hsl(var(--warning))'
+                            : 'hsl(var(--success))'
                         "
                         class="min-w-[160px] flex-1"
                         size="small"
@@ -352,7 +376,11 @@ const [Drawer, drawerApi] = useVbenDrawer({
                       >
                         <CheckCircleOutlined v-if="condition.ok" />
                         <ExclamationCircleOutlined v-else />
-                        {{ condition.label }} · {{ condition.count }}
+                        {{
+                          condition.reused
+                            ? `${condition.label} · 复用策略组`
+                            : `${condition.label} · ${condition.count}`
+                        }}
                       </Tag>
                     </div>
 

@@ -17,6 +17,8 @@ import { Page } from '@vben/common-ui';
 import { Button, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 
 import { attributionDataApi } from '../../api';
 import { notifyExportTask } from '../../utils/exportTask';
@@ -77,7 +79,7 @@ const formOptions: VbenFormProps = {
       componentProps: { allowClear: true, placeholder: '批次 runId（留空查当前）' },
       fieldName: 'runId',
       formItemClass: spanClass,
-      label: 'runId',
+      label: '批次 runId',
     },
     {
       component: 'Select',
@@ -117,21 +119,21 @@ const formOptions: VbenFormProps = {
       componentProps: { allowClear: true, placeholder: '计划 ID' },
       fieldName: 'campaignId',
       formItemClass: spanClass,
-      label: 'campaignId',
+      label: '计划 ID',
     },
     {
       component: 'Input',
       componentProps: { allowClear: true, placeholder: '广告 ID' },
       fieldName: 'adgroupId',
       formItemClass: spanClass,
-      label: 'adgroupId',
+      label: '广告 ID',
     },
     {
       component: 'Input',
       componentProps: { allowClear: true, placeholder: '素材 ID' },
       fieldName: 'materialId',
       formItemClass: spanClass,
-      label: 'materialId',
+      label: '素材 ID',
     },
     {
       component: 'Select',
@@ -188,10 +190,19 @@ const formOptions: VbenFormProps = {
 
 const gridOptions: VxeGridProps<AttributionResultItem> = {
   border: true,
+  emptyText: '暂无归因结果，请调整筛选条件或时间范围',
   height: 'auto',
   keepSource: true,
+  pagerConfig: {
+    currentPage: 1,
+    enabled: true,
+    pageSize: 20,
+    pageSizes: [20, 50, 100],
+    total: 0,
+  },
+  rowConfig: { isHover: true },
   showOverflow: false,
-  pagerConfig: { enabled: true, pageSize: 20 },
+  stripe: true,
   toolbarConfig: {
     custom: true,
     export: false,
@@ -377,10 +388,16 @@ onMounted(initProjectFilter);
 </script>
 
 <template>
-  <Page content-class="p-5">
+  <Page auto-content-height content-class="p-5">
     <div class="results-page">
-      <div class="page-head">
-        <div class="page-actions">
+      <AppPageHeader
+        description="查看当前或历史批次归因结果、触点依据与归因来源；支持筛选、导出、发起再归因及并行模型对比。"
+        title="归因结果"
+      >
+        <template #actions>
+          <Button :loading="exporting" :disabled="!projectId" @click="exportResults">
+            导出结果 CSV
+          </Button>
           <Button :disabled="!projectId" @click="sourceOpen = true">
             多源融合规则
           </Button>
@@ -388,15 +405,13 @@ onMounted(initProjectFilter);
           <Button :disabled="!projectId" type="primary" @click="replayOpen = true">
             发起再归因
           </Button>
-          <Button :loading="exporting" :disabled="!projectId" @click="exportResults">
-            导出结果 CSV
-          </Button>
-        </div>
-      </div>
+        </template>
+      </AppPageHeader>
 
       <AttributionKpiCards :summary="summary" />
 
-      <Grid>
+      <div class="results-grid">
+        <Grid>
         <template #event="{ row }">
           <div class="table-primary">
             {{ row.eventName }}
@@ -421,9 +436,10 @@ onMounted(initProjectFilter);
           </div>
         </template>
         <template #basis="{ row }">
-          <Tag :color="attributionBasisMeta(row.attributionBasis).color">
-            {{ attributionBasisMeta(row.attributionBasis).label }}
-          </Tag>
+          <AppStatusTag
+            :color="attributionBasisMeta(row.attributionBasis).color"
+            :label="attributionBasisMeta(row.attributionBasis).label"
+          />
           <div v-if="row.exposureId" class="table-sub mono">
             exposure {{ displayId(row.exposureId) }}
           </div>
@@ -435,14 +451,16 @@ onMounted(initProjectFilter);
           </div>
         </template>
         <template #attributionSource="{ row }">
-          <Tag :color="attributionSourceMeta(row.attributionSource).color">
-            {{ attributionSourceMeta(row.attributionSource).label }}
-          </Tag>
+          <AppStatusTag
+            :color="attributionSourceMeta(row.attributionSource).color"
+            :label="attributionSourceMeta(row.attributionSource).label"
+          />
         </template>
         <template #attributionResult="{ row }">
-          <Tag :color="attributionResultMeta(row).color">
-            {{ attributionResultMeta(row).label }}
-          </Tag>
+          <AppStatusTag
+            :color="attributionResultMeta(row).color"
+            :label="attributionResultMeta(row).label"
+          />
           <div class="table-sub">{{ attributionResultMeta(row).sub }}</div>
         </template>
         <template #match="{ row }">
@@ -462,16 +480,19 @@ onMounted(initProjectFilter);
           <span class="mono">{{ row.runId ?? '—' }}</span>
         </template>
         <template #current="{ row }">
-          <Tag :color="row.isCurrent ? 'green' : 'default'">
-            {{ row.isCurrent ? '当前 ✓' : '历史版本' }}
-          </Tag>
+          <AppStatusTag
+            :label="row.isCurrent ? '当前版本' : '历史版本'"
+            :tone="row.isCurrent ? 'success' : 'neutral'"
+          />
         </template>
         <template #callback="{ row }">
-          <Tag :color="callbackStatusMeta(row.callbackStatus).color">
-            {{ callbackStatusMeta(row.callbackStatus).label }}
-          </Tag>
+          <AppStatusTag
+            :color="callbackStatusMeta(row.callbackStatus).color"
+            :label="callbackStatusMeta(row.callbackStatus).label"
+          />
         </template>
-      </Grid>
+        </Grid>
+      </div>
 
       <ResultDetailDrawer
         v-model:open="detailOpen"
@@ -499,29 +520,14 @@ onMounted(initProjectFilter);
 .results-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
   min-height: 0;
 }
 
-.page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.page-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-
-  h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-  }
+.results-grid {
+  flex: 1;
+  min-height: 0;
 }
 
 .table-primary {
@@ -530,12 +536,12 @@ onMounted(initProjectFilter);
 
 .table-sub {
   margin-top: 3px;
-  font-size: 12px;
+  font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 11px;
 }
 </style>

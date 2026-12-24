@@ -25,6 +25,8 @@ import dayjs from 'dayjs';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { reportApi } from '#/api/core/marketing';
 import { attributionReconcileApi } from '#/api/core/attribution_reconcile';
+import AppFilterCard from '#/components/app-filter-card/AppFilterCard.vue';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
 
 import { useAttributionProject } from '../composables/useAttributionProject';
 
@@ -705,9 +707,17 @@ void loadProjectOptions();
 </script>
 
 <template>
-  <Page auto-content-height>
+  <Page auto-content-height content-class="p-5">
     <div class="reconcile-page">
-      <Card :bordered="false" class="filter-card">
+      <AppPageHeader
+        description="复用广告效果数据内置指标实时对比媒体自报消耗 / 点击 / 曝光与我方点击 / 曝光 / 归因事件 / 回传结果；不维护独立对账接口、不对账事实表与日快照。"
+        title="媒体对账"
+      >
+        <template #actions>
+        </template>
+      </AppPageHeader>
+
+      <AppFilterCard>
         <div class="filter-row">
           <Select
             v-model:value="projectId"
@@ -747,7 +757,7 @@ void loadProjectOptions();
             导出对账（Excel）
           </Button>
         </div>
-      </Card>
+      </AppFilterCard>
 
       <Spin :spinning="loading">
         <div v-if="items.length > 0" class="result-body">
@@ -1057,7 +1067,7 @@ void loadProjectOptions();
   }
 
   small {
-    font-size: 10px;
+    font-size: 10.5px;
     line-height: 1.45;
     color: hsl(var(--muted-foreground));
   }
@@ -1113,7 +1123,7 @@ void loadProjectOptions();
 
   .table-tip {
     margin-left: 0;
-    font-size: 10px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -1147,7 +1157,7 @@ void loadProjectOptions();
 }
 
 .rate-sub {
-  font-size: 10px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1178,14 +1188,14 @@ void loadProjectOptions();
   height: auto;
   padding: 1px 6px;
   margin-inline-end: 0;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.5;
   white-space: normal;
 }
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 10.5px;
 }
 
 .empty-card :deep(.ant-card-body) {
@@ -1217,7 +1227,7 @@ void loadProjectOptions();
 
   p {
     margin: 0;
-    font-size: 10px;
+    font-size: 10.5px;
   }
 }
 
@@ -1239,7 +1249,7 @@ void loadProjectOptions();
   }
 
   span {
-    font-size: 10px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -1264,7 +1274,7 @@ void loadProjectOptions();
 
   p {
     margin: 2px 0 0;
-    font-size: 10px;
+    font-size: 10.5px;
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
   }
@@ -1306,7 +1316,7 @@ void loadProjectOptions();
 .legend-foot {
   padding-top: 9px;
   margin-top: 10px;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.55;
   color: hsl(var(--muted-foreground));
   border-top: 1px dashed hsl(var(--border));

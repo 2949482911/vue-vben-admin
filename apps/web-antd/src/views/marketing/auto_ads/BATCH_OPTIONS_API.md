@@ -33,9 +33,9 @@ Content-Type: application/json
 
 | type | 行为 |
 |---|---|
-| `enable` | `task_status=enabled`，按任务 `runSetting` 重算 `next_execute_time` |
-| `disable` | `task_status=paused` |
-| `delete` | 逻辑删除 `del=9`，`task_status=archived`，列表不再返回 |
+| `enable` | `status=1`（启用），按任务 `runSetting` 重算 `next_execute_time` |
+| `disable` | `status=9`（停用） |
+| `delete` | 逻辑删除 `del=9`，`status=9`，列表不再返回 |
 
 响应：`void` + 全局包装
 

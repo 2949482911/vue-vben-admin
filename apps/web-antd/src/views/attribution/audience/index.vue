@@ -5,13 +5,16 @@ import type {
   AudienceTaskItem,
 } from '#/api/models/attribution_audience';
 
-import { ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Input, Select, Tabs, Tag } from 'ant-design-vue';
+import { Button, Input, Select, Tabs, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import AppFilterCard from '#/components/app-filter-card/AppFilterCard.vue';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 import { attributionAudienceApi } from '#/api/core/attribution_audience';
 
 import { useAttributionProject } from '../composables/useAttributionProject';
@@ -325,13 +328,38 @@ const [TaskGrid, taskGridApi] = useVbenVxeGrid({
   gridOptions: taskGridOptions,
 });
 
+function gridReady(api: any) {
+  return typeof api?.grid?.commitProxy === 'function';
+}
+
+async function reloadGridWhenReady(api: any, retries = 10) {
+  await nextTick();
+  const attempt = () => {
+    if (gridReady(api)) {
+      void api.reload();
+      return;
+    }
+    if (retries > 0) {
+      setTimeout(() => {
+        retries -= 1;
+        attempt();
+      }, 50);
+    }
+  };
+  attempt();
+}
+
 function reloadAudiences() {
-  audienceGridApi.reload();
+  if (gridReady(audienceGridApi)) {
+    void audienceGridApi.reload();
+  }
   void loadAudienceOptions();
 }
 
 function reloadTasks() {
-  taskGridApi.reload();
+  if (gridReady(taskGridApi)) {
+    void taskGridApi.reload();
+  }
 }
 
 function openCreate() {
@@ -358,50 +386,65 @@ function openExport(row: AttributionAudienceItem) {
 
 function onAudienceSaved() {
   reloadAudiences();
-  taskGridApi.reload();
+  reloadTasks();
 }
 
 function onExportSubmitted() {
-  taskGridApi.reload();
+  reloadTasks();
 }
 
-watch(
-  projectId,
-  (pid) => {
-    if (!pid) return;
-    taskAudienceId.value = undefined;
-    void loadAudienceOptions();
-    audienceGridApi.reload();
-    taskGridApi.reload();
-  },
-  { immediate: true },
-);
+let lastProjectId = '';
 
-watch(taskAudienceId, () => {
-  if (projectId.value) taskGridApi.reload();
+async function handleProjectChange(pid?: string) {
+  if (!pid || pid === lastProjectId) return;
+  lastProjectId = pid;
+  taskAudienceId.value = undefined;
+  void loadAudienceOptions();
+  await reloadGridWhenReady(audienceGridApi);
+  if (activeTab.value === 'tasks') {
+    await reloadGridWhenReady(taskGridApi);
+  }
+}
+
+watch(projectId, (pid) => {
+  void handleProjectChange(pid);
 });
 
-void loadProjectOptions();
+watch(taskAudienceId, () => {
+  if (projectId.value) reloadTasks();
+});
+
+watch(activeTab, (tab) => {
+  if (tab === 'tasks' && projectId.value) {
+    void reloadGridWhenReady(taskGridApi);
+  }
+});
+
+onMounted(async () => {
+  await loadProjectOptions();
+  if (projectId.value) {
+    await handleProjectChange(projectId.value);
+  }
+});
 </script>
 
 <template>
   <Page auto-content-height content-class="p-5">
     <div class="audience-page">
-      <div class="page-head">
-        <div>
-          <h2>人群包 / 用户人群</h2>
-          <p>规则化圈选用户并生成设备标识 OSS TXT，用于媒体人群同步与内部 holdout 对照。</p>
-        </div>
-        <div class="page-actions">
+      <AppPageHeader
+        description="规则化圈选用户并生成设备标识 OSS TXT，用于媒体人群同步与内部 holdout 对照。"
+        title="人群包 / 用户人群"
+      >
+        <template #actions>
           <Button type="primary" @click="openCreate">+ 新建人群包</Button>
-        </div>
-      </div>
+        </template>
+      </AppPageHeader>
 
       <div class="audience-notice">
         可引用用户分析已保存模板（复用用户分析条件），也可手动筛选；数据库只存规则 / 模板引用快照 / 版本 / 覆盖统计 / 同步元数据，不存成员或设备信息；导出 / 同步时才按规则实时解析设备标识并生成 OSS TXT（treatment 上传媒体，control 仅内部 OSS、不上传媒体）。本页仅对接 <code>attribution/audience</code>，不混用媒体侧 audience_package。
       </div>
 
-      <Card :bordered="false" class="filter-card">
+      <AppFilterCard>
         <div class="filter-row">
           <Select
             v-model:value="projectId"
@@ -432,7 +475,7 @@ void loadProjectOptions();
           />
           <Button @click="reloadAudiences">搜索</Button>
         </div>
-      </Card>
+      </AppFilterCard>
 
       <div class="audience-tabs">
         <Tabs v-model:active-key="activeTab" class="audience-tabs-inner">
@@ -449,9 +492,10 @@ void loadProjectOptions();
                   <Tag color="blue">v{{ row.currentVersion ?? 1 }}</Tag>
                 </template>
                 <template #rule="{ row }">
-                  <Tag :color="ruleModeLabel(row.rule).isTemplate ? 'purple' : 'default'">
-                    {{ ruleModeLabel(row.rule).isTemplate ? '模板' : '手动' }}
-                  </Tag>
+                  <AppStatusTag
+                    :label="ruleModeLabel(row.rule).isTemplate ? '模板' : '手动'"
+                    :tone="ruleModeLabel(row.rule).isTemplate ? 'purple' : 'neutral'"
+                  />
                   <div class="table-sub" :title="ruleModeLabel(row.rule).text">
                     {{ ruleModeLabel(row.rule).text }}
                   </div>
@@ -463,9 +507,10 @@ void loadProjectOptions();
                   {{ refreshPolicyLabel(row.refreshPolicy) }}
                 </template>
                 <template #status="{ row }">
-                  <Tag :color="row.status === 1 ? 'green' : 'default'">
-                    {{ row.status === 1 ? '启用' : '停用' }}
-                  </Tag>
+                  <AppStatusTag
+                    :label="row.status === 1 ? '启用' : '停用'"
+                    :tone="row.status === 1 ? 'success' : 'neutral'"
+                  />
                 </template>
                 <template #updateTime="{ row }">
                   {{ prettyTime(row.updateTime || row.createTime) }}
@@ -628,7 +673,7 @@ void loadProjectOptions();
 
 .audience-notice code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 10.5px;
 }
 
 .filter-card {
@@ -743,7 +788,7 @@ void loadProjectOptions();
 
 .sync-warning {
   display: inline-block;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.45;
   color: hsl(32 95% 38%);
   white-space: normal;
@@ -767,7 +812,7 @@ void loadProjectOptions();
   display: flex;
   gap: 6px;
   max-width: 320px;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.45;
 }
 

@@ -3,7 +3,7 @@
  * AI 智能托管 — 决策详情（审核台抽屉内容）
  *
  * 纯展示组件，全部由 ant-design-vue 组件实现（Flex / Space / Typography / Alert /
- * Descriptions / Timeline / Tag / Spin / Empty），不写自定义样式。
+ * List / Timeline / Tag / Collapse / Spin / Empty），不写自定义样式。
  * 审批动作由使用方（HostingReviewConsole）在抽屉 footer 中承载。
  */
 import type { HostingAudit, HostingDecision } from "#/api/models/ai_hosting";
@@ -27,9 +27,12 @@ import {
 import {
   Alert,
   Col,
-  Descriptions,
+  Collapse,
+  CollapsePanel,
   Empty,
   Flex,
+  List,
+  ListItem,
   Row,
   Space,
   Spin,
@@ -290,7 +293,22 @@ const EVIDENCE_LABEL: Record<string, string> = {
   aiAction: "AI 动作",
   aiParams: "AI 参数",
   aiConfidence: "AI 置信度",
-  aiThinking: "AI 思考"
+  aiThinking: "AI 思考",
+  platform_account_id: "账户 ID",
+  campaign_id: "计划 ID",
+  campaignName: "计划名称",
+  advertiserName: "广告主",
+  advertiser_id: "广告主 ID",
+  adgroup_id: "广告组 ID",
+  adgroupName: "广告组名称",
+  promotion_id: "广告 ID",
+  promotionName: "广告名称",
+  projectId: "项目 ID",
+  AdCost: "消耗",
+  AdShow: "曝光",
+  AdClick: "点击",
+  AdPayRoi: "支付 ROI",
+  AdConvertAppCustom: "应用转化"
 };
 
 function evidenceLabel(key: string): string {
@@ -335,6 +353,302 @@ function evidenceLong(evidence?: Record<string, any>) {
     ([, v]) => String(v).length > EVIDENCE_LONG_LEN
   );
 }
+
+// ==================== AI 审核留痕：结构化展示 ====================
+
+interface AiReasonView {
+  /** 是否模型不可用/解析失败降级转人工 */
+  fallback: boolean;
+  title: string;
+  detail: string;
+  raw: string;
+  requestId?: string;
+  guardNote?: string;
+}
+
+/** 从模型返回的错误文本里提取 JSON error.message 和 request_id */
+function extractModelError(text: string): { message: string; requestId?: string } {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    return { message: "" };
+  }
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1));
+    const error = parsed?.error ?? parsed;
+    const message = String(error?.message ?? error?.msg ?? parsed?.message ?? "");
+    const requestId = message.match(/request_id[:：]\s*([\w-]+)/i)?.[1];
+    return { message, requestId };
+  } catch {
+    return { message: "" };
+  }
+}
+
+/** 常见模型错误 → 可读中文；未知错误保留原文（截断） */
+function translateModelError(message: string): string {
+  const msg = message.trim();
+  if (!msg) {
+    return "模型调用失败，系统已转人工处理。";
+  }
+  if (/insufficient[\s_-]*balance/i.test(msg)) {
+    return "模型账户余额不足";
+  }
+  if (/invalid.*api.*key/i.test(msg)) {
+    return "模型 API Key 无效";
+  }
+  if (/rate\s*limit/i.test(msg)) {
+    return "模型请求频率超限";
+  }
+  if (/timeout|timed\s*out/i.test(msg)) {
+    return "模型响应超时";
+  }
+  if (/network|connect/i.test(msg)) {
+    return "模型服务连接失败";
+  }
+  return msg.length > 100 ? `${msg.slice(0, 100)}…` : msg;
+}
+
+/** 把 AI 原因（可能混有 JSON / 护栏后缀）解析为可读结构 */
+function parseAiReason(text?: string): AiReasonView {
+  const rawText = String(text ?? "").trim();
+  if (!rawText) {
+    return { fallback: false, title: "", detail: "", raw: "" };
+  }
+
+  let main = rawText;
+  let guardNote = "";
+  const sep = rawText.lastIndexOf(" | ");
+  if (sep > 0) {
+    const tail = rawText.slice(sep + 3).trim();
+    if (tail.length <= 60) {
+      guardNote = tail;
+      main = rawText.slice(0, sep).trim();
+    }
+  }
+
+  const fallback =
+    /AI\s*审核不可用|降级转人工|AI\s*无输出|AI\s*输出解析失败/i.test(main);
+  if (!fallback) {
+    return {
+      fallback: false,
+      title: "AI 审核意见",
+      detail: rawText,
+      raw: main,
+      guardNote
+    };
+  }
+
+  const { message, requestId } = extractModelError(main);
+  const detail = translateModelError(message);
+  return {
+    fallback: true,
+    title: "AI 审核不可用，已降级转人工",
+    detail: requestId ? `${detail}（request_id: ${requestId}）` : detail,
+    raw: main,
+    requestId,
+    guardNote
+  };
+}
+
+const aiReasonView = computed(() => parseAiReason(props.decision?.aiReason));
+
+function isAiAudit(audit: HostingAudit): boolean {
+  return (
+    audit.auditorType?.toUpperCase() === "AI" ||
+    /AI.*顾问/i.test(audit.auditorName || "")
+  );
+}
+
+function aiAuditInfo(audit: HostingAudit): AiReasonView {
+  const text = audit.evidence?.aiReason ?? audit.reason ?? "";
+  return parseAiReason(String(text));
+}
+
+function auditTagLabel(audit: HostingAudit): string {
+  if (isAiAudit(audit) && aiAuditInfo(audit).fallback) {
+    return "AI 不可用 · 转人工";
+  }
+  return AUDIT_CONCLUSION_MAP[audit.conclusion || ""] || audit.conclusion || "-";
+}
+
+function auditTagColor(audit: HostingAudit): string {
+  if (isAiAudit(audit) && aiAuditInfo(audit).fallback) {
+    return "orange";
+  }
+  return AUDIT_CONCLUSION_COLOR[audit.conclusion || ""] || "default";
+}
+
+function auditLineColor(audit: HostingAudit): string {
+  if (isAiAudit(audit) && aiAuditInfo(audit).fallback) {
+    return "orange";
+  }
+  return auditColor(audit.conclusion);
+}
+
+function auditDotTone(audit: HostingAudit): string {
+  if (isAiAudit(audit) && aiAuditInfo(audit).fallback) {
+    return "human";
+  }
+  return auditTone(audit.conclusion);
+}
+
+// 结构化展示 evidence：AI 判定 / 数据依据 / 关联对象
+type AiDecisionItem = { key: string; label: string; value: string; color?: string };
+
+const AI_DECISION_KEYS = new Set([
+  "aiAction",
+  "aiConfidence",
+  "aiExecute",
+  "aiParams",
+  "aiRiskLevel"
+]);
+
+const AI_CONTEXT_KEYS = new Set([
+  "adgroup_id",
+  "adgroupName",
+  "advertiser_id",
+  "advertiserName",
+  "campaign_id",
+  "campaignName",
+  "platform_account_id",
+  "projectId",
+  "promotion_id",
+  "promotionName",
+  "taskId"
+]);
+
+const AI_METRIC_LABEL: Record<string, string> = {
+  AdCost: "消耗",
+  AdShow: "曝光",
+  AdClick: "点击",
+  AdPayRoi: "支付 ROI",
+  AdConvertAppCustom: "应用转化"
+};
+
+function isContextEvidence(key: string): boolean {
+  return (
+    AI_CONTEXT_KEYS.has(key) ||
+    /(?:^|_)(?:id|name)$/i.test(key) ||
+    /(?:Id|Name)$/.test(key)
+  );
+}
+
+function isPrimitiveValue(value: unknown): boolean {
+  return (
+    value !== null &&
+    value !== undefined &&
+    !Array.isArray(value) &&
+    typeof value !== "object"
+  );
+}
+
+function formatEvidenceValue(value: unknown): string {
+  if (typeof value === "boolean") {
+    return value ? "是" : "否";
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+  }
+  return String(value ?? "");
+}
+
+function aiEvidenceLabel(key: string): string {
+  const label =
+    EVIDENCE_LABEL[key] ??
+    AI_METRIC_LABEL[key] ??
+    key.replace(/^Ad/, "").replace(/([A-Z])/g, " $1").trim();
+  return label || key;
+}
+
+function aiDecisionItems(evidence?: Record<string, any>): AiDecisionItem[] {
+  const e = evidence ?? {};
+  const items: AiDecisionItem[] = [];
+  if (e.aiExecute !== undefined && e.aiExecute !== null) {
+    items.push({
+      key: "aiExecute",
+      label: "可自动执行",
+      value: e.aiExecute ? "是" : "否",
+      color: e.aiExecute ? "green" : "orange"
+    });
+  }
+  if (e.aiAction) {
+    items.push({
+      key: "aiAction",
+      label: "AI 动作",
+      value: ACTION_TYPE_MAP[e.aiAction] ?? String(e.aiAction),
+      color: "blue"
+    });
+  }
+  if (e.aiRiskLevel) {
+    items.push({
+      key: "aiRiskLevel",
+      label: "AI 风险",
+      value: RISK_LEVEL_MAP[e.aiRiskLevel]?.label ?? String(e.aiRiskLevel),
+      color: RISK_LEVEL_MAP[e.aiRiskLevel]?.color ?? "default"
+    });
+  }
+  if (e.aiConfidence !== undefined && e.aiConfidence !== null) {
+    const confidence = Number(e.aiConfidence);
+    items.push({
+      key: "aiConfidence",
+      label: "AI 置信度",
+      value: Number.isFinite(confidence)
+        ? `${Math.round(confidence * 100)}%`
+        : String(e.aiConfidence)
+    });
+  }
+  if (e.aiParams && typeof e.aiParams === "object" && Object.keys(e.aiParams).length > 0) {
+    items.push({
+      key: "aiParams",
+      label: "AI 参数",
+      value: JSON.stringify(e.aiParams)
+    });
+  }
+  return items;
+}
+
+function aiMetricItems(evidence?: Record<string, any>) {
+  return evidenceEntries(evidence)
+    .filter(
+      ([key, value]) =>
+        !AI_DECISION_KEYS.has(key) &&
+        key !== "aiReason" &&
+        key !== "aiThinking" &&
+        !isContextEvidence(key) &&
+        isPrimitiveValue(value)
+    )
+    .map(([key, value]) => ({
+      key,
+      label: aiEvidenceLabel(key),
+      value: formatEvidenceValue(value)
+    }));
+}
+
+function aiContextItems(evidence?: Record<string, any>) {
+  return evidenceEntries(evidence)
+    .filter(
+      ([key, value]) => isContextEvidence(key) && isPrimitiveValue(value)
+    )
+    .map(([key, value]) => ({
+      key,
+      label: aiEvidenceLabel(key),
+      value: formatEvidenceValue(value)
+    }));
+}
+
+function aiThinking(evidence?: Record<string, any>): string {
+  return evidence?.aiThinking ? String(evidence.aiThinking) : "";
+}
+
+const execResultEntries = computed(() =>
+  Object.entries(props.decision?.execResult ?? {}).map(([key, value]) => ({
+    key,
+    value:
+      value !== null && typeof value === "object"
+        ? JSON.stringify(value)
+        : String(value ?? "-")
+  }))
+);
 </script>
 
 <template>
@@ -478,17 +792,21 @@ function evidenceLong(evidence?: Record<string, any>) {
     <Alert
       v-if="decision.aiReason"
       show-icon
-      type="success"
-      :message="decision.aiReason"
+      :type="aiReasonView.fallback ? 'warning' : 'info'"
+      :message="aiReasonView.fallback ? aiReasonView.title : 'AI 审核意见'"
+      :description="
+        aiReasonView.fallback ? aiReasonView.detail : decision.aiReason
+      "
     />
 
     <!-- ==================== AI 思考 ==================== -->
-    <Flex v-if="decision.aiThinking" vertical :gap="8">
-      <Typography.Title :level="5" class="section-title">AI 思考</Typography.Title>
-      <Typography.Paragraph class="ai-thinking">
-        {{ decision.aiThinking }}
-      </Typography.Paragraph>
-    </Flex>
+    <Collapse v-if="decision.aiThinking" ghost size="small">
+      <CollapsePanel key="thinking" header="查看 AI 思考过程">
+        <Typography.Paragraph class="ai-thinking">
+          {{ decision.aiThinking }}
+        </Typography.Paragraph>
+      </CollapsePanel>
+    </Collapse>
 
     <!-- ==================== 拒绝原因 ==================== -->
     <Alert
@@ -506,17 +824,20 @@ function evidenceLong(evidence?: Record<string, any>) {
           <Timeline.Item
             v-for="(audit, index) in audits"
             :key="audit.id ?? index"
-            :color="auditColor(audit.conclusion)"
+            :color="auditLineColor(audit)"
           >
             <template #dot>
               <span
                 class="audit-dot"
-                :class="`audit-dot--${auditTone(audit.conclusion)}`"
+                :class="`audit-dot--${auditDotTone(audit)}`"
               >
                 <component :is="auditIcon(audit.conclusion)" />
               </span>
             </template>
-            <div class="audit-card">
+            <div
+              class="audit-card"
+              :class="{ 'audit-card--ai': isAiAudit(audit) }"
+            >
               <div class="audit-card__head">
                 <Space :size="8" wrap>
                   <Tag
@@ -525,7 +846,7 @@ function evidenceLong(evidence?: Record<string, any>) {
                   >
                     {{ AUDITOR_TYPE_MAP[audit.auditorType || ""] || audit.auditorType || "-" }}
                   </Tag>
-                  <Typography.Text strong>
+                  <Typography.Text :strong="!isAiAudit(audit)">
                     {{ audit.auditorName || "-" }}
                   </Typography.Text>
                 </Space>
@@ -534,45 +855,149 @@ function evidenceLong(evidence?: Record<string, any>) {
                 </Typography.Text>
               </div>
 
-              <Tag
-                :bordered="false"
-                :color="AUDIT_CONCLUSION_COLOR[audit.conclusion || ''] || 'default'"
-              >
-                {{ AUDIT_CONCLUSION_MAP[audit.conclusion || ""] || audit.conclusion || "-" }}
+              <Tag :bordered="false" :color="auditTagColor(audit)">
+                {{ auditTagLabel(audit) }}
               </Tag>
 
-              <Typography.Text
-                v-if="audit.reason"
-                class="audit-reason"
-                type="secondary"
-              >
-                {{ audit.reason }}
-              </Typography.Text>
+              <template v-if="isAiAudit(audit)">
+                <Alert
+                  v-if="!decision.aiReason && aiAuditInfo(audit).raw"
+                  show-icon
+                  :type="aiAuditInfo(audit).fallback ? 'warning' : 'info'"
+                  :message="aiAuditInfo(audit).title"
+                  :description="aiAuditInfo(audit).detail"
+                />
 
-              <div
-                v-if="evidenceShort(audit.evidence).length"
-                class="audit-evidence"
-              >
-                <Tag
-                  v-for="[key, val] in evidenceShort(audit.evidence)"
-                  :key="key"
-                  :bordered="false"
-                  :color="evidenceTone(key, val)"
+                <Flex
+                  v-if="aiDecisionItems(audit.evidence).length"
+                  class="ai-evidence-block"
+                  vertical
+                  :gap="6"
                 >
-                  {{ evidenceLabel(key) }} {{ val }}
-                </Tag>
-              </div>
+                  <Typography.Text class="ai-evidence-label" type="secondary">
+                    AI 判定
+                  </Typography.Text>
+                  <Flex wrap="wrap" :gap="6">
+                    <Tag
+                      v-for="item in aiDecisionItems(audit.evidence)"
+                      :key="item.key"
+                      :bordered="false"
+                      :color="item.color"
+                      class="ai-evidence-tag"
+                    >
+                      {{ item.label }}：{{ item.value }}
+                    </Tag>
+                  </Flex>
+                </Flex>
 
-              <div
-                v-for="[key, val] in evidenceLong(audit.evidence)"
-                :key="key"
-                class="audit-evidence-row"
-              >
-                <span class="audit-evidence-row__k">
-                  {{ evidenceLabel(key) }}
-                </span>
-                <span class="audit-evidence-row__v">{{ val }}</span>
-              </div>
+                <Flex
+                  v-if="aiMetricItems(audit.evidence).length"
+                  class="ai-evidence-block"
+                  vertical
+                  :gap="6"
+                >
+                  <Typography.Text class="ai-evidence-label" type="secondary">
+                    数据依据
+                  </Typography.Text>
+                  <Flex wrap="wrap" :gap="6">
+                    <Tag
+                      v-for="item in aiMetricItems(audit.evidence)"
+                      :key="item.key"
+                      :bordered="false"
+                      color="blue"
+                      class="ai-evidence-tag"
+                    >
+                      {{ item.label }} {{ item.value }}
+                    </Tag>
+                  </Flex>
+                </Flex>
+
+                <Flex
+                  v-if="aiContextItems(audit.evidence).length"
+                  class="ai-evidence-block"
+                  vertical
+                  :gap="4"
+                >
+                  <Typography.Text class="ai-evidence-label" type="secondary">
+                    关联对象
+                  </Typography.Text>
+                  <Flex
+                    v-for="item in aiContextItems(audit.evidence)"
+                    :key="item.key"
+                    class="ai-context-row"
+                    align="start"
+                    :gap="8"
+                  >
+                    <Typography.Text class="ai-context-key" type="secondary">
+                      {{ item.label }}
+                    </Typography.Text>
+                    <Typography.Text class="ai-context-value">
+                      {{ item.value }}
+                    </Typography.Text>
+                  </Flex>
+                </Flex>
+
+                <Collapse
+                  v-if="aiThinking(audit.evidence)"
+                  class="audit-collapse"
+                  ghost
+                  size="small"
+                >
+                  <CollapsePanel key="thinking" header="查看 AI 思考过程">
+                    <Typography.Paragraph class="ai-thinking">
+                      {{ aiThinking(audit.evidence) }}
+                    </Typography.Paragraph>
+                  </CollapsePanel>
+                </Collapse>
+
+                <Collapse
+                  v-if="aiAuditInfo(audit).fallback && aiAuditInfo(audit).raw"
+                  class="audit-collapse"
+                  ghost
+                  size="small"
+                >
+                  <CollapsePanel key="raw" header="查看模型原始返回">
+                    <Typography.Paragraph class="ai-raw">
+                      {{ aiAuditInfo(audit).raw }}
+                    </Typography.Paragraph>
+                  </CollapsePanel>
+                </Collapse>
+              </template>
+
+              <template v-else>
+                <Typography.Text
+                  v-if="audit.reason"
+                  class="audit-reason"
+                  type="secondary"
+                >
+                  {{ audit.reason }}
+                </Typography.Text>
+
+                <div
+                  v-if="evidenceShort(audit.evidence).length"
+                  class="audit-evidence"
+                >
+                  <Tag
+                    v-for="[key, val] in evidenceShort(audit.evidence)"
+                    :key="key"
+                    :bordered="false"
+                    :color="evidenceTone(key, val)"
+                  >
+                    {{ evidenceLabel(key) }} {{ val }}
+                  </Tag>
+                </div>
+
+                <div
+                  v-for="[key, val] in evidenceLong(audit.evidence)"
+                  :key="key"
+                  class="audit-evidence-row"
+                >
+                  <span class="audit-evidence-row__k">
+                    {{ evidenceLabel(key) }}
+                  </span>
+                  <span class="audit-evidence-row__v">{{ val }}</span>
+                </div>
+              </template>
             </div>
           </Timeline.Item>
         </Timeline>
@@ -596,15 +1021,20 @@ function evidenceLong(evidence?: Record<string, any>) {
         :type="isQuotaBlocked(decision.errorMsg) ? 'warning' : 'error'"
         :message="decision.errorMsg"
       />
-      <Descriptions v-else bordered :column="1" size="small">
-        <Descriptions.Item
-          v-for="(val, key) in decision.execResult"
-          :key="key"
-          :label="String(key)"
-        >
-          {{ val }}
-        </Descriptions.Item>
-      </Descriptions>
+      <List v-else :data-source="execResultEntries" size="small">
+        <template #renderItem="{ item }">
+          <ListItem>
+            <Flex align="start" :gap="8">
+              <Typography.Text class="exec-result-key" type="secondary">
+                {{ item.key }}
+              </Typography.Text>
+              <Typography.Text class="exec-result-value">
+                {{ item.value }}
+              </Typography.Text>
+            </Flex>
+          </ListItem>
+        </template>
+      </List>
     </Flex>
   </Flex>
 </template>
@@ -732,6 +1162,73 @@ function evidenceLong(evidence?: Record<string, any>) {
 .audit-evidence-row__v {
   color: hsl(var(--foreground));
   word-break: break-word;
+}
+
+/* AI 审核留痕：标签 / 文本块，不使用表格 */
+.ai-evidence-block {
+  margin-top: 10px;
+}
+
+.ai-evidence-label {
+  font-size: 12px;
+}
+
+.ai-evidence-tag {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.ai-context-row {
+  width: 100%;
+}
+
+.ai-context-key {
+  flex: none;
+  min-width: 60px;
+  font-size: 12px;
+}
+
+.ai-context-value {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.exec-result-key {
+  flex: none;
+  min-width: 120px;
+}
+
+.exec-result-value {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.audit-collapse {
+  margin-top: 6px;
+
+  :deep(.ant-collapse-header) {
+    padding: 4px 0 !important;
+  }
+
+  :deep(.ant-collapse-content-box) {
+    padding: 4px 0 0 !important;
+  }
+}
+
+.ai-raw {
+  padding: 8px 10px;
+  margin: 0;
+  overflow-x: auto;
+  color: hsl(var(--muted-foreground));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: break-word;
+  white-space: pre-wrap;
+  background: hsl(var(--muted) / 45%);
+  border-radius: 6px;
 }
 
 /* AI 思考：保留分步换行 */

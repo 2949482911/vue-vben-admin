@@ -203,7 +203,10 @@ async function handleBatchDisable() {
       </template>
 
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="toggleStatus(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="toggleStatus(row)" />
       </template>
 
       <template #action="{ row }">

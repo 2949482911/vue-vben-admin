@@ -9,9 +9,12 @@ import { ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Modal, message, Select, Tag } from 'ant-design-vue';
+import { Button, Modal, message, Select } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import AppFilterCard from '#/components/app-filter-card/AppFilterCard.vue';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 import { attributionAudienceApi } from '#/api/core/attribution_audience';
 import { attributionExperimentApi } from '#/api/core/attribution_experiment';
 
@@ -274,23 +277,22 @@ void loadProjectOptions();
 <template>
   <Page auto-content-height content-class="p-5">
     <div class="experiment-page">
-      <div class="page-head">
-        <div>
-          <h2>增量实验</h2>
-          <p>holdout 分组实验：只控制 treatment/control 分组导出、计量周期与结果冻结，不操作媒体广告。</p>
-        </div>
-        <div class="page-actions">
+      <AppPageHeader
+        description="holdout 分组实验：只控制 treatment/control 分组导出、计量周期与结果冻结，不操作媒体广告。"
+        title="增量实验"
+      >
+        <template #actions>
           <Button :disabled="!projectId" type="primary" @click="openCreate">
             + 新建实验
           </Button>
-        </div>
-      </div>
+        </template>
+      </AppPageHeader>
 
       <div class="experiment-notice">
         实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算仍由现有自动任务 / AI 托管负责；实验只控制分组导出（treatment 上传媒体 / control 不上传）、计量周期与结果冻结；不存成员 / 设备快照；实验结果通过现有报表接口实时聚合。样本不足（INSUFFICIENT_SAMPLE）时不给出自动放量建议。
       </div>
 
-      <Card :bordered="false" class="filter-card">
+      <AppFilterCard>
         <div class="filter-row">
           <Select
             v-model:value="projectId"
@@ -310,7 +312,7 @@ void loadProjectOptions();
           />
           <Button @click="reloadExperiments">查询</Button>
         </div>
-      </Card>
+      </AppFilterCard>
 
       <div class="experiment-grid">
         <Grid>
@@ -342,7 +344,10 @@ void loadProjectOptions();
             </div>
           </template>
           <template #status="{ row }">
-            <Tag :color="statusMeta(row.status).color">{{ statusMeta(row.status).label }}</Tag>
+            <AppStatusTag
+              :color="statusMeta(row.status).color"
+              :label="statusMeta(row.status).label"
+            />
             <div v-if="row.audienceSyncTaskId" class="table-sub">
               分组任务 {{ row.audienceSyncTaskId }}
             </div>
@@ -503,7 +508,7 @@ void loadProjectOptions();
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 10.5px;
 }
 
 .num-text {

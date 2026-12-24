@@ -12,9 +12,11 @@ import { ref } from 'vue';
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
-import { Button, Drawer, Empty, Spin, Switch, Tag } from 'ant-design-vue';
+import { Button, Drawer, Empty, message, Modal, Spin, Switch } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 import { attributionConfigApi } from '#/api/core/attribution';
 import { BatchOptionsType, TABLE_COMMON_COLUMNS } from '#/constants/locales';
 import { trimStringEdges } from '#/views/attribution/utils/form';
@@ -114,12 +116,25 @@ async function handlerState(row: AttributionConfigItem) {
   pageReload();
 }
 
-async function handlerDelete(row: AttributionConfigItem) {
+function handlerDelete(row: AttributionConfigItem) {
+  if (!row.id) return;
+  Modal.confirm({
+    content: `删除后该配置及版本历史将不可用，确认删除「${row.name || row.id}」？`,
+    okButtonProps: { danger: true },
+    okText: '确认删除',
+    title: '删除归因配置',
+    onOk: () => executeDelete(row),
+  });
+}
+
+async function executeDelete(row: AttributionConfigItem) {
+  if (!row.id) return;
   await attributionConfigApi.fetchBatchOptions({
-    targetIds: [row.id!],
+    targetIds: [row.id],
     type: BatchOptionsType.Delete,
     values: {},
   });
+  message.success('删除成功');
   pageReload();
 }
 
@@ -149,6 +164,9 @@ const formOptions: VbenFormProps = {
 
 const gridOptions: VxeGridProps<AttributionConfigItem> = {
   border: true,
+  emptyText: '暂无归因配置',
+  rowConfig: { isHover: true },
+  stripe: true,
   checkboxConfig: {
     highlight: true,
     labelField: 'id',
@@ -241,7 +259,13 @@ const gridOptions: VxeGridProps<AttributionConfigItem> = {
     ...(TABLE_COMMON_COLUMNS as any),
   ],
   keepSource: true,
-  pagerConfig: {},
+  pagerConfig: {
+    currentPage: 1,
+    enabled: true,
+    pageSize: 20,
+    pageSizes: [20, 50, 100],
+    total: 0,
+  },
   height: 'auto',
   proxyConfig: {
     ajax: {
@@ -265,24 +289,41 @@ function pageReload() {
 </script>
 
 <template>
-  <Page>
-    <Grid>
-      <template #isDefault="{ row }">
-        <Tag :color="row.isDefault ? 'blue' : 'default'">
-          {{ row.isDefault ? $t('common.yes') : $t('common.no') }}
-        </Tag>
-      </template>
+  <Page auto-content-height content-class="p-5">
+    <div class="config-page">
+      <AppPageHeader
+        description="配置归因模型、曝光归因、回溯/回传窗口与自动再归因；配置变更保留版本历史，默认生效版本用于实时归因。"
+        title="归因配置"
+      >
+        <template #actions>
+          <Button type="primary" @click="() => openCreateDrawer()">
+            新建配置
+          </Button>
+        </template>
+      </AppPageHeader>
+      <div class="config-grid">
+        <Grid>
+          <template #isDefault="{ row }">
+            <AppStatusTag
+              :label="row.isDefault ? '默认' : '普通'"
+              :tone="row.isDefault ? 'info' : 'neutral'"
+            />
+          </template>
 
-      <template #attributionModel="{ row }">
-        <Tag>{{ getAttributionModelLabel(row.attributionModel) }}</Tag>
-      </template>
+          <template #attributionModel="{ row }">
+            <AppStatusTag
+              :label="getAttributionModelLabel(row.attributionModel)"
+              tone="purple"
+            />
+          </template>
 
-      <template #viewThrough="{ row }">
-        <Tag :color="row.viewThroughEnabled ? 'green' : 'default'">
-          {{ row.viewThroughEnabled ? '开启' : '关闭' }}
-        </Tag>
-        <div class="trigger-sub">{{ channelPolicyLabel(row.viewThroughChannelPolicy) }}</div>
-      </template>
+          <template #viewThrough="{ row }">
+            <AppStatusTag
+              :label="row.viewThroughEnabled ? '开启' : '关闭'"
+              :tone="row.viewThroughEnabled ? 'success' : 'neutral'"
+            />
+            <div class="trigger-sub">{{ channelPolicyLabel(row.viewThroughChannelPolicy) }}</div>
+          </template>
 
       <template #multiTouch="{ row }">
         <span class="weight-text">{{ multiTouchText(row.multiTouchWeights) }}</span>
@@ -297,9 +338,10 @@ function pageReload() {
       </template>
 
       <template #autoReplay="{ row }">
-        <Tag :color="row.autoReplayEnabled ? 'green' : 'default'">
-          {{ row.autoReplayEnabled ? '开启' : '关闭' }}
-        </Tag>
+        <AppStatusTag
+          :label="row.autoReplayEnabled ? '开启' : '关闭'"
+          :tone="row.autoReplayEnabled ? 'success' : 'neutral'"
+        />
         <div v-if="row.autoReplayEnabled" class="trigger-sub">
           {{ triggerLabels(row.autoReplayTriggers) }}
         </div>
@@ -315,20 +357,17 @@ function pageReload() {
         </Button>
       </template>
 
-      <template #toolbar-tools>
-        <Button type="primary" @click="() => openCreateDrawer()">
-          {{ $t('common.create') }}
-        </Button>
-      </template>
-    </Grid>
-    <CreateDrawer @page-reload="pageReload" />
-    <Drawer v-model:open="versionOpen" :title="versionTitle" :width="760">
+      <template #toolbar-tools></template>
+        </Grid>
+      </div>
+      <CreateDrawer @page-reload="pageReload" />
+      <Drawer v-model:open="versionOpen" :title="versionTitle" :width="760">
       <Spin :spinning="versionLoading">
         <div v-if="versions.length" class="version-list">
           <div v-for="item in versions" :key="String(item.id)" class="version-card">
             <div class="version-head">
               <strong>v{{ item.configVersion ?? '—' }} · {{ item.name || '—' }}</strong>
-              <Tag v-if="item.isDefault" color="blue">默认</Tag>
+              <AppStatusTag v-if="item.isDefault" label="默认" tone="info" />
             </div>
             <div class="version-grid">
               <span>模型 <b>{{ getAttributionModelLabel(item.attributionModel || '') }}</b></span>
@@ -345,11 +384,25 @@ function pageReload() {
         </div>
         <Empty v-else :image-style="{ height: '48px' }" description="暂无配置版本" />
       </Spin>
-    </Drawer>
+      </Drawer>
+    </div>
   </Page>
 </template>
 
 <style scoped lang="scss">
+.config-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.config-grid {
+  flex: 1;
+  min-height: 0;
+}
+
 .weight-text {
   font-size: 11px;
   color: hsl(var(--muted-foreground));
@@ -358,7 +411,7 @@ function pageReload() {
 
 .trigger-sub {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 .version-list {

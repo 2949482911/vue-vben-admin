@@ -1,9 +1,4 @@
-import type {
-  AutoTaskItem,
-  AutoTaskQuery,
-  AutoTaskStats,
-  AutoTaskStatus,
-} from './types';
+import type { AutoTaskItem, AutoTaskQuery } from './types';
 
 import type {
   AutoProxyAdsTaskItem,
@@ -13,18 +8,17 @@ import type {
 import { autoProxyAdsApi } from '#/api/core';
 
 export const AUTO_TASK_STATUS_META: Record<
-  AutoTaskStatus,
+  number,
   { color: string; label: string }
 > = {
-  archived: { color: 'default', label: '已归档' },
-  draft: { color: 'default', label: '草稿' },
-  enabled: { color: 'green', label: '启用中' },
-  paused: { color: 'orange', label: '已暂停' },
+  1: { color: 'green', label: '启用' },
+  9: { color: 'default', label: '停用' },
 };
 
-export const AUTO_TASK_STATUS_OPTIONS = Object.entries(
-  AUTO_TASK_STATUS_META,
-).map(([value, meta]) => ({ label: meta.label, value }));
+export const AUTO_TASK_STATUS_OPTIONS = [
+  { label: '启用', value: 1 },
+  { label: '停用', value: 9 },
+];
 
 export const LAST_EXECUTE_STATUS_META: Record<
   string,
@@ -35,7 +29,6 @@ export const LAST_EXECUTE_STATUS_META: Record<
   partial: { color: 'orange', label: '部分成功' },
   running: { color: 'blue', label: '执行中' },
   success: { color: 'green', label: '成功' },
-  waiting_approval: { color: 'orange', label: '待审批' },
 };
 
 export const PLATFORM_MODE_OPTIONS = [
@@ -161,7 +154,7 @@ function mapTaskItem(item: AutoProxyAdsTaskItem): AutoTaskItem {
     remark: item.remark,
     runSetting: item.runSetting,
     scheduleText: formatRunSetting(item.runSetting),
-    status: (item.taskStatus as AutoTaskStatus) || 'draft',
+    status: item.status === 9 ? 9 : 1,
     tagIds: (item.labelIds ?? []).map((id) => String(id)),
     tags: item.labelNames?.length
       ? item.labelNames
@@ -180,33 +173,11 @@ export async function queryAutoTasks(query: AutoTaskQuery) {
     pageSize: query.pageSize,
     platform: query.platform,
     platformMode: query.platformMode,
-    taskStatus: query.status,
+    status: query.status,
   });
   const items = (res?.items ?? []).map(mapTaskItem);
   return {
     items,
     total: res?.total ?? items.length,
-  };
-}
-
-export async function fetchAutoTaskStats(): Promise<AutoTaskStats> {
-  const res: AutoProxyAdsTaskListResult = await autoProxyAdsApi.fetchTaskList({
-    page: 1,
-    pageSize: 1000,
-  });
-  if (res?.summary) {
-    return {
-      draftCount: res.summary.draftCount ?? 0,
-      enabledCount: res.summary.enabledCount ?? 0,
-      pausedCount: res.summary.pausedCount ?? 0,
-      totalCount: res.summary.totalCount ?? res.total ?? 0,
-    };
-  }
-  const items = res?.items ?? [];
-  return {
-    draftCount: items.filter((item) => item.taskStatus === 'draft').length,
-    enabledCount: items.filter((item) => item.taskStatus === 'enabled').length,
-    pausedCount: items.filter((item) => item.taskStatus === 'paused').length,
-    totalCount: res?.total ?? items.length,
   };
 }

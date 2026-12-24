@@ -381,6 +381,8 @@ function confirmBatchDelete() {
             <Switch
               size="small"
               :checked="row.status === 1"
+              :checked-children="$t('common.enable')"
+              :un-checked-children="$t('common.disable')"
               @click.stop="toggleTypeStatus(row)"
             />
           </template>

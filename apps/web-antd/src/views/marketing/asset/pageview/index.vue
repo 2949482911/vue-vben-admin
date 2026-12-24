@@ -18,6 +18,7 @@ import { useAccountLabelOptions } from "#/views/marketing/account/label/useAccou
 import BatchLabelModal from "../components/BatchLabelModal.vue";
 import CreateLoadingPage from "./createLoadingPage.vue";
 import LandingPageAddressList from "./LandingPageAddressList.vue";
+import { $t } from "../../../../../../../packages/locales/src";
 
 const { labelNamesOf, loadLabelOptions } = useAccountLabelOptions();
 
@@ -202,7 +203,10 @@ function openBatchLabel() {
         <LabelList :labels="labelNamesOf(row.labelIds)" />
       </template>
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
       <template #action="{ row }">
         <Button type="link" @click="openModal(row)"> 编辑</Button>

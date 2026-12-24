@@ -28,15 +28,18 @@ const assetDefinition = MEDIA_ASSET_DEFINITIONS.find(
 </script>
 
 <template>
-  <AssetCardShell :asset="asset">
+  <AssetCardShell :asset="asset" :reuse="config.mode === 'reuse'">
     <FormItem label="选择方式">
       <RadioGroup v-model:value="config.mode">
         <Radio value="manual">手动选择</Radio>
         <Radio value="tag">标签匹配</Radio>
+        <Radio value="reuse">复用策略组</Radio>
       </RadioGroup>
     </FormItem>
 
-    <FormItem v-if="config.mode === 'manual'" label="选择资产">
+    <template v-if="config.mode !== 'reuse'">
+    <template v-if="config.mode === 'manual'">
+    <FormItem label="选择资产">
       <Select
         v-model:value="config.manual"
         mode="multiple"
@@ -46,6 +49,7 @@ const assetDefinition = MEDIA_ASSET_DEFINITIONS.find(
         show-search
       />
     </FormItem>
+    </template>
 
     <template v-else>
       <FormItem label="匹配标签">
@@ -92,5 +96,6 @@ const assetDefinition = MEDIA_ASSET_DEFINITIONS.find(
     <Typography.Text type="secondary" class="mt-3 block text-xs">
       {{ assetDefinition?.hint }}
     </Typography.Text>
+    </template>
   </AssetCardShell>
 </template>

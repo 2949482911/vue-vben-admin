@@ -33,6 +33,20 @@ const props = withDefaults(
   },
 );
 
+const BATCH_STATUS_META: Record<
+  number,
+  {
+    badge: 'default' | 'error' | 'processing' | 'success' | 'warning';
+    label: string;
+  }
+> = {
+  1: { badge: 'default', label: '待处理' },
+  2: { badge: 'processing', label: '处理中' },
+  3: { badge: 'success', label: '执行成功' },
+  4: { badge: 'error', label: '执行失败' },
+  5: { badge: 'warning', label: '执行超时' },
+};
+
 const STATUS_META: Record<
   string,
   {
@@ -76,6 +90,21 @@ function statusMeta(status?: string) {
       label: status || '未知',
     }
   );
+}
+
+function effectiveStatusMeta(record: AutoProxyExecutionRecord) {
+  const batchStatus = Number(record.batchTaskStatus);
+  if (
+    record.batchTaskStatus !== null &&
+    record.batchTaskStatus !== undefined &&
+    BATCH_STATUS_META[batchStatus]
+  ) {
+    if (batchStatus === 3 && (record.totalAdCount ?? 0) <= 0) {
+      return { badge: 'error' as const, label: '执行失败' };
+    }
+    return BATCH_STATUS_META[batchStatus]!;
+  }
+  return statusMeta(record.detailStatus);
 }
 
 function formatExecuteTime(value?: null | string) {
@@ -271,9 +300,9 @@ defineExpose({ reload: loadFirst });
           <List.Item.Meta>
             <template #title>
               <Space :size="6" align="center" wrap>
-                <Badge :status="statusMeta(item.detailStatus).badge" />
+                <Badge :status="effectiveStatusMeta(item).badge" />
                 <span class="exec-status">
-                  {{ statusMeta(item.detailStatus).label }}
+                  {{ effectiveStatusMeta(item).label }}
                 </span>
                 <Tag v-if="item.labelName" :bordered="false" class="exec-label">
                   {{ item.labelName }}
@@ -329,10 +358,7 @@ defineExpose({ reload: loadFirst });
 
           <Space direction="vertical" align="end" class="exec-result" :size="0">
             <Typography.Text strong class="exec-ad-count">
-              +{{ item.totalAdCount ?? 0 }} 广告
-            </Typography.Text>
-            <Typography.Text type="secondary" class="text-xs">
-              {{ statusMeta(item.detailStatus).label }}
+              成功广告 {{ item.totalAdCount ?? 0 }}
             </Typography.Text>
           </Space>
         </List.Item>

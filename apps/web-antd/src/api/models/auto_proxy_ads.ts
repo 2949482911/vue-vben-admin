@@ -22,7 +22,7 @@ export interface AutoProxyAdsTaskQuery {
   pageSize?: number;
   platform?: string;
   platformMode?: string;
-  taskStatus?: string;
+  status?: number;
 }
 
 export interface AutoProxyAdsTaskItem {
@@ -45,7 +45,8 @@ export interface AutoProxyAdsTaskItem {
   projectName?: string;
   remark?: string;
   runSetting?: Record<string, any>;
-  taskStatus: 'archived' | 'draft' | 'enabled' | 'paused' | string;
+  /** 1 启用 / 9 停用 */
+  status?: number;
   updateTime?: string;
   updateUsername?: string;
 }
@@ -54,12 +55,6 @@ export interface AutoProxyAdsTaskListResult {
   items: AutoProxyAdsTaskItem[];
   page?: number;
   pageSize?: number;
-  summary?: {
-    draftCount?: number;
-    enabledCount?: number;
-    pausedCount?: number;
-    totalCount?: number;
-  };
   total: number;
 }
 
@@ -121,6 +116,8 @@ export interface AutoProxyCampaignCardLabel {
   labelName: string;
   localAssets: Record<string, AutoProxyAssetMatchResult>;
   mediaAssets: Record<string, AutoProxyAssetMatchResult>;
+  /** 编译时直接复用策略组内该类资产，不查询数据库 */
+  reuseStrategyAssets?: string[];
 }
 
 export interface AutoProxyCampaignCardResponse {
@@ -172,6 +169,8 @@ export interface AutoProxyExecutionRecordQuery {
 export interface AutoProxyExecutionRecord {
   advertiserIds?: string[];
   batchTaskId?: null | number | string;
+  /** 批创任务状态：1 待处理 / 2 处理中 / 3 完成 / 4 失败 / 5 超时 */
+  batchTaskStatus?: null | number;
   /** 资产回填后的策略组配置 JSON 地址 */
   configArea?: null | string;
   detailStatus: string;

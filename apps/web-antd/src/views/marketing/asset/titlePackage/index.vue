@@ -231,7 +231,10 @@ function handlerState(_row: TitlePackItem) {
         <LabelList :labels="labelNamesOf(row.labelIds)" />
       </template>
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
       <template #action="{ row }">
         <Button type="link" @click="handlerEdit(row)">编辑</Button>

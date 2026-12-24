@@ -70,14 +70,16 @@ watch(
 </script>
 
 <template>
-  <AssetCardShell :asset="asset">
+  <AssetCardShell :asset="asset" :reuse="config.accountMode === 'reuse'">
     <FormItem label="账户选择">
       <RadioGroup v-model:value="config.accountMode">
         <Radio value="auto">自动匹配</Radio>
         <Radio value="manual">手动选择</Radio>
+        <Radio value="reuse">复用策略组</Radio>
       </RadioGroup>
     </FormItem>
 
+    <template v-if="config.accountMode !== 'reuse'">
     <template v-if="config.accountMode === 'manual'">
       <FormItem label="选择账户">
         <Select
@@ -154,6 +156,7 @@ watch(
         show-icon
         message="自动匹配只读取账户、余额和标签数据，最终以计划卡预检结果为准。"
       />
+    </template>
     </template>
   </AssetCardShell>
 </template>

@@ -158,6 +158,7 @@ function defaultDraft(): AutoTaskDraft {
     material: {
       materialCreated: '30',
       materialDedupe: true,
+      materialMode: 'filter',
       materialFolders: [],
       materialFormat: 'all',
       materialSelected: [],
@@ -238,15 +239,17 @@ const strategySummary = computed(() =>
     : `按标签匹配 · ${formState.strategy.strategyRule === 'latest' ? '最新启用' : formState.strategy.strategyRule === 'random' ? '随机' : '最少使用'}`,
 );
 
-const accountSummary = computed(() =>
-  formState.account.accountMode === 'manual'
+const accountSummary = computed(() => {
+  if (formState.account.accountMode === 'reuse') return '复用策略组';
+  return formState.account.accountMode === 'manual'
     ? `手动 · ${formState.account.accountSelected.length} 个`
-    : `自动 · ${ACCOUNT_STRATEGY_OPTIONS.find((item) => item.value === formState.account.accountStrategy)?.label ?? '随机'} · ≤${formState.account.accountLimit}`,
-);
+    : `自动 · ${ACCOUNT_STRATEGY_OPTIONS.find((item) => item.value === formState.account.accountStrategy)?.label ?? '随机'} · ≤${formState.account.accountLimit}`;
+});
 
-const materialSummary = computed(
-  () =>
-    `${formState.material.materialFolders.length} 个文件夹 · 已选 ${formState.material.materialSelected.length} · 上限 ${formState.material.materialTotal}`,
+const materialSummary = computed(() =>
+  formState.material.materialMode === 'reuse'
+    ? '复用策略组'
+    : `${formState.material.materialFolders.length} 个文件夹 · 已选 ${formState.material.materialSelected.length} · 上限 ${formState.material.materialTotal}`,
 );
 
 const mediaSummary = computed(() => {
@@ -466,7 +469,12 @@ function buildAssetConfigs() {
         assetType: asset.code,
         ids:
           config.mode === 'manual' ? stringIds(config.manual) : [],
-        method: config.mode === 'manual' ? 'set' : 'auto',
+        method:
+          config.mode === 'reuse'
+            ? 'reuse_strategy'
+            : config.mode === 'manual'
+              ? 'set'
+              : 'auto',
       });
       continue;
     }
@@ -476,7 +484,12 @@ function buildAssetConfigs() {
     const filters: Record<string, any>[] = [];
     switch (asset.code) {
       case 'platform_advertiser': {
-        method = config.accountMode === 'manual' ? 'set' : 'auto';
+        method =
+          config.accountMode === 'reuse'
+            ? 'reuse_strategy'
+            : config.accountMode === 'manual'
+              ? 'set'
+              : 'auto';
         ids =
           config.accountMode === 'manual'
             ? stringIds(config.accountSelected)
@@ -486,7 +499,12 @@ function buildAssetConfigs() {
       case 'title_package':
       case 'loading_page':
       case 'audience_package': {
-        method = config.mode === 'manual' ? 'set' : 'auto';
+        method =
+          config.mode === 'reuse'
+            ? 'reuse_strategy'
+            : config.mode === 'manual'
+              ? 'set'
+              : 'auto';
         ids = config.mode === 'manual' ? stringIds(config.selected) : [];
         break;
       }
@@ -495,6 +513,11 @@ function buildAssetConfigs() {
         break;
       }
       case 'material': {
+        if (config.materialMode === 'reuse') {
+          method = 'reuse_strategy';
+          ids = [];
+          break;
+        }
         method = config.materialSelected.length ? 'set' : 'auto';
         ids = stringIds(config.materialSelected);
         if (config.materialFolders.length) {
@@ -653,11 +676,24 @@ function hydrateAssets(
     const filters = Array.isArray(item.filters) ? item.filters : [];
     switch (type) {
       case 'platform_advertiser': {
-        formState.account.accountMode = method === 'set' ? 'manual' : 'auto';
-        formState.account.accountSelected = ids;
+        formState.account.accountMode =
+          method === 'reuse_strategy'
+            ? 'reuse'
+            : method === 'set'
+              ? 'manual'
+              : 'auto';
+        formState.account.accountSelected =
+          formState.account.accountMode === 'manual' ? ids : [];
         break;
       }
       case 'material': {
+        if (method === 'reuse_strategy') {
+          formState.material.materialMode = 'reuse';
+          formState.material.materialSelected = [];
+          formState.material.materialFolders = [];
+          break;
+        }
+        formState.material.materialMode = 'filter';
         formState.material.materialSelected = ids;
         const albumFilter = filters.find(
           (filter: any) => filter.field === 'albumIds',
@@ -679,18 +715,36 @@ function hydrateAssets(
         break;
       }
       case 'title_package': {
-        formState.titlePackage.mode = method === 'set' ? 'manual' : 'tag';
-        formState.titlePackage.selected = ids;
+        formState.titlePackage.mode =
+          method === 'reuse_strategy'
+            ? 'reuse'
+            : method === 'set'
+              ? 'manual'
+              : 'tag';
+        formState.titlePackage.selected =
+          formState.titlePackage.mode === 'manual' ? ids : [];
         break;
       }
       case 'loading_page': {
-        formState.loadingPage.mode = method === 'set' ? 'manual' : 'tag';
-        formState.loadingPage.selected = ids;
+        formState.loadingPage.mode =
+          method === 'reuse_strategy'
+            ? 'reuse'
+            : method === 'set'
+              ? 'manual'
+              : 'tag';
+        formState.loadingPage.selected =
+          formState.loadingPage.mode === 'manual' ? ids : [];
         break;
       }
       case 'audience_package': {
-        formState.audiencePackage.mode = method === 'set' ? 'manual' : 'tag';
-        formState.audiencePackage.selected = ids;
+        formState.audiencePackage.mode =
+          method === 'reuse_strategy'
+            ? 'reuse'
+            : method === 'set'
+              ? 'manual'
+              : 'tag';
+        formState.audiencePackage.selected =
+          formState.audiencePackage.mode === 'manual' ? ids : [];
         break;
       }
       case 'strategy_group': {
@@ -711,8 +765,13 @@ function hydrateAssets(
     if (!config) {
       continue;
     }
-    config.mode = item.method === 'set' ? 'manual' : 'tag';
-    config.manual = stringIds(item.ids);
+    config.mode =
+      item.method === 'reuse_strategy'
+        ? 'reuse'
+        : item.method === 'set'
+          ? 'manual'
+          : 'tag';
+    config.manual = config.mode === 'manual' ? stringIds(item.ids) : [];
   }
 }
 
@@ -1179,7 +1238,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
             <div class="summary-note">
               <CheckCircleOutlined />
-              <span>所有资产共用同一标签池，计划卡审批后才下发。</span>
+              <span>所有资产共用同一标签池，计划卡仅预检；执行时资产到齐直接提交批创，存在 blocker 的标签跳过。</span>
             </div>
           </Card>
         </Col>
@@ -1216,10 +1275,11 @@ const [Drawer, drawerApi] = useVbenDrawer({
 }
 
 .summary-hero {
-  padding: 14px;
-  background: linear-gradient(135deg, #f0f7ff 0%, #fafcff 100%);
-  border: 1px solid #e6f4ff;
-  border-radius: 10px;
+  padding: 0 0 12px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0;
 }
 
 .summary-title {
@@ -1237,15 +1297,19 @@ const [Drawer, drawerApi] = useVbenDrawer({
 .summary-groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 0;
 }
 
 .summary-group {
-  padding: 10px 12px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
+  padding: 12px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0;
+}
+
+.summary-group:last-child {
+  border-bottom: 0;
 }
 
 .summary-group-head {
@@ -1253,18 +1317,18 @@ const [Drawer, drawerApi] = useVbenDrawer({
   gap: 7px;
   align-items: center;
   margin-bottom: 6px;
-  color: #262626;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 600;
 }
 
 .summary-group-icon {
   display: grid;
-  width: 24px;
-  height: 24px;
-  color: #1677ff;
-  background: #e6f4ff;
-  border-radius: 7px;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+  background: transparent;
+  border-radius: 0;
   place-items: center;
 }
 
@@ -1282,17 +1346,17 @@ const [Drawer, drawerApi] = useVbenDrawer({
 }
 
 .summary-row + .summary-row {
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid hsl(var(--border));
 }
 
 .summary-row span {
   flex: none;
-  color: #8c8c8c;
+  color: hsl(var(--muted-foreground));
 }
 
 .summary-row b {
   max-width: 66%;
-  color: #262626;
+  color: hsl(var(--foreground));
   font-weight: 500;
   text-align: right;
   word-break: break-word;
@@ -1302,16 +1366,19 @@ const [Drawer, drawerApi] = useVbenDrawer({
   display: flex;
   gap: 6px;
   align-items: flex-start;
-  margin-top: 12px;
-  color: #8c8c8c;
+  padding-top: 12px;
+  margin-top: 0;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   line-height: 1.5;
+  background: transparent;
+  border: 0;
 }
 
 .summary-note :deep(svg) {
   flex: none;
   margin-top: 2px;
-  color: #52c41a;
+  color: inherit;
 }
 
 @media (max-width: 1200px) {

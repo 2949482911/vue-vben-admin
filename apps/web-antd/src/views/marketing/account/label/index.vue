@@ -155,7 +155,10 @@ async function handlerState(row: LabelItem) {
   <Page content-class="p-5">
     <Grid>
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
 
       <template #action="{ row }">

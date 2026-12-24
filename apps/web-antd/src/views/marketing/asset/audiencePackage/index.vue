@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdConfig } from "./audiencePackageType";
+import { AUDIENCE_PLATFORM_OPTIONS } from "./audiencePackageType";
 
 import type { AdvertiserPageRequest } from "#/api/models/marketing";
 
@@ -18,8 +19,8 @@ import { trimObject } from "#/utils/trim";
 import { useAccountLabelOptions } from "#/views/marketing/account/label/useAccountLabelOptions";
 
 import BatchLabelModal from "../components/BatchLabelModal.vue";
-import { AUDIENCE_PLATFORM_OPTIONS } from "./audiencePackageType";
 import CreatedAudiencePackage from "./createdAudiencePackage.vue";
+import { $t } from "../../../../../../../packages/locales/src";
 
 const { labelNamesOf, loadLabelOptions } = useAccountLabelOptions();
 
@@ -245,7 +246,10 @@ function handlerState(_row: AdConfig) {
       <!--          <span v-else>媒体定向</span>-->
       <!--        </template>-->
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
       <template #action="{ row }">
         <Button type="link" @click="handlerEdit(row)">编辑</Button>

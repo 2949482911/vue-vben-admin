@@ -1,5 +1,3 @@
-export type AutoTaskStatus = "archived" | "draft" | "enabled" | "paused";
-
 export type AutoTaskTriggerMode = "manual" | "scheduled";
 
 export interface AutoTaskItem {
@@ -20,7 +18,7 @@ export interface AutoTaskItem {
   remark?: string;
   runSetting?: Record<string, any>;
   scheduleText: string;
-  status: AutoTaskStatus;
+  status: number;
   tagIds: string[];
   tags: string[];
   updatedAt?: string;
@@ -35,12 +33,6 @@ export interface AutoTaskQuery {
   pageSize?: number;
   platform?: string;
   platformMode?: string;
-  status?: AutoTaskStatus;
+  status?: number;
 }
 
-export interface AutoTaskStats {
-  draftCount: number;
-  enabledCount: number;
-  pausedCount: number;
-  totalCount: number;
-}

@@ -15,6 +15,7 @@ import {
   COMBO_PRIVILEGE_FALLBACK
 } from "./constants";
 import Create from "./create.vue";
+import { $t } from "../../../../../../packages/locales/src";
 
 const dictStore = useDictStore();
 
@@ -242,7 +243,10 @@ async function handlerState(row: MainBodyComboPageItem) {
         <Tag v-else color="default">否</Tag>
       </template>
       <template #status="{ row }">
-        <Switch :checked="row.status === 1" @click="handlerState(row)" />
+        <Switch :checked="row.status === 1"
+                :checked-children="$t('common.enable')"
+                :un-checked-children="$t('common.disable')"
+                @click="handlerState(row)" />
       </template>
       <template #action="{ row }">
         <Button type="link" @click="openDrawer(row)">编辑</Button>

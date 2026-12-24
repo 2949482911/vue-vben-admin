@@ -1,9 +1,15 @@
 <script setup lang="ts" name="AssetCardShell">
 import type { AutoProxySupportedAsset } from '#/api/models/auto_proxy_ads';
 
-import { Card, Space, Tag, Typography } from 'ant-design-vue';
+import { Alert, Card, Space, Tag, Typography } from 'ant-design-vue';
 
-defineProps<{ asset: AutoProxySupportedAsset }>();
+withDefaults(
+  defineProps<{
+    asset: AutoProxySupportedAsset;
+    reuse?: boolean;
+  }>(),
+  { reuse: false },
+);
 </script>
 
 <template>
@@ -26,5 +32,12 @@ defineProps<{ asset: AutoProxySupportedAsset }>();
       </Typography.Text>
     </template>
     <slot></slot>
+    <Alert
+      v-if="reuse"
+      class="mt-3"
+      show-icon
+      type="info"
+      message="编译时直接复用策略组内该类资产，不查询数据库。"
+    />
   </Card>
 </template>

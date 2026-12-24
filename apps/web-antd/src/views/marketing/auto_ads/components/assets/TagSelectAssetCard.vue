@@ -27,14 +27,16 @@ const config = defineModel<TagAssetConfig>('config', { required: true });
 </script>
 
 <template>
-  <AssetCardShell :asset="asset">
+  <AssetCardShell :asset="asset" :reuse="config.mode === 'reuse'">
     <FormItem label="选择方式">
       <RadioGroup v-model:value="config.mode">
         <Radio value="manual">手动选择</Radio>
         <Radio value="tag">标签匹配</Radio>
+        <Radio value="reuse">复用策略组</Radio>
       </RadioGroup>
     </FormItem>
 
+    <template v-if="config.mode !== 'reuse'">
     <FormItem v-if="config.mode === 'manual'" label="选择资产">
       <Select
         v-model:value="config.selected"
@@ -63,6 +65,7 @@ const config = defineModel<TagAssetConfig>('config', { required: true });
       <Typography.Text type="secondary" class="text-xs">
         标签精准匹配，无额外条件。
       </Typography.Text>
+    </template>
     </template>
   </AssetCardShell>
 </template>

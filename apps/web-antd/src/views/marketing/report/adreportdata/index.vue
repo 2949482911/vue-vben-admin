@@ -7,19 +7,20 @@ import { Page, useVbenDrawer, useVbenModal, VbenCountToAnimator } from "@vben/co
 import { $t } from "@vben/locales";
 
 import {
+  Alert,
   Button,
   Card,
   Col,
   Divider,
-  message,
   Row,
   Space,
-  Statistic,
-  Tag,
-  Typography
+  Statistic
 } from "ant-design-vue";
 
 import { useVbenVxeGrid, type VxeGridProps } from "#/adapter/vxe-table";
+import AppFilterCard from '#/components/app-filter-card/AppFilterCard.vue';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 import { reportApi } from "#/api";
 import {
   isDimensionColumn,
@@ -50,6 +51,7 @@ function openTemplateListModalModal() {
 const currentQueryMetric = ref<string[]>([]);
 const currentDecimalPoint = ref<number>(4);
 const activeColumnOrder = ref<string[] | undefined>(undefined);
+const queryError = ref('');
 
 // 防抖标记，避免重复请求
 let pendingRequest: any = null;
@@ -95,7 +97,7 @@ const tableFooter = ref({}); // 表尾单独存储
 
 const pager = reactive({
   currentPage: 1,
-  pageSize: 500,
+  pageSize: 100,
   total: 0
 });
 
@@ -114,6 +116,7 @@ async function init(args?: any, columnOrder?: string[]) {
 
   try {
     gridApi.setLoading(true);
+    queryError.value = '';
 
     pager.currentPage = 1;
 
@@ -162,11 +165,10 @@ async function init(args?: any, columnOrder?: string[]) {
   } catch (error: any) {
     if (error.name !== "AbortError") {
       console.error("请求失败:", error);
-      message.error(
+      queryError.value =
         error?.message === "请求超时"
           ? "查询超时，建议缩短时间范围或减少维度后重试"
-          : "查询失败，请稍后重试"
-      );
+          : "查询失败，请稍后重试";
     }
   } finally {
     gridApi.setLoading(false);
@@ -454,7 +456,7 @@ function updateCurrentPageData() {
         total: pager.total,
         currentPage: pager.currentPage,
         pageSize: pager.pageSize,
-        pageSizes: [500, 800, 1000, 2000]
+        pageSizes: [20, 50, 100, 200]
       }
     });
 
@@ -703,7 +705,7 @@ async function handleFormReset() {
       total: 0,
       currentPage: 1,
       pageSize: pager.pageSize,
-      pageSizes: [500, 800, 1000]
+      pageSizes: [20, 50, 100, 200]
     }
   });
   updateExportData();
@@ -771,6 +773,7 @@ async function openSaveTemplateModalModal() {
 const gridOptions: VxeGridProps = {
   showFooter: true,
   border: true,
+  stripe: true,
   keepSource: true,
   columns: [],
   data: [],
@@ -799,7 +802,7 @@ const gridOptions: VxeGridProps = {
     total: pager.total,
     pageSize: pager.pageSize,
     currentPage: pager.currentPage,
-    pageSizes: [500, 800, 1000, 2000]
+    pageSizes: [20, 50, 100, 200]
   },
   proxyConfig: {
     enabled: false // 确保关闭代理配置，使用手动控制
@@ -840,20 +843,14 @@ const isShowActions = ref(true);
 <template>
   <Page auto-content-height>
     <div class="flex h-full min-h-0 flex-col gap-4">
-      <!-- 命令栏：标题 / 口径 / 操作，用 Card 承载以与页面其他卡片对齐 -->
-      <Card size="small" class="shrink-0">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="flex flex-col">
-            <div class="flex text-lg font-semibold">媒体广告聚合看板</div>
-            <Typography.Text type="secondary">
-              {{
-                querySummary || "选择时间范围与维度后查询，数据为全量聚合结果"
-              }}
-            </Typography.Text>
-            <Typography.Text type="secondary" class="!text-xs">
-              提示：用户维度筛选 / 分组通过实时 SQL 作用于归因事件指标（媒体指标按账户 / 计划总口径展示，不按用户拆分）；不建聚合表 / 不复制用户数据。
-            </Typography.Text>
-          </div>
+      <AppPageHeader
+        :description="querySummary || '选择时间范围与维度后查询，数据为全量聚合结果'"
+        title="媒体广告聚合看板"
+      >
+        <template #meta>
+          <p class="report-hint">{{ '提示：用户维度筛选 / 分组通过实时 SQL 作用于归因事件指标（媒体指标按账户 / 计划总口径展示，不按用户拆分）；不建聚合表 / 不复制用户数据。' }}</p>
+        </template>
+        <template #actions>
           <Space>
             <Button @click="openPlatformMetricMapDetailModal">
               {{ $t("core.metric") }} {{ currentQueryMetric.length }}
@@ -865,11 +862,13 @@ const isShowActions = ref(true);
               {{ btnText }}
             </Button>
           </Space>
-        </div>
-      </Card>
+        </template>
+      </AppPageHeader>
+
+      <Alert v-if="queryError" :message="queryError" class="shrink-0" show-icon type="error" />
 
       <!-- 筛选命令栏：基础三项常显，高级筛选可展开，已选条件以标签回显 -->
-      <Card size="small" class="shrink-0">
+      <AppFilterCard>
         <AdReportFilterForm
           ref="filterFormRef"
           :wrapper-class="wrapperClass"
@@ -879,10 +878,10 @@ const isShowActions = ref(true);
           @submit="handleFormSubmit"
           @reset="handleFormReset"
         />
-      </Card>
+      </AppFilterCard>
 
       <!-- 指标概览带：固定四项，数据取自接口返回的合计行，不额外请求 -->
-      <Card size="small" class="shrink-0">
+      <Card :bordered="false" class="report-kpi-card shrink-0">
         <Row align="middle">
           <Col v-for="(kpi, index) in kpiList" :key="kpi.key" :span="kpiSpan">
             <div class="flex items-center gap-2">
@@ -911,30 +910,28 @@ const isShowActions = ref(true);
           <template #toolbar-tools></template>
           <!-- 平台列：中文名 + 平台色标签。取值走 column.field，兼容列名被翻译成中文 -->
           <template #platform="{ row, column }">
-            <Tag
-              :bordered="false"
+            <AppStatusTag
               :color="getPlatformColor(String(row[column.field] ?? ''))"
-            >
-              {{ getPlatformLabel(String(row[column.field] ?? '')) }}
-            </Tag>
+              :label="getPlatformLabel(String(row[column.field] ?? ''))"
+            />
           </template>
           <template #userScope="{ row, column }">
-            <Tag
-              :bordered="false"
+            <AppStatusTag
               :color="String(row[column.field]) === 'IDENTIFIED' ? 'green' : 'default'"
-            >
-              {{ userScopeValueLabel(row[column.field]) }}
-            </Tag>
+              :label="userScopeValueLabel(row[column.field])"
+            />
           </template>
           <template #userActivityTier="{ row, column }">
-            <Tag :bordered="false" :color="row[column.field] === 'HIGH' ? 'green' : row[column.field] === 'MEDIUM' ? 'blue' : 'default'">
-              {{ userActivityTierLabel(row[column.field]) }}
-            </Tag>
+            <AppStatusTag
+              :color="row[column.field] === 'HIGH' ? 'green' : row[column.field] === 'MEDIUM' ? 'blue' : 'default'"
+              :label="userActivityTierLabel(row[column.field])"
+            />
           </template>
           <template #attributionSource="{ row, column }">
-            <Tag :bordered="false" :color="attributionSourceColor(row[column.field])">
-              {{ attributionSourceValueLabel(row[column.field]) }}
-            </Tag>
+            <AppStatusTag
+              :color="attributionSourceColor(row[column.field])"
+              :label="attributionSourceValueLabel(row[column.field])"
+            />
           </template>
         </Grid>
       </div>
@@ -953,3 +950,21 @@ const isShowActions = ref(true);
     <TemplateDrawer @use-template="handleUseTemplate" type="base" />
   </Page>
 </template>
+
+<style scoped lang="scss">
+.report-hint {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: hsl(var(--muted-foreground));
+}
+
+.report-kpi-card {
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+
+  :deep(.ant-card-body) {
+    padding: 11px 13px;
+  }
+}
+</style>

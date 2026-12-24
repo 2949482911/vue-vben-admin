@@ -17,6 +17,7 @@ import {
   MenuItem,
   message,
   Modal,
+  Switch,
   Tag,
   Typography,
 } from 'ant-design-vue';
@@ -27,7 +28,6 @@ import LabelList from '#/components/label-list/LabelList.vue';
 import { TABLE_COMMON_COLUMNS } from '#/constants/locales';
 
 import {
-  AUTO_TASK_STATUS_META,
   AUTO_TASK_STATUS_OPTIONS,
   formatPlatformLabel,
   LAST_EXECUTE_STATUS_META,
@@ -64,6 +64,7 @@ const BATCH_ACTION_META: Record<
 
 /** 仅用于按钮可用态，操作时从表格选中行读取真实 ID */
 const selectedRows = ref<AutoTaskItem[]>([]);
+const statusLoadingId = ref('');
 
 const batchAvailability = computed(() => {
   const rows = selectedRows.value;
@@ -71,11 +72,9 @@ const batchAvailability = computed(() => {
   return {
     canDelete:
       hasSelection &&
-      rows.every((row) => ['draft', 'enabled', 'paused'].includes(row.status)),
-    canDisable: hasSelection && rows.every((row) => row.status === 'enabled'),
-    canEnable:
-      hasSelection &&
-      rows.every((row) => row.status === 'draft' || row.status === 'paused'),
+      rows.every((row) => row.status === 1 || row.status === 9),
+    canDisable: hasSelection && rows.every((row) => row.status === 1),
+    canEnable: hasSelection && rows.every((row) => row.status === 9),
   };
 });
 
@@ -187,7 +186,7 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
         const params = (args ?? {}) as {
           name?: string;
           platformModeKey?: string;
-          status?: string;
+          status?: number;
         };
         const [platform, platformMode] = String(
           params.platformModeKey ?? '',
@@ -198,7 +197,7 @@ const gridOptions: VxeGridProps<AutoTaskItem> = {
           pageSize: page.pageSize,
           platform: platform || undefined,
           platformMode: platformMode || undefined,
-          status: params.status as any,
+          status: params.status,
         });
       },
     },
@@ -237,6 +236,25 @@ function handlePlanEdit(task: AutoTaskItem) {
   planDrawerApi.close();
   editorApi.setData(task);
   editorApi.open();
+}
+
+async function toggleStatus(row: AutoTaskItem, checked: boolean) {
+  if (!row.id || statusLoadingId.value) return;
+  statusLoadingId.value = String(row.id);
+  try {
+    await autoProxyAdsApi.batchOptions({
+      targetIds: [String(row.id)],
+      type: checked ? 'enable' : 'disable',
+      values: {},
+    } as any);
+    message.success(checked ? '已启用' : '已停用');
+    await gridApi.reload();
+    emit('changed');
+  } catch (error: any) {
+    message.error(error?.message ?? (checked ? '启用失败' : '停用失败'));
+  } finally {
+    statusLoadingId.value = '';
+  }
 }
 
 function handleEditorSuccess() {
@@ -290,7 +308,6 @@ defineExpose({ createTask: () => openEditor() });
         <Dropdown trigger="click" placement="bottomCenter">
           <Button
             class="mr-2"
-            type="primary"
             :disabled="selectedRows.length === 0"
           >
             批量操作
@@ -319,6 +336,7 @@ defineExpose({ createTask: () => openEditor() });
             </Menu>
           </template>
         </Dropdown>
+        <Button type="primary" @click="openEditor()">+ 新建自动任务</Button>
       </template>
 
       <template #name="{ row }">
@@ -347,9 +365,13 @@ defineExpose({ createTask: () => openEditor() });
       </template>
 
       <template #status="{ row }">
-        <Tag :bordered="false" :color="AUTO_TASK_STATUS_META[row.status].color">
-          {{ AUTO_TASK_STATUS_META[row.status].label }}
-        </Tag>
+        <Switch
+          :checked="row.status === 1"
+          :loading="statusLoadingId === String(row.id)"
+          :checked-children="$t('common.enable')"
+          :un-checked-children="$t('common.disable')"
+          @change="(checked) => toggleStatus(row, Boolean(checked))"
+        />
       </template>
 
       <template #schedule="{ row }">

@@ -27,6 +27,9 @@ import dayjs from 'dayjs';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { attributionCleanRoomApi } from '#/api/core/attribution_clean_room';
+import AppFilterCard from '#/components/app-filter-card/AppFilterCard.vue';
+import AppPageHeader from '#/components/app-page-header/AppPageHeader.vue';
+import AppStatusTag from '#/components/app-status-tag/AppStatusTag.vue';
 
 import { useAttributionProject } from '../composables/useAttributionProject';
 import {
@@ -519,28 +522,25 @@ void loadProjectOptions();
 <template>
   <Page auto-content-height content-class="p-5">
     <div class="clean-room-page">
-      <div class="page-head">
-        <div>
-          <h2>Clean Room</h2>
-          <p>
-            白名单只读聚合 / 合作方哈希标识交集 / k-anonymity 最小样本阈值 / 查询审计 / Open API 治理；不输出原始设备或事件明细。
-          </p>
-        </div>
-        <div class="page-actions">
+      <AppPageHeader
+        description="白名单只读聚合 / 合作方哈希标识交集 / k-anonymity 最小样本阈值 / 查询审计 / Open API 治理；不输出原始设备或事件明细。"
+        title="Clean Room"
+      >
+        <template #actions>
           <Button :disabled="!projectId" @click="openApiOpen = true">
             Open API 客户端
           </Button>
           <Button :disabled="!projectId" @click="partnerOpen = true">
             合作方连接配置
           </Button>
-        </div>
-      </div>
+        </template>
+      </AppPageHeader>
 
       <div class="clean-room-notice">
         Clean Room 只做白名单只读聚合与可信合作方哈希交集：实时 SQL 基于 attribution_result / event_fact / user_profile 与项目 user_identity；只存合作方哈希值（仅十六进制）/配置/聚合结果与调用审计，不存原始设备数据/事件明细；hashSecret 不回显；低于 k 阈值分组/整单抑制并写入查询审计；外部 Open API 强制 scope/限流/日配额/审计。
       </div>
 
-      <Card :bordered="false" class="query-card">
+      <AppFilterCard>
         <div class="filter-grid">
           <label class="filter-field project-field">
             <span>项目 <em>*</em></span>
@@ -647,7 +647,7 @@ void loadProjectOptions();
         <div v-else class="template-hint">
           模板从后端 <code>GET attribution/clean_room/templates</code> 动态加载；仅允许白名单聚合模板。
         </div>
-      </Card>
+      </AppFilterCard>
 
       <Card :bordered="false" class="result-card">
         <div class="section-head">
@@ -656,9 +656,10 @@ void loadProjectOptions();
             <span>仅返回白名单模板聚合值（rows）；不返回原始设备或事件明细</span>
           </div>
           <div v-if="queryResult" class="result-head-meta">
-            <Tag :color="queryFailed ? 'red' : querySuppressed ? 'orange' : 'green'">
-              {{ queryFailed ? '查询失败' : querySuppressed ? '已抑制' : '已返回' }}
-            </Tag>
+            <AppStatusTag
+              :label="queryFailed ? '查询失败' : querySuppressed ? '已抑制' : '已返回'"
+              :tone="queryFailed ? 'danger' : querySuppressed ? 'warning' : 'success'"
+            />
             <span>k={{ queryResult.kThreshold ?? '—' }}</span>
             <span class="mono">auditId {{ queryResult.auditId || '—' }}</span>
           </div>
@@ -926,7 +927,7 @@ void loadProjectOptions();
   }
 
   small {
-    font-size: 10px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -994,7 +995,7 @@ void loadProjectOptions();
   }
 
   span {
-    font-size: 10px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 }
@@ -1018,7 +1019,7 @@ void loadProjectOptions();
 
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
+    font-size: 10.5px;
   }
 }
 
@@ -1050,7 +1051,7 @@ void loadProjectOptions();
 
   span {
     margin-left: 0;
-    font-size: 10px;
+    font-size: 10.5px;
   }
 }
 
@@ -1122,7 +1123,7 @@ void loadProjectOptions();
 
   span {
     display: block;
-    font-size: 9.5px;
+    font-size: 10.5px;
     color: hsl(var(--muted-foreground));
   }
 
@@ -1184,7 +1185,7 @@ void loadProjectOptions();
 
 .result-foot {
   margin-top: 9px;
-  font-size: 10px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
 }
 
@@ -1220,7 +1221,7 @@ void loadProjectOptions();
 .table-sub {
   margin-top: 2px;
   overflow: hidden;
-  font-size: 10px;
+  font-size: 10.5px;
   color: hsl(var(--muted-foreground));
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1228,7 +1229,7 @@ void loadProjectOptions();
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 10.5px;
 }
 
 .error-text {

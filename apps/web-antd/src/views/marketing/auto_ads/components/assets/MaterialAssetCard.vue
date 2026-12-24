@@ -9,6 +9,8 @@ import {
   Col,
   FormItem,
   InputNumber,
+  Radio,
+  RadioGroup,
   Row,
   Select,
   Space,
@@ -163,7 +165,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AssetCardShell :asset="asset">
+  <AssetCardShell :asset="asset" :reuse="config.materialMode === 'reuse'">
+    <FormItem label="选择方式">
+      <RadioGroup v-model:value="config.materialMode">
+        <Radio value="filter">筛选素材</Radio>
+        <Radio value="reuse">复用策略组</Radio>
+      </RadioGroup>
+    </FormItem>
+    <template v-if="config.materialMode !== 'reuse'">
     <FormItem label="素材标签">
       <Space wrap>
         <Tag
@@ -245,5 +254,6 @@ onBeforeUnmount(() => {
       show-icon
       message="每个广告的素材数和分配方式由策略组控制，自动任务不重复配置。"
     />
+    </template>
   </AssetCardShell>
 </template>

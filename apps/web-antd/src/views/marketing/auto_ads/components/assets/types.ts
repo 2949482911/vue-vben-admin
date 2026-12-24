@@ -13,7 +13,7 @@ export interface AccountAssetConfig {
   accountAge: string;
   accountLimit: number;
   accountMinBalance: number;
-  accountMode: 'auto' | 'manual';
+  accountMode: 'auto' | 'manual' | 'reuse';
   accountSelected: string[];
   accountStatus: string;
   accountStrategy: string;
@@ -27,6 +27,7 @@ export interface StrategyAssetConfig {
 
 export interface MaterialAssetConfig {
   materialCreated: string;
+  materialMode: 'filter' | 'reuse';
   materialDedupe: boolean;
   materialFolders: string[];
   materialFormat: string;
@@ -38,11 +39,11 @@ export interface MaterialAssetConfig {
 export interface MediaAssetConfig {
   expire: string;
   manual: string[];
-  mode: 'manual' | 'tag';
+  mode: 'manual' | 'reuse' | 'tag';
   randomCount: number;
 }
 
 export interface TagAssetConfig {
-  mode: 'manual' | 'tag';
+  mode: 'manual' | 'reuse' | 'tag';
   selected: string[];
 }
