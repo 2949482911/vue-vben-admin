@@ -3,7 +3,7 @@
  * AI 智能托管 — 托管任务列表（统一工作台左栏）
  *
  * vxe-grid（useVbenVxeGrid）承载任务表，沿用现有接口与全部操作：
- * 创建 / 编辑 / 日志 / 暂停恢复 / 删除；按原型收敛展示列与筛选。
+ * 创建 / 编辑 / 日志 / 启用停用 / 删除；按原型收敛展示列与筛选。
  * 头部只保留紧凑计数（运行中 / 已暂停 / 异常 / 今日执行）。
  */
 import type { VbenFormProps } from '@vben/common-ui';
@@ -43,6 +43,7 @@ import { BatchOptionsType, PLATFORM, TABLE_COMMON_COLUMNS } from "#/constants/lo
 import { getPlatformColor, getPlatformLabel } from '#/constants/platform';
 import { trimObject } from '#/utils/trim';
 
+import { $t } from "../../../../../../../packages/locales/src";
 import {
   EXECUTION_MODE_MAP,
   HOSTING_STATUS_MAP,
@@ -51,7 +52,6 @@ import {
 } from '../constants';
 import CreateHostingTask from '../create.vue';
 import HostingLogDrawer from '../HostingLogDrawer.vue';
-import { $t } from "../../../../../../../packages/locales/src";
 
 // ==================== 创建/编辑抽屉 ====================
 
@@ -110,21 +110,21 @@ async function fetchSummary() {
 
 // ==================== 状态操作 ====================
 
-/** 暂停/恢复 */
+/** 启用 / 停用（按 status 字段：1 启用，9 停用） */
 async function toggleStatus(row: HostingTask) {
   if (!row.id) {
     return;
   }
-  const action =
-    row.taskStatus === 'running'
-      ? BatchOptionsType.DISABLE
-      : BatchOptionsType.Enable;
+  const enabled = row.status === 1;
+  const action = enabled
+    ? BatchOptionsType.DISABLE
+    : BatchOptionsType.Enable;
   await aiHostingApi.fetchBatchOptions({
     targetIds: [row.id],
     type: action,
     values: {},
   } as BatchOptions);
-  message.success(action === BatchOptionsType.DISABLE ? '已暂停' : '已恢复');
+  message.success(enabled ? '已停用' : '已启用');
   await gridApi.reload();
   await fetchSummary();
 }
@@ -371,6 +371,7 @@ onMounted(() => {
           :checked="row.status === 1"
           :checked-children="$t('common.enable')"
           :un-checked-children="$t('common.disable')"
+          @change="() => toggleStatus(row)"
         />
       </template>
 
@@ -413,7 +414,7 @@ onMounted(() => {
         </Flex>
       </template>
 
-      <!-- 操作：编辑 / 日志 / 更多（暂停恢复、删除） -->
+      <!-- 操作：编辑 / 日志 / 更多（启用停用、删除） -->
       <template #action="{ row }">
         <Space :size="0">
           <Button size="small" type="link" @click="openCreateDrawer(row)">
@@ -429,7 +430,7 @@ onMounted(() => {
             <template #overlay>
               <Menu>
                 <MenuItem @click="toggleStatus(row)">
-                  {{ row.taskStatus === 'running' ? '暂停' : '恢复' }}
+                  {{ row.status === 1 ? '停用' : '启用' }}
                 </MenuItem>
                 <MenuItem danger @click="handleDelete(row)">删除</MenuItem>
               </Menu>
