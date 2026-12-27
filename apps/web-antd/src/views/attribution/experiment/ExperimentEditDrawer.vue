@@ -498,7 +498,7 @@ async function saveExperiment() {
     }
     message.success(isEdit.value ? '增量实验已更新' : '增量实验已创建');
     if (bindingSyncFailed) {
-      message.warning('实验已保存，但 AI 托管任务关联同步失败，请重新编辑后保存');
+      message.warning('实验已保存，但 实时盯盘任务关联同步失败，请重新编辑后保存');
     }
     emit('saved', savedId);
     emit('update:open', false);
@@ -539,7 +539,7 @@ watch(
   <Drawer :open="open" :title="title" :width="880" @close="close">
     <div class="experiment-drawer">
       <div class="experiment-notice">
-        实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算仍由现有自动任务 / AI 托管负责；实验只控制 treatment/control 分组导出、计量周期与结果冻结。不存成员 / 设备快照；启动时按人群规则生成 treatment/control OSS TXT（control 不上传媒体）。
+        实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算仍由现有自动任务 / 实时盯盘负责；实验只控制 treatment/control 分组导出、计量周期与结果冻结。不存成员 / 设备快照；启动时按人群规则生成 treatment/control OSS TXT（control 不上传媒体）。
       </div>
 
       <div class="form-grid">
@@ -634,14 +634,14 @@ watch(
 
       <div class="section-block">
         <div class="section-title-row">
-          <strong>AI 托管实验门禁</strong>
+          <strong>实时盯盘实验门禁</strong>
           <label class="switch-label">
             <Switch v-model:checked="gateEnabled" size="small" />
             <span>{{ gateEnabled ? '启用 gateEnabled' : '关闭 gateEnabled' }}</span>
           </label>
         </div>
         <div class="hint">
-          仅 AI 托管任务执行加预算 / 加出价 / 放量类动作前读取实验证据自行决策；自动任务只负责下发，不做运行时门禁。最终决策/审计在 AI 托管决策单/审计，不在实验页另建 Gate 审计。
+          仅 实时盯盘任务执行加预算 / 加出价 / 放量类动作前读取实验证据自行决策；自动任务只负责下发，不做运行时门禁。最终决策/审计在 实时盯盘决策单/审计，不在实验页另建 Gate 审计。
         </div>
         <div class="form-grid compact-grid">
           <label class="field">
@@ -668,12 +668,12 @@ watch(
       </div>
 
       <div class="section-block">
-        <div class="section-title">AI 托管任务关联</div>
+        <div class="section-title">实时盯盘任务关联</div>
         <div class="hint">
-          仅关联 AI 托管任务（不关联自动任务）；保存实验后按选择全量同步有效关联，清空则解绑全部；已结束实验不可修改。
+          仅关联 实时盯盘任务（不关联自动任务）；保存实验后按选择全量同步有效关联，清空则解绑全部；已结束实验不可修改。
         </div>
         <label class="field full">
-          <span>关联 AI 托管任务（多选）</span>
+          <span>关联 实时盯盘任务（多选）</span>
           <Select
             v-model:value="selectedTaskIds"
             :loading="hostingLoading || bindingsLoading"
@@ -682,7 +682,7 @@ watch(
             allow-clear
             mode="multiple"
             option-filter-prop="label"
-            placeholder="选择 AI 托管任务（可多选）"
+            placeholder="选择 实时盯盘任务（可多选）"
             show-search
           />
         </label>
@@ -692,7 +692,7 @@ watch(
         <div class="section-title-row">
           <div>
             <strong>护栏指标</strong>
-            <span class="section-sub">评估事实（PASS/WARN/FAIL/NOT_AVAILABLE），最终动作由 AI 托管决策</span>
+            <span class="section-sub">评估事实（PASS/WARN/FAIL/NOT_AVAILABLE），最终动作由 实时盯盘决策</span>
           </div>
           <Button size="small" @click="addGuardrail">+ 添加护栏</Button>
         </div>
@@ -759,7 +759,7 @@ watch(
       </div>
 
       <div class="hint">
-        实验配置仅保存人群包版本 / 比例 / 周期 / 指标 / 绑定计划 / AI 托管门禁与护栏；启动后生成 treatment/control OSS TXT 导出任务，实验结果与护栏事实通过现有报表接口实时聚合。
+        实验配置仅保存人群包版本 / 比例 / 周期 / 指标 / 绑定计划 / 实时盯盘门禁与护栏；启动后生成 treatment/control OSS TXT 导出任务，实验结果与护栏事实通过现有报表接口实时聚合。
       </div>
 
       <div class="drawer-actions">

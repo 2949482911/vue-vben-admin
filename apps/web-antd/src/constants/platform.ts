@@ -32,6 +32,7 @@ export const PLATFORM_TAG_OPTIONS: PlatformTagOption[] = [
   // 字节系
   { color: 'blue', label: $t('ocpx.platform.bytedance'), value: Platform.BYTEDANCE },
   { color: 'geekblue', label: $t('ocpx.platform.bytedance_std'), value: Platform.BYTEDANCE_STD },
+  { color: 'geekblue', label: $t('ocpx.platform.bytedance_unit'), value: Platform.BYTEDANCE_UNIT },
   { color: 'blue', label: $t('ocpx.platform.douyin'), value: Platform.DOUYIN },
   { color: 'geekblue', label: $t('ocpx.platform.nj_bytedance'), value: Platform.NJ_BYTEDANCE },
   { color: 'cyan', label: $t('ocpx.platform.dy_duliduan'), value: Platform.DY_DULIDUAN },

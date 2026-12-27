@@ -289,7 +289,7 @@ void loadProjectOptions();
       </AppPageHeader>
 
       <div class="experiment-notice">
-        实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算仍由现有自动任务 / AI 托管负责；实验只控制分组导出（treatment 上传媒体 / control 不上传）、计量周期与结果冻结；不存成员 / 设备快照；实验结果通过现有报表接口实时聚合。样本不足（INSUFFICIENT_SAMPLE）时不给出自动放量建议。
+        实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算仍由现有自动任务 / 实时盯盘负责；实验只控制分组导出（treatment 上传媒体 / control 不上传）、计量周期与结果冻结；不存成员 / 设备快照；实验结果通过现有报表接口实时聚合。样本不足（INSUFFICIENT_SAMPLE）时不给出自动放量建议。
       </div>
 
       <AppFilterCard>

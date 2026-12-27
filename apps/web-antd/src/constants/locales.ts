@@ -660,6 +660,10 @@ export const ACTIVE_PLATFORM = [
   {
     label: `${$t('ocpx.platform.bytedance')}`,
     value: 'bytedance'
+  },
+  {
+    label: `${$t('ocpx.platform.bytedance_unit')}`,
+    value: 'bytedance_unit',
   }
 ];
 

@@ -17,6 +17,20 @@ import type {
   RulesMode,
   RuleType
 } from "#/api/models/ai_hosting";
+import { $t } from "@vben/locales";
+
+import { PLATFORM } from "#/constants/locales";
+
+/**
+ * AI 智能托管可选媒体。
+ * 巨量标准版与全域需要与 bytedance 分开，后端按平台路由操作和报表数据。
+ */
+export const HOSTING_PLATFORM_OPTIONS = [
+  ...PLATFORM.filter((item) => item.value !== 'bytedance'),
+  { label: `${$t('ocpx.platform.bytedance')}`, value: 'bytedance' },
+  { label: `${$t('ocpx.platform.bytedance_std')}`, value: 'bytedance_std' },
+  { label: `${$t('ocpx.platform.bytedance_unit')}`, value: 'bytedance_unit' },
+];
 
 // ==================== 选项配置 ====================
 

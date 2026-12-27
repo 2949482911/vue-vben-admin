@@ -43,6 +43,10 @@ export const BATCH_OPERATION_MATRIX: Record<string, Record<string, string[]>> = 
       'delete_campaign',
     ],
   },
+  // 巨量全域：当前仅开放项目级批量启停
+  bytedance_unit: {
+    campaign: ['update_project_status'],
+  },
 };
 
 /** 取某媒体某层级支持的批量操作；未配置返回空数组（即不开放批量入口） */

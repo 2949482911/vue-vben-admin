@@ -196,7 +196,7 @@ function unbindTask(binding: AttributionExperimentBindingItem) {
   Modal.confirm({
     content: `解绑后任务「${binding.taskName || binding.taskId || binding.id}」将不再读取本实验证据，确认解绑？`,
     okText: '确认解绑',
-    title: '解绑 AI 托管任务',
+    title: '解绑 实时盯盘任务',
     onOk: () => executeUnbind(binding),
   });
 }
@@ -211,7 +211,7 @@ async function executeUnbind(binding: AttributionExperimentBindingItem) {
       String(binding.id),
     );
     bindings.value = pickItems<AttributionExperimentBindingItem>(response);
-    message.success('已解绑 AI 托管任务');
+    message.success('已解绑 实时盯盘任务');
   } catch {
     // 错误信息由全局 request 拦截器展示
   } finally {
@@ -294,7 +294,7 @@ watch(
     <Spin :spinning="loading">
       <div v-if="detail" class="experiment-detail">
         <div class="detail-notice">
-          实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算由现有自动任务 / AI 托管负责；实验只控制 treatment/control 分组导出、计量周期与结果冻结；不存成员 / 设备快照，结果实时聚合。AI 托管任务执行加预算/加出价/放量类动作前读取本实验证据自行决策；自动任务不做运行时门禁；决策/审计在 AI 托管决策单/审计，不在实验页另建 Gate 审计。
+          实验启停 ≠ 广告启停：广告创建 / 暂停 / 预算由现有自动任务 / 实时盯盘负责；实验只控制 treatment/control 分组导出、计量周期与结果冻结；不存成员 / 设备快照，结果实时聚合。实时盯盘任务执行加预算/加出价/放量类动作前读取本实验证据自行决策；自动任务不做运行时门禁；决策/审计在 实时盯盘决策单/审计，不在实验页另建 Gate 审计。
         </div>
 
         <div class="detail-head">
@@ -329,9 +329,9 @@ watch(
         <section class="detail-card">
           <div class="card-head">
             <div>
-              <strong>AI 托管任务关联</strong>
+              <strong>实时盯盘任务关联</strong>
               <div class="card-sub">
-                仅 AI 托管任务读取实验证据做运行时 Gate；自动任务不接运行时门禁
+                仅 实时盯盘任务读取实验证据做运行时 Gate；自动任务不接运行时门禁
               </div>
             </div>
             <Tag color="purple">{{ bindings.length }} 个</Tag>
@@ -360,7 +360,7 @@ watch(
                 <Tag v-else>已结束不可解绑</Tag>
               </div>
             </div>
-            <div v-else class="empty-inline">暂未关联 AI 托管任务</div>
+            <div v-else class="empty-inline">暂未关联 实时盯盘任务</div>
           </Spin>
         </section>
 
@@ -369,11 +369,11 @@ watch(
             <div>
               <strong>实验证据摘要</strong>
               <div class="card-sub">
-                实验页只读展示护栏与证据事实；决策/审计在 AI 托管决策单/审计，不在实验页另建 Gate 审计
+                实验页只读展示护栏与证据事实；决策/审计在 实时盯盘决策单/审计，不在实验页另建 Gate 审计
               </div>
             </div>
             <Tag :color="detail.gateEnabled === false ? 'default' : 'green'">
-              {{ detail.gateEnabled === false ? 'AI 托管门禁关闭' : 'AI 托管门禁开启' }}
+              {{ detail.gateEnabled === false ? '实时盯盘门禁关闭' : '实时盯盘门禁开启' }}
             </Tag>
           </div>
           <div class="kv-grid">

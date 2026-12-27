@@ -239,7 +239,7 @@ const runningItems = computed<RunningEntry[]>(() => {
       key: `hosting-${task.id}`,
       badge: '托',
       title: task.name,
-      desc: `AI 托管 · 下次执行 ${task.nextPollTime || '--'}`,
+      desc: `实时盯盘 · 下次执行 ${task.nextPollTime || '--'}`,
       tag: '运行中',
       color: 'green',
     });
@@ -1370,7 +1370,7 @@ onBeforeUnmount(() => {
 
         <Alert
           class="mt-4"
-          message="本页仅做监控与查看，审批、执行与回滚请前往 AI 智能托管审核台。"
+          message="本页仅做监控与查看，审批、执行与回滚请前往 实时盯盘审核台。"
           show-icon
           type="info"
         />

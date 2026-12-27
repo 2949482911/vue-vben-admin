@@ -48,7 +48,7 @@ import {
 } from "ant-design-vue";
 
 import { advertiserApi, aiHostingApi, aManagementApi } from "#/api/core";
-import { PLATFORM } from "#/constants/locales";
+import { Platform } from "#/constants/enums";
 
 import {
   ACTION_TYPE_OPTIONS,
@@ -56,6 +56,7 @@ import {
   ALERT_VALUE_PLACEHOLDER,
   createDefaultAlertMethod,
   EXECUTION_MODE_OPTIONS,
+  HOSTING_PLATFORM_OPTIONS,
   MAX_TARGET_COUNT,
   METRIC_OPTIONS,
   OPERATOR_OPTIONS,
@@ -202,6 +203,27 @@ const needAdvertiserFilter = computed(() => currentTarget.value !== "advertiser"
 /** 广告层级需要计划筛选 */
 const needCampaignFilter = computed(() => currentTarget.value === "promotion");
 
+/** 全域没有广告/广告组维度，仅支持账户和计划。 */
+const isTargetSupported = (
+  platform: string | undefined,
+  target: HostingTarget
+): boolean => platform !== Platform.BYTEDANCE_UNIT || target === "advertiser" || target === "campaign";
+
+const targetLevelOptions = computed(() =>
+  TARGET_LEVEL_OPTIONS.filter((option) =>
+    isTargetSupported(formData.platform, option.value)
+  )
+);
+
+const targetLevelHint = computed(() => {
+  if (formData.platform === Platform.BYTEDANCE_UNIT) {
+    return currentTarget.value === "advertiser"
+      ? "托管到账户：该账户下全部计划纳入监控（巨量全域无广告维度）"
+      : "托管到计划：仅所选计划纳入监控（巨量全域无广告维度）";
+  }
+  return TARGET_LEVEL_HINT[currentTarget.value];
+});
+
 /** 已选目标 key */
 const targetKeys = ref<string[]>([]);
 /** 穿梭框数据源 */
@@ -280,7 +302,10 @@ async function loadAdvertisers() {
       page: 1,
       pageSize: 10_000,
       putStatue: 1,
-      platform: formData.platform,
+      // 巨量标准版/全域复用 bytedance 的账户主数据，报表与操作仍使用各自平台标识。
+      platform: [Platform.BYTEDANCE_STD, Platform.BYTEDANCE_UNIT].includes(formData.platform as any)
+        ? Platform.BYTEDANCE
+        : formData.platform,
       advertiserRole: []
     });
     advertiserOptions.value = (res?.items ?? []).map((item: any) => ({
@@ -351,6 +376,10 @@ function collectParentIds(keys: string[], parent: string): string[] {
 /** 加载穿梭框待选数据 */
 async function loadTargetList() {
   if (!formData.platform) return;
+  if (!isTargetSupported(formData.platform, currentTarget.value)) {
+    transferData.value = [];
+    return;
+  }
   // 计划/广告层级必须先选定账户，避免拉取到无关账户下的数据
   if (needAdvertiserFilter.value && filterAdvertiserIds.value.length === 0) {
     transferData.value = [];
@@ -441,6 +470,11 @@ function handleTargetLevelChange(value: HostingTarget) {
 
 /** 切换媒体 */
 async function handlePlatformChange() {
+  if (!isTargetSupported(formData.platform, currentTarget.value)) {
+    formData.target = isTargetSupported(formData.platform, "campaign")
+      ? "campaign"
+      : "advertiser";
+  }
   filterAdvertiserIds.value = [];
   filterCampaignIds.value = [];
   campaignOptions.value = [];
@@ -512,7 +546,10 @@ function resolveTarget(task: HostingTask): HostingTarget {
 
 /** 编辑：回显层级、筛选条件与已选目标 */
 async function syncFromTask(task: HostingTask) {
-  const target = resolveTarget(task);
+  let target = resolveTarget(task);
+  if (!isTargetSupported(formData.platform, target)) {
+    target = isTargetSupported(formData.platform, "campaign") ? "campaign" : "advertiser";
+  }
   formData.target = target;
   filterCampaignIds.value = [];
   campaignOptions.value = [];
@@ -650,7 +687,7 @@ const AUTO_ACTIONS: ActionType[] = ["pause_ad", "resume_ad"];
               <FormItem label="媒体">
                 <Select
                   v-model:value="formData.platform"
-                  :options="PLATFORM"
+                  :options="HOSTING_PLATFORM_OPTIONS"
                   placeholder="请选择媒体"
                   @change="handlePlatformChange"
                 />
@@ -704,12 +741,12 @@ const AUTO_ACTIONS: ActionType[] = ["pause_ad", "resume_ad"];
         </template>
 
         <Segmented
-          :options="TARGET_LEVEL_OPTIONS"
+          :options="targetLevelOptions"
           :value="currentTarget"
           block
           @change="(val: any) => handleTargetLevelChange(val as HostingTarget)"
         />
-        <div class="mode-hint">{{ TARGET_LEVEL_HINT[currentTarget] }}</div>
+        <div class="mode-hint">{{ targetLevelHint }}</div>
 
         <Form v-if="needAdvertiserFilter" layout="vertical" class="target-filter">
           <Row :gutter="16">

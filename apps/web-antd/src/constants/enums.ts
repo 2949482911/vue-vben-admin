@@ -5,6 +5,7 @@ export enum Platform {
   ALIPAY = "alipay",
   BYTEDANCE = "bytedance",
   BYTEDANCE_STD = "bytedance_std",
+  BYTEDANCE_UNIT = "bytedance_unit",
   HUAWEI = "huawei",
   JD = "jd",
   JDKJ = "jdkj", // 京东科技

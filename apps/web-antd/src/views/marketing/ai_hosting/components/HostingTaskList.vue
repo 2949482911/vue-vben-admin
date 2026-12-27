@@ -39,7 +39,7 @@ import {
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { aiHostingApi } from '#/api/core';
 import AppEmptyState from '#/components/app-empty-state/AppEmptyState.vue';
-import { BatchOptionsType, PLATFORM, TABLE_COMMON_COLUMNS } from "#/constants/locales";
+import { BatchOptionsType, TABLE_COMMON_COLUMNS } from "#/constants/locales";
 import { getPlatformColor, getPlatformLabel } from '#/constants/platform';
 import { trimObject } from '#/utils/trim';
 
@@ -48,6 +48,7 @@ import {
   EXECUTION_MODE_MAP,
   HOSTING_STATUS_MAP,
   HOSTING_STATUS_OPTIONS,
+  HOSTING_PLATFORM_OPTIONS,
   TARGET_LEVEL_LABEL,
 } from '../constants';
 import CreateHostingTask from '../create.vue';
@@ -168,7 +169,7 @@ const formOptions: VbenFormProps = {
       component: 'Select',
       componentProps: {
         allowClear: true,
-        options: PLATFORM,
+        options: HOSTING_PLATFORM_OPTIONS,
         placeholder: '全部平台',
       },
       fieldName: 'platform',

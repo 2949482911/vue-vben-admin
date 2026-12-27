@@ -23,6 +23,7 @@ export const MediaPlatform = {
   HUAWEI: 'huawei',
   BYTEDANCE: 'bytedance',
   BYTEDANCE_STD: 'bytedance_std',
+  BYTEDANCE_UNIT: 'bytedance_unit',
   TENCENT: 'tencent',
 } as const;
 export type MediaPlatform = (typeof MediaPlatform)[keyof typeof MediaPlatform];
@@ -192,6 +193,10 @@ export const BATCH_OPERATION_MATRIX: Record<
       BatchOperationType.UPDATE_PROJECT_ROI,
       BatchOperationType.DELETE_CAMPAIGN,
     ],
+  },
+  // 巨量全域：当前仅开放项目级批量启停（后端 BytedanceUnitUpdateProjectStatusBatchOptions）
+  [MediaPlatform.BYTEDANCE_UNIT]: {
+    [BatchLevel.CAMPAIGN]: [BatchOperationType.UPDATE_PROJECT_STATUS],
   },
   [MediaPlatform.VIVO]: {},
   [MediaPlatform.HUAWEI]: {},
