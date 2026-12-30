@@ -1,4 +1,6 @@
 <script lang="ts" setup name="CanvasWorkspace">
+import type { CanvasLibraryEntity } from './canvasLibraryNode';
+import type { NodeInspectorSection } from './nodeInspector';
 import type { CanvasFlowNode, CanvasFlowNodeData } from './store';
 
 import type {
@@ -6,6 +8,7 @@ import type {
   MaterialType,
   NovelAssetGraph,
 } from '#/api/models/ai_asset';
+import type { ProjectVisualStyleView } from '#/api/models/ai_asset_project';
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -14,12 +17,38 @@ import {
   LinkOutlined,
   PictureOutlined,
 } from '@ant-design/icons-vue';
-import { Button, Empty, Input, message, Segmented, Tag } from 'ant-design-vue';
+import {
+  Button,
+  Empty,
+  Input,
+  message,
+  Segmented,
+  Select,
+  Tag,
+} from 'ant-design-vue';
 
 import { aiAssetApi } from '#/api';
 
+import { useAssetUpload } from '../../useAssetUpload';
 import { formatApiError, parseApiError } from '../error';
+import {
+  formatFileSize,
+  mediaKindOfFile,
+} from './canvasLibraryNode';
+import {
+  CUSTOM_NODE_STYLE,
+  effectiveNodeStyleLabel,
+  INHERIT_NODE_STYLE,
+  nodeStyleOptions,
+  nodeStyleOverride,
+  nodeStyleOverrideForCustom,
+  nodeStyleOverrideForPreset,
+} from './canvasNodeStyle';
 import CanvasShotTakes from './CanvasShotTakes.vue';
+import {
+  buildGenericInspectorSections,
+  buildShotInspectorSections,
+} from './nodeInspector';
 import { useCanvasGraphStore } from './store';
 import {
   canApproveKeyframe as canApproveShotKeyframe,
@@ -47,9 +76,14 @@ interface EntityOption {
 const props = defineProps<{
   focusMode?: 'entity' | 'material';
   novelId?: number | string;
+  projectStyleView?: null | ProjectVisualStyleView;
 }>();
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{
+  addEntity: [entity: CanvasLibraryEntity];
+  addMaterial: [material: MaterialItem];
+  close: [];
+}>();
 
 const ENTITY_KINDS = new Set(['character', 'entity']);
 const MATERIAL_DETAIL_KEYS = new Set([
@@ -89,6 +123,11 @@ const entityLoadedFor = ref('');
 const entityFilter = ref<EntityFilter>('all');
 const acting = ref(false);
 const actionError = ref('');
+const importing = ref(false);
+const importInputRef = ref<HTMLInputElement>();
+const { upload: uploadLibraryFile } = useAssetUpload(
+  'ai-asset/canvas-library',
+);
 
 let materialTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -142,6 +181,133 @@ const typeLabel = computed(() =>
     ? (store.blueprintOf(nodeKind.value)?.label ?? nodeKind.value)
     : '',
 );
+const inspectorSections = computed<NodeInspectorSection[]>(() => {
+  const current = node.value;
+  if (!current) {
+    return [];
+  }
+  if (current.data.kind === 'shot') {
+    return buildShotInspectorSections(
+      current.data.details,
+      current.data.body,
+    );
+  }
+  return buildGenericInspectorSections(current.data);
+});
+const nodeStyle = computed(() =>
+  node.value ? nodeStyleOverride(node.value.data) : undefined,
+);
+const nodeStyleValue = computed(() => {
+  const style = nodeStyle.value;
+  if (!style) {
+    return INHERIT_NODE_STYLE;
+  }
+  return style.mode === 'custom'
+    ? CUSTOM_NODE_STYLE
+    : (style.code ?? INHERIT_NODE_STYLE);
+});
+const nodeStyleLabel = computed(() =>
+  effectiveNodeStyleLabel(nodeStyle.value, props.projectStyleView),
+);
+const nodeStyleSelectOptions = computed(() =>
+  nodeStyleOptions(props.projectStyleView),
+);
+const selectedStyleNodes = computed(() => {
+  const selected = new Set(store.selectedNodeIds);
+  return store.nodes.filter(
+    (item) =>
+      selected.has(item.id) &&
+      (item.data.kind === 'shot' || item.data.kind === 'image'),
+  );
+});
+const customStyleOpen = ref(false);
+const customStylePrompt = ref('');
+const customStyleNegative = ref('');
+
+watch(
+  () => node.value?.id,
+  () => {
+    const style = nodeStyle.value;
+    customStyleOpen.value = style?.mode === 'custom';
+    customStylePrompt.value =
+      style?.mode === 'custom' ? (style.prompt ?? '') : '';
+    customStyleNegative.value =
+      style?.mode === 'custom' ? (style.negativePrompt ?? '') : '';
+  },
+  { immediate: true },
+);
+
+function onNodeStyleChange(value: unknown) {
+  const current = node.value;
+  if (!current) {
+    return;
+  }
+  if (String(value ?? '') === CUSTOM_NODE_STYLE) {
+    const style = nodeStyle.value;
+    customStyleOpen.value = true;
+    customStylePrompt.value =
+      style?.mode === 'custom' ? (style.prompt ?? '') : '';
+    customStyleNegative.value =
+      style?.mode === 'custom' ? (style.negativePrompt ?? '') : '';
+    return;
+  }
+  customStyleOpen.value = false;
+  const override = nodeStyleOverrideForPreset(
+    props.projectStyleView,
+    String(value ?? ''),
+  );
+  const details = { ...(current.data.details ?? {}) };
+  if (override) {
+    details.styleOverride = override;
+  } else {
+    delete details.styleOverride;
+  }
+  store.updateNodeData(current.id, { details });
+  void store.flushSave();
+  message.success(
+    override
+      ? `节点风格已设为「${override.label}」，重新生成后生效`
+      : '节点风格已恢复跟随项目全局',
+  );
+}
+
+function saveCustomNodeStyle() {
+  const current = node.value;
+  if (!current) {
+    return;
+  }
+  const override = nodeStyleOverrideForCustom(
+    customStylePrompt.value,
+    customStyleNegative.value,
+  );
+  if (!override) {
+    message.warning('请输入自定义风格提示词');
+    return;
+  }
+  const details = { ...(current.data.details ?? {}) };
+  details.styleOverride = override;
+  store.updateNodeData(current.id, { details });
+  void store.flushSave();
+  message.success('已保存自定义节点风格，重新生成后生效');
+}
+
+function applyStyleToSelectedNodes() {
+  const override = nodeStyle.value ? { ...nodeStyle.value } : undefined;
+  const count = store.applyStyleOverrideToNodes(
+    selectedStyleNodes.value.map((item) => item.id),
+    override,
+  );
+  if (!count) {
+    message.warning('请先选中分镜/图片节点');
+    return;
+  }
+  void store.flushSave();
+  message.success(
+    override
+      ? `已将「${nodeStyleLabel.value}」应用到 ${count} 个所选分镜/图片节点`
+      : `已将 ${count} 个所选分镜/图片节点恢复为跟随项目全局`,
+  );
+}
 const currentAssetId = computed(() =>
   node.value?.data.assetId ? String(node.value.data.assetId) : '',
 );
@@ -410,6 +576,75 @@ async function bindMaterial(material: MaterialItem) {
   });
 }
 
+function onMaterialClick(material: MaterialItem) {
+  if (mediaKind.value) {
+    void bindMaterial(material);
+    return;
+  }
+  if (!node.value && props.focusMode === 'material') {
+    emit('addMaterial', material);
+  }
+}
+
+function triggerImport() {
+  if (!importing.value) {
+    importInputRef.value?.click();
+  }
+}
+
+async function onImportFiles(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  if (!files.length || importing.value) {
+    return;
+  }
+  importing.value = true;
+  let succeeded = 0;
+  let failed = 0;
+  let firstKind: MaterialType | undefined;
+  try {
+    for (const file of files) {
+      const kind = mediaKindOfFile(file);
+      if (!kind) {
+        failed += 1;
+        message.warning(`${file.name}：仅支持图片/视频/音频`);
+        continue;
+      }
+      try {
+        const url = await uploadLibraryFile(file);
+        await aiAssetApi.uploadMaterial({
+          fileSize: file.size,
+          fileSizeStr: formatFileSize(file.size),
+          materialType: kind,
+          name: file.name,
+          storageUrl: url,
+          thumbnailUrl: kind === 'image' ? url : undefined,
+        });
+        succeeded += 1;
+        firstKind ??= kind;
+      } catch (error) {
+        failed += 1;
+        message.error(
+          `${file.name} 导入失败：${formatApiError(parseApiError(error))}`,
+        );
+      }
+    }
+  } finally {
+    input.value = '';
+    importing.value = false;
+  }
+  if (firstKind && libraryType.value !== firstKind) {
+    libraryType.value = firstKind;
+  } else if (succeeded > 0) {
+    await loadMaterials();
+  }
+  if (succeeded > 0) {
+    message.success(
+      `已导入 ${succeeded} 个素材${failed ? `，${failed} 个失败` : ''}`,
+    );
+  }
+}
+
 async function unbindMaterial() {
   const details = node.value?.data.details ?? {};
   const rest = Object.fromEntries(
@@ -432,6 +667,16 @@ async function applyEntity(entity: EntityOption) {
       refUrl: entity.refUrl,
     },
   });
+}
+
+function onEntityClick(entity: EntityOption) {
+  if (needsEntities.value) {
+    void applyEntity(entity);
+    return;
+  }
+  if (!node.value && props.focusMode === 'entity') {
+    emit('addEntity', entity);
+  }
 }
 
 watch(
@@ -520,6 +765,82 @@ onBeforeUnmount(() => {
         </template>
       </section>
 
+      <section v-if="node" class="canvas-workspace__section">
+        <div class="canvas-workspace__section-title">节点检查器</div>
+        <div class="canvas-workspace__inspector">
+          <div
+            v-for="section in inspectorSections"
+            :key="section.title"
+            class="canvas-workspace__inspector-section"
+          >
+            <div class="canvas-workspace__inspector-title">
+              {{ section.title }}
+            </div>
+            <div
+              v-for="row in section.rows"
+              :key="row.label"
+              class="canvas-workspace__inspector-row"
+            >
+              <span>{{ row.label }}</span>
+              <b>{{ row.value }}</b>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="
+          node && (node.data.kind === 'shot' || node.data.kind === 'image')
+        "
+        class="canvas-workspace__section"
+      >
+        <div class="canvas-workspace__section-title">节点风格</div>
+        <div class="canvas-workspace__readonly">
+          <span>当前生效</span><b>{{ nodeStyleLabel }}</b>
+        </div>
+        <Select
+          :options="nodeStyleSelectOptions"
+          :value="nodeStyleValue"
+          size="small"
+          style="width: 100%"
+          @change="onNodeStyleChange"
+        />
+        <div v-if="customStyleOpen" class="canvas-workspace__custom-style">
+          <Input.TextArea
+            v-model:value="customStylePrompt"
+            :rows="3"
+            placeholder="自定义风格提示词，例如：3D国创动画，低饱和冷光，粗粝陶土质感"
+          />
+          <Input.TextArea
+            v-model:value="customStyleNegative"
+            :rows="2"
+            placeholder="负向风格词（可选）"
+          />
+          <Button block size="small" type="primary" @click="saveCustomNodeStyle">
+            保存自定义风格
+          </Button>
+        </div>
+        <div class="canvas-workspace__hint">
+          <template v-if="node.data.kind === 'image'">
+            默认跟随项目全局画风；覆盖会在图片节点 AI 生成时拼入提示词与负向词，重新生成后生效。
+          </template>
+          <template v-else>
+            默认跟随项目全局画风；覆盖只影响该分镜节点的关键帧/视频提示词，重新生成后生效。
+          </template>
+        </div>
+        <div
+          v-if="selectedStyleNodes.length > 1"
+          class="canvas-workspace__custom-style"
+        >
+          <Button block size="small" @click="applyStyleToSelectedNodes">
+            把当前风格应用到所选 {{ selectedStyleNodes.length }} 个分镜/图片节点
+          </Button>
+          <div class="canvas-workspace__hint">
+            会覆盖或清除其他所选分镜/图片节点的节点风格；当前节点：{{ nodeStyleLabel }}。
+          </div>
+        </div>
+      </section>
+
       <section v-if="node || focusMode" class="canvas-workspace__section">
         <div class="canvas-workspace__section-title">
           {{ bindingTitle }}
@@ -532,6 +853,27 @@ onBeforeUnmount(() => {
             :options="LIBRARY_MATERIAL_TYPES"
             size="small"
           />
+          <div v-if="!mediaKind" class="canvas-workspace__import">
+            <Button
+              :loading="importing"
+              block
+              size="small"
+              @click="triggerImport"
+            >
+              {{ importing ? '导入中…' : '导入本地素材' }}
+            </Button>
+            <div class="canvas-workspace__hint">
+              支持图片/视频/音频；导入后登记到素材库，可直接加入画布
+            </div>
+            <input
+              ref="importInputRef"
+              accept="image/*,video/*,audio/*"
+              class="canvas-workspace__file"
+              multiple
+              type="file"
+              @change="onImportFiles"
+            />
+          </div>
           <Input
             v-model:value="keyword"
             allow-clear
@@ -558,9 +900,9 @@ onBeforeUnmount(() => {
               :key="material.id"
               class="canvas-workspace__item"
               :class="{ 'is-active': isBoundMaterial(material) }"
-              :disabled="!mediaKind"
+              :disabled="!mediaKind && props.focusMode !== 'material'"
               type="button"
-              @click="bindMaterial(material)"
+              @click="onMaterialClick(material)"
             >
               <img
                 v-if="materialPreview(material)"
@@ -586,6 +928,13 @@ onBeforeUnmount(() => {
               >
                 已绑定
               </Tag>
+              <Tag
+                v-else-if="!mediaKind"
+                :bordered="false"
+                color="green"
+              >
+                加入画布
+              </Tag>
             </button>
           </div>
           <Button
@@ -598,7 +947,7 @@ onBeforeUnmount(() => {
             解绑素材
           </Button>
           <div v-if="!mediaKind" class="canvas-workspace__hint">
-            在画布选中 image/video/audio 节点后可绑定素材。
+            点击素材直接加入画布；选中 image/video/audio 节点后点击则绑定到该节点。
           </div>
         </template>
 
@@ -638,9 +987,9 @@ onBeforeUnmount(() => {
                 :key="`${entity.type}-${entity.id}`"
                 class="canvas-workspace__item"
                 :class="{ 'is-active': isAppliedEntity(entity) }"
-                :disabled="!needsEntities"
+                :disabled="!needsEntities && props.focusMode !== 'entity'"
                 type="button"
-                @click="applyEntity(entity)"
+                @click="onEntityClick(entity)"
               >
                 <img
                   v-if="entity.refUrl"
@@ -667,11 +1016,18 @@ onBeforeUnmount(() => {
                 >
                   已应用
                 </Tag>
+                <Tag
+                  v-else-if="!needsEntities"
+                  :bordered="false"
+                  color="green"
+                >
+                  加入画布
+                </Tag>
               </button>
             </div>
           </template>
           <div v-if="!needsEntities" class="canvas-workspace__hint">
-            在画布选中 entity/character 节点后可应用实体。
+            点击实体直接加入画布；选中 entity/character 节点后点击则应用到该节点。
           </div>
         </template>
 
@@ -942,6 +1298,65 @@ onBeforeUnmount(() => {
     font-size: 12px;
     font-weight: 600;
     color: hsl(var(--foreground));
+  }
+
+  &__import {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__file {
+    display: none;
+  }
+
+  &__custom-style {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  &__inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__inspector-section {
+    padding: 8px;
+    background: hsl(var(--accent) / 45%);
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+  }
+
+  &__inspector-title {
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+
+  &__inspector-row {
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.65;
+
+    span {
+      flex: none;
+      width: 58px;
+      color: hsl(var(--muted-foreground));
+    }
+
+    b {
+      flex: 1;
+      min-width: 0;
+      font-weight: 400;
+      color: hsl(var(--foreground));
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   }
 
   &__node {

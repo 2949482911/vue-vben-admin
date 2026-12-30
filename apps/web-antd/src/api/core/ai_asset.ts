@@ -122,6 +122,13 @@ import type {
   WritingToolRunRequest,
   WritingToolRunResult,
 } from '#/api/models/ai_asset';
+import type {
+  SeedanceEpisodeGenerateRequest,
+  SeedanceEpisodePreview,
+  SeedanceEpisodePreviewRequest,
+  SeedanceEpisodeStatus,
+  SeedanceSegmentPreviewRequest,
+} from '#/api/models/ai_asset_seedance';
 import type { ModelCapabilityCheck } from '#/api/models/ai_model';
 import type { BatchOptions } from '#/api/models/core';
 import type { PageResponse, TaskBatchCenterProgressResponse } from '#/api/models/marketing';
@@ -336,7 +343,6 @@ class AiAssetApi extends BaseApi {
     );
   }
 
-
   /** 剧本实体抽取（silent=true 时错误由调用方内联展示） */
   extractEpisodeEntities(
     data: EntityExtractRequest,
@@ -368,6 +374,7 @@ class AiAssetApi extends BaseApi {
       { params },
     );
   }
+
 
   /** 资产（角色/场景/分集/小说）批量操作（删除/启停） */
   fetchAssetBatchOptions(assetType: AssetType, params: BatchOptions) {
@@ -680,6 +687,16 @@ class AiAssetApi extends BaseApi {
     );
   }
 
+  /** Seedance 整集直出状态（页面轮询；首次成功自动审核选中） */
+  fetchSeedanceEpisodeStatus(
+    episodeId: number | string,
+  ): Promise<SeedanceEpisodeStatus> {
+    return requestClient.get<SeedanceEpisodeStatus>(
+      this.getServiceUrl('episode/seedance/status'),
+      { params: { episodeId }, skipErrorMessage: true } as any,
+    );
+  }
+
   /** P3：分镜详情（轮询视频状态） */
   fetchShotDetail(id: number | string): Promise<ShotItem> {
     return requestClient.get<ShotItem>(this.getServiceUrl('shot/detail'), {
@@ -843,8 +860,6 @@ class AiAssetApi extends BaseApi {
     );
   }
 
-  // ==================== 工作流（创作工作台画布） ====================
-
   /** 剧本定稿：定稿后才允许生成分镜 */
   finalizeEpisodeScript(
     data: EpisodeScriptFinalizeRequest,
@@ -865,14 +880,24 @@ class AiAssetApi extends BaseApi {
     );
   }
 
+  // ==================== 工作流（创作工作台画布） ====================
+
   /** 生成角色/场景形象图（silent=true 时错误由调用方展示） */
   generateAssetImage(
     data: AssetImageGenerateRequest,
     silent = false,
   ): Promise<AssetImageGenerateResult> {
+    // 立绘/概念图/道具设定图分别给竖屏、横屏、方形默认比例，避免图片模型回退到默认方形
+    const ratio =
+      data.ratio ??
+      (data.assetType === 'character'
+        ? '9:16'
+        : data.assetType === 'scene'
+          ? '16:9'
+          : '1:1');
     return requestClient.post<AssetImageGenerateResult>(
       this.getServiceUrl('asset/image/generate'),
-      data,
+      { ...data, ratio },
       silent
         ? { timeout: 300_000, skipErrorMessage: true }
         : { timeout: 300_000 },
@@ -952,6 +977,17 @@ class AiAssetApi extends BaseApi {
     );
   }
 
+  /** Seedance 整集直出：确认预览后提交一次视频生成 */
+  generateSeedanceEpisode(
+    data: SeedanceEpisodeGenerateRequest,
+  ): Promise<SeedanceEpisodeStatus> {
+    return requestClient.post<SeedanceEpisodeStatus>(
+      this.getServiceUrl('episode/seedance/generate'),
+      data,
+      { skipErrorMessage: true } as any,
+    );
+  }
+
   /** 段落级视频生成（后端按模型能力校验首尾帧/时长/音频；错误由调用方统一格式化） */
   generateSegmentVideo(
     data: SegmentVideoGenerateRequest,
@@ -1000,6 +1036,28 @@ class AiAssetApi extends BaseApi {
       this.getServiceUrl('studio/video/generate'),
       data,
       { skipErrorMessage: true },
+    );
+  }
+
+  /** Seedance 整集直出：编译最终 Prompt 与费用，不提交视频生成 */
+  previewSeedanceEpisode(
+    data: SeedanceEpisodePreviewRequest,
+  ): Promise<SeedanceEpisodePreview> {
+    return requestClient.post<SeedanceEpisodePreview>(
+      this.getServiceUrl('episode/seedance/preview'),
+      data,
+      { skipErrorMessage: true } as any,
+    );
+  }
+
+  /** Seedance 按文本段编译最终 Prompt（2.0 等单次最长 15 秒的模型使用），不提交视频生成 */
+  previewSeedanceSegments(
+    data: SeedanceSegmentPreviewRequest,
+  ): Promise<SeedanceEpisodePreview[]> {
+    return requestClient.post<SeedanceEpisodePreview[]>(
+      this.getServiceUrl('episode/seedance/preview-segments'),
+      data,
+      { skipErrorMessage: true } as any,
     );
   }
 

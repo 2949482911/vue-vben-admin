@@ -59,6 +59,7 @@ import { aiAssetStoryboardApi } from '#/api/core/ai_asset_storyboard';
 import { formatApiError, parseApiError } from '../error';
 import { useAspectRatioDict } from '../useAspectRatioDict';
 import { useStoryboardDicts } from '../useStoryboardDicts';
+import SeedanceEpisodeDirector from './SeedanceEpisodeDirector.vue';
 
 const props = defineProps<{
   episodeId?: number | string;
@@ -168,6 +169,8 @@ const confirmState = ref<StoryboardConfirmState>({ loading: false });
 const confirming = ref(false);
 const confirmError = ref<DramaApiError>();
 let confirmSeq = 0;
+/** 从分镜列表拿到的 episode.storyboard_status；没有画布节点时用它兜底确认状态。 */
+const episodeStoryboardStatus = ref<number | string>();
 
 type SegmentTab = 'assets' | 'overview' | 'script' | 'source';
 
@@ -370,6 +373,7 @@ async function loadList() {
     }
     segments.value = result.segments ?? [];
     applyModels(result.models);
+    episodeStoryboardStatus.value = result.storyboardStatus;
     buildDrafts(segments.value);
     loadedEpisodeKey.value = currentKey.value;
     void loadConfirmStatus();
@@ -435,6 +439,14 @@ async function loadConfirmStatus() {
       return;
     }
     if (!target) {
+      if (episodeStoryboardStatus.value !== undefined) {
+        confirmState.value = {
+          loading: false,
+          storyboardConfirmed: Number(episodeStoryboardStatus.value) === 2,
+          storyboardStatus: episodeStoryboardStatus.value,
+        };
+        return;
+      }
       confirmState.value = {
         ...previous,
         error: '未找到本集画布镜头节点，无法读取分镜确认状态',
@@ -1685,6 +1697,7 @@ onBeforeUnmount(() => {
         </span>
       </Tooltip>
     </div>
+    <SeedanceEpisodeDirector :episode-id="episodeId" />
     <Alert
       v-if="confirmError"
       :message="confirmErrorText(confirmError)"

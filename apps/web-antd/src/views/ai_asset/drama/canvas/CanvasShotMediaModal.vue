@@ -1,4 +1,6 @@
 <script lang="ts" setup name="CanvasShotMediaModal">
+import type { CanvasNodeStyleOverride } from './canvasNodeStyle';
+
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { Alert, message, Modal, Switch, Tag } from 'ant-design-vue';
@@ -15,6 +17,8 @@ const props = defineProps<{
   /** 项目画风为真人/写实：Seedance 会被供应商隐私审核拒绝 */
   realPersonStyle?: boolean;
   shotId: string;
+  /** 分镜节点级风格覆盖（缺失=跟随项目全局） */
+  styleOverride?: CanvasNodeStyleOverride | null;
   type: 'keyframe' | 'segment-video' | 'video';
   /** 画布级视频模型；由 CanvasSurface 顶部工具栏统一选择 */
   videoModelId?: number | string;
@@ -269,12 +273,19 @@ async function submit() {
   loading.value = true;
   error.value = '';
   try {
+    const generationParams: Record<string, unknown> = {};
+    if (props.type === 'segment-video') {
+      generationParams.chainNextFirstFrame = chainNextFirstFrame.value;
+    }
+    if (props.styleOverride && props.styleOverride.mode !== 'inherit') {
+      generationParams.styleOverride = props.styleOverride;
+    }
     await media.triggerGenerate(props.canvasId, props.shotId, props.type, {
       confirmStoryboard: needStoryboardConfirm.value ? true : undefined,
       modelId: isVideoGenerate.value ? props.videoModelId : undefined,
       params:
-        props.type === 'segment-video'
-          ? { chainNextFirstFrame: chainNextFirstFrame.value }
+        Object.keys(generationParams).length > 0
+          ? generationParams
           : undefined,
       takeCount: 1,
     });

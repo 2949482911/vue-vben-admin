@@ -8,11 +8,15 @@
 import type { CharacterItem } from '#/api/models/ai_asset';
 import type { BatchOptions } from '#/api/models/core';
 
+import { ref } from 'vue';
+
 import { useVbenDrawer } from '@vben/common-ui';
 
 import {
   DeleteOutlined,
   EditOutlined,
+  LoadingOutlined,
+  PictureOutlined,
   RobotOutlined,
 } from '@ant-design/icons-vue';
 import { Col, Empty, message, Row } from 'ant-design-vue';
@@ -30,10 +34,34 @@ const [CharacterForm, characterApi] = useVbenDrawer({
   connectedComponent: CharacterDrawer,
 });
 
-const ACTIONS = [
-  { icon: EditOutlined, key: 'edit', label: '编辑' },
-  { danger: true, icon: DeleteOutlined, key: 'remove', label: '删除' },
-];
+const generatingId = ref<string>();
+
+function actionsOf(item: CharacterItem) {
+  const id = String(item.id);
+  const generating = generatingId.value === id;
+  const anyGenerating = Boolean(generatingId.value);
+  return [
+    { disabled: generating, icon: EditOutlined, key: 'edit', label: '编辑' },
+    {
+      disabled: anyGenerating,
+      icon: generating ? LoadingOutlined : PictureOutlined,
+      key: 'generate',
+      label: generating
+        ? '生成中…'
+        : item.avatarUrl
+          ? '重新生成人像'
+          : '生成人像',
+      spin: generating,
+    },
+    {
+      danger: true,
+      disabled: generating,
+      icon: DeleteOutlined,
+      key: 'remove',
+      label: '删除',
+    },
+  ];
+}
 
 /** 一致性锚 → 标签（键:值） */
 function anchorTags(anchor?: null | Record<string, any>): string[] {
@@ -63,9 +91,42 @@ async function remove(row: CharacterItem) {
   emit('changed');
 }
 
+async function generatePortrait(row: CharacterItem) {
+  if (generatingId.value) {
+    return;
+  }
+  generatingId.value = String(row.id);
+  try {
+    const result = await aiAssetApi.generateAssetImage(
+      {
+        assetId: row.id,
+        assetType: 'character',
+        skipExistingReference: true,
+      },
+      true,
+    );
+    if (result?.hasImage === false) {
+      message.warning('生成完成，但后端未返回图片');
+    } else {
+      message.success(row.avatarUrl ? '人像已重新生成' : '人像已生成');
+    }
+    emit('changed');
+  } catch (error: any) {
+    message.error(
+      error?.message || '人像生成失败，请检查角色描述和图片模型配置',
+    );
+  } finally {
+    generatingId.value = undefined;
+  }
+}
+
 function onAction(row: CharacterItem, key: string) {
   if (key === 'edit') {
     openEdit(row);
+    return;
+  }
+  if (key === 'generate') {
+    void generatePortrait(row);
     return;
   }
   if (key === 'remove') {
@@ -92,7 +153,7 @@ defineExpose({ openCreate });
       :xs="24"
     >
       <AssetCard
-        :actions="ACTIONS"
+        :actions="actionsOf(item)"
         :body="item.prompt || ''"
         :icon="RobotOutlined"
         :image-url="item.avatarUrl"

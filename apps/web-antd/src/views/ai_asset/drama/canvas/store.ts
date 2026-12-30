@@ -2,6 +2,9 @@ import type { Connection } from '@vue-flow/core';
 
 import type { CSSProperties } from 'vue';
 
+import type { CanvasNodeStyleOverride } from './canvasNodeStyle';
+import type { CanvasTemplate } from './canvasTemplates';
+
 import type {
   CanvasBindTakeResult,
   CanvasBlueprint,
@@ -24,6 +27,16 @@ import { defineStore } from 'pinia';
 import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 
 import { formatApiError, parseApiError } from '../error';
+import {
+  duplicateTimelineClip,
+  mergeTimelineClips,
+  moveTimelineClip,
+  removeTimelineClipsByOrders,
+  renumberTimelineClips,
+  sortTimelineClipsByNarrative,
+  splitTimelineClip,
+  timelineClipRange,
+} from './timelineClips';
 
 export interface CanvasFlowNodeData {
   assetId?: null | string;
@@ -64,6 +77,30 @@ export interface CanvasFlowEdge {
   target: string;
   targetHandle?: null | string;
   type?: string;
+}
+
+interface CanvasHistoryNode {
+  id: string;
+  position: { x: number; y: number };
+  zIndex?: number;
+  data: CanvasFlowNodeData;
+}
+
+interface CanvasHistoryEdge {
+  id: string;
+  label?: string;
+  source: string;
+  sourceHandle?: null | string;
+  target: string;
+  targetHandle?: null | string;
+  type?: string;
+  data?: Record<string, unknown>;
+}
+
+interface CanvasHistorySnapshot {
+  nodes: CanvasHistoryNode[];
+  edges: CanvasHistoryEdge[];
+  groups: CanvasGroup[];
 }
 
 export type CanvasShotActionType =
@@ -108,6 +145,7 @@ const NODE_GAP_Y = 56;
 const BLOCK_GAP_Y = 90;
 const ORIGIN_X = 80;
 const ORIGIN_Y = 80;
+const HISTORY_LIMIT = 60;
 
 function makeClientId(prefix: string): string {
   const random =
@@ -147,16 +185,39 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     nodeId: string;
     type: CanvasVideoActionType;
   }>();
+  const videoFrameRequestNodeId = ref<string>();
+  const imageCropRequestNodeId = ref<string>();
+  const imageAnnotateRequestNodeId = ref<string>();
+  const imageGenerateRequestNodeId = ref<string>();
+  const materialPushRequestNodeId = ref<string>();
   const timelineActionRequest = ref<{
     action: CanvasTimelineActionType;
     nodeId: string;
   }>();
   const shotSceneInfo = ref<Record<string, CanvasShotSceneInfo>>({});
+  const historyPast = ref<string[]>([]);
+  const historyFuture = ref<string[]>([]);
+  const canUndo = computed(() => historyPast.value.length > 0);
+  const canRedo = computed(() => historyFuture.value.length > 0);
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let savingPromise: Promise<void> | undefined;
   let changeSeq = 0;
   let graphEpoch = 0;
+  let historyTimer: ReturnType<typeof setTimeout> | undefined;
+  let historyCurrent = '';
+  let restoringHistory = false;
+
+  interface CanvasNodeClipboard {
+    edges: CanvasHistoryEdge[];
+    nodes: CanvasHistoryNode[];
+    originX: number;
+    originY: number;
+    pasteCount: number;
+  }
+
+  let nodeClipboard: CanvasNodeClipboard | undefined;
+  const hasClipboard = ref(false);
 
   const hasCanvas = computed(() => Boolean(canvas.value));
   const nodeCount = computed(() => nodes.value.length);
@@ -196,6 +257,93 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     }, 700);
   }
 
+  /** 应用模板：在现有节点右侧追加新节点与内部连线，重置 clientId，不覆盖原节点。 */
+  function applyTemplate(template: CanvasTemplate): string[] {
+    if (!template.nodes.length) {
+      return [];
+    }
+    const existing = nodes.value;
+    const originX =
+      existing.length > 0
+        ? Math.max(
+            ...existing.map(
+              (node) => node.position.x + (node.data.width ?? 0),
+            ),
+          ) + 80
+        : ORIGIN_X;
+    const originY =
+      existing.length > 0
+        ? Math.min(...existing.map((node) => node.position.y))
+        : ORIGIN_Y;
+    let maxZ = existing.reduce((max, node) => Math.max(max, node.zIndex ?? 0), 0);
+    const usedIds = new Set(existing.map((node) => node.id));
+    const idMap = new Map<number, string>();
+    const newNodes: CanvasFlowNode[] = template.nodes.map((source, index) => {
+      let id = makeClientId('node');
+      while (usedIds.has(id)) {
+        id = makeClientId('node');
+      }
+      usedIds.add(id);
+      idMap.set(index, id);
+      const details = source.details ? cloneJson(source.details) : {};
+      // 模板复制出来的分镜/视频不能被下一次分集同步当成受管节点覆盖
+      if (source.kind === 'shot' || source.kind === 'video') {
+        details.clientSource = 'template-copy';
+      }
+      maxZ += 1;
+      return {
+        id,
+        type: 'canvas',
+        position: { x: originX + source.x, y: originY + source.y },
+        zIndex: maxZ,
+        data: {
+          assetId: source.assetId ?? undefined,
+          body: source.body ?? '',
+          clientId: id,
+          details,
+          height: source.height,
+          kind: source.kind as CanvasNodeKind,
+          label: source.label,
+          nodeStatus: 'ready',
+          referenceIds: [...(source.referenceIds ?? [])],
+          width: source.width,
+        },
+        style: {
+          height: `${source.height}px`,
+          width: `${source.width}px`,
+        },
+      };
+    });
+    const newEdges: CanvasFlowEdge[] = [];
+    for (const edge of template.edges) {
+      const source = idMap.get(edge.sourceIndex);
+      const target = idMap.get(edge.targetIndex);
+      if (!source || !target) {
+        continue;
+      }
+      const edgeId = makeClientId('edge');
+      newEdges.push({
+        id: edgeId,
+        data: {
+          clientId: edgeId,
+          referenceType: edge.referenceType || 'uses',
+          style: edge.style,
+        },
+        label: edge.label || '引用',
+        source,
+        sourceHandle: edge.sourcePort || null,
+        target,
+        targetHandle: edge.targetPort || null,
+        type: 'canvas',
+      });
+    }
+    nodes.value = [...existing, ...newNodes];
+    edges.value = [...edges.value, ...newEdges];
+    selectedNodeIds.value = newNodes.map((node) => node.id);
+    markDirty();
+    return selectedNodeIds.value;
+  }
+
   function applyGraph(graph: CanvasGraph) {
     cancelScheduledSave();
     graphEpoch += 1;
@@ -221,6 +369,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     timelineActionRequest.value = undefined;
     lastSavedAt.value = new Date().toISOString();
     initialized.value = true;
+    resetHistory();
   }
 
   function resetGraph() {
@@ -244,6 +393,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     timelineActionRequest.value = undefined;
     shotSceneInfo.value = {};
     initialized.value = false;
+    clearHistory();
   }
 
   async function loadBlueprints() {
@@ -308,9 +458,162 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     };
   }
 
+  function cloneJson<T>(value: T): T {
+    return value === undefined
+      ? value
+      : (JSON.parse(JSON.stringify(value)) as T);
+  }
+
+  function snapshotGraph(): string {
+    const snapshot: CanvasHistorySnapshot = {
+      nodes: nodes.value.map((node) => ({
+        id: node.id,
+        position: { x: node.position.x, y: node.position.y },
+        zIndex: node.zIndex,
+        data: cloneJson(node.data),
+      })),
+      edges: edges.value.map((edge) => ({
+        id: edge.id,
+        label: edge.label,
+        source: edge.source,
+        sourceHandle: edge.sourceHandle ?? null,
+        target: edge.target,
+        targetHandle: edge.targetHandle ?? null,
+        type: edge.type ?? 'canvas',
+        data: cloneJson(edge.data),
+      })),
+      groups: cloneJson(groups.value),
+    };
+    return JSON.stringify(snapshot);
+  }
+
+  function restoreHistorySnapshot(serialized: string) {
+    let snapshot: CanvasHistorySnapshot;
+    try {
+      snapshot = JSON.parse(serialized) as CanvasHistorySnapshot;
+    } catch {
+      return false;
+    }
+    restoringHistory = true;
+    try {
+      nodes.value = snapshot.nodes.map((node) => ({
+        id: node.id,
+        type: 'canvas',
+        position: { ...node.position },
+        zIndex: node.zIndex,
+        data: cloneJson(node.data),
+        style: {
+          width: `${node.data.width}px`,
+          height: `${node.data.height}px`,
+        },
+      }));
+      edges.value = snapshot.edges.map((edge) => ({
+        ...cloneJson(edge),
+        type: edge.type ?? 'canvas',
+      }));
+      groups.value = cloneJson(snapshot.groups);
+      applyGroupCollapseVisibility();
+      const currentIds = new Set(nodes.value.map((node) => node.id));
+      selectedNodeIds.value = selectedNodeIds.value.filter((id) =>
+        currentIds.has(id),
+      );
+      markDirty();
+    } finally {
+      restoringHistory = false;
+    }
+    return true;
+  }
+
+  function clearHistory() {
+    if (historyTimer) {
+      clearTimeout(historyTimer);
+      historyTimer = undefined;
+    }
+    historyPast.value = [];
+    historyFuture.value = [];
+    historyCurrent = '';
+  }
+
+  function resetHistory() {
+    clearHistory();
+    historyCurrent = snapshotGraph();
+  }
+
+  function commitHistory() {
+    if (!initialized.value || !canvas.value) {
+      return;
+    }
+    const next = snapshotGraph();
+    if (!historyCurrent) {
+      historyCurrent = next;
+      return;
+    }
+    if (next === historyCurrent) {
+      return;
+    }
+    historyPast.value = [...historyPast.value, historyCurrent].slice(
+      -HISTORY_LIMIT,
+    );
+    historyCurrent = next;
+    historyFuture.value = [];
+  }
+
+  function scheduleHistoryCommit() {
+    if (historyTimer) {
+      clearTimeout(historyTimer);
+    }
+    historyTimer = setTimeout(() => {
+      historyTimer = undefined;
+      commitHistory();
+    }, 350);
+  }
+
+  function flushHistoryCommit() {
+    if (historyTimer) {
+      clearTimeout(historyTimer);
+      historyTimer = undefined;
+    }
+    commitHistory();
+  }
+
+  function undo() {
+    if (!canvas.value) {
+      return false;
+    }
+    flushHistoryCommit();
+    const previous = historyPast.value.at(-1);
+    if (!previous) {
+      return false;
+    }
+    historyPast.value = historyPast.value.slice(0, -1);
+    historyFuture.value = [...historyFuture.value, historyCurrent];
+    historyCurrent = previous;
+    return restoreHistorySnapshot(previous);
+  }
+
+  function redo() {
+    if (!canvas.value) {
+      return false;
+    }
+    flushHistoryCommit();
+    const next = historyFuture.value.at(-1);
+    if (!next) {
+      return false;
+    }
+    historyFuture.value = historyFuture.value.slice(0, -1);
+    historyPast.value = [...historyPast.value, historyCurrent].slice(
+      -HISTORY_LIMIT,
+    );
+    historyCurrent = next;
+    return restoreHistorySnapshot(next);
+  }
+
   function markDirty() {
     dirty.value = true;
     changeSeq += 1;
+    if (!restoringHistory) {
+      scheduleHistoryCommit();
+    }
     if (conflict.value) {
       return;
     }
@@ -502,12 +805,205 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     markDirty();
   }
 
+  /** 将同一节点风格（或继承）批量应用到所选分镜节点；返回实际更新的节点数。 */
+  function applyStyleOverrideToNodes(
+    ids: string[],
+    override?: CanvasNodeStyleOverride,
+  ) {
+    const selected = new Set(ids);
+    let count = 0;
+    nodes.value = nodes.value.map((node) => {
+      if (
+        !selected.has(node.id) ||
+        (node.data.kind !== 'shot' && node.data.kind !== 'image')
+      ) {
+        return node;
+      }
+      const details = { ...(node.data.details ?? {}) };
+      if (override) {
+        details.styleOverride = { ...override };
+      } else {
+        delete details.styleOverride;
+      }
+      count += 1;
+      return { ...node, data: { ...node.data, details } };
+    });
+    if (count > 0) {
+      markDirty();
+    }
+    return count;
+  }
+
   function removeNode(id: string) {
-    nodes.value = nodes.value.filter((node) => node.id !== id);
+    removeNodes([id]);
+  }
+
+  function removeNodes(ids: string[]) {
+    const idSet = new Set(ids);
+    if (!idSet.size) {
+      return 0;
+    }
+    const removed = nodes.value.filter((node) => idSet.has(node.id)).length;
+    if (!removed) {
+      return 0;
+    }
+    nodes.value = nodes.value.filter((node) => !idSet.has(node.id));
     edges.value = edges.value.filter(
-      (edge) => edge.source !== id && edge.target !== id,
+      (edge) => !idSet.has(edge.source) && !idSet.has(edge.target),
+    );
+    selectedNodeIds.value = selectedNodeIds.value.filter(
+      (id) => !idSet.has(id),
     );
     markDirty();
+    return removed;
+  }
+
+  function isPinnedNode(node: CanvasFlowNode) {
+    return node.data.details?.pinned === true;
+  }
+
+  function togglePin(id: string) {
+    const node = nodes.value.find((item) => item.id === id);
+    if (!node) {
+      return false;
+    }
+    const pinned = isPinnedNode(node);
+    node.data = {
+      ...node.data,
+      details: {
+        ...(node.data.details ?? {}),
+        pinned: !pinned,
+      },
+    };
+    markDirty();
+    return !pinned;
+  }
+
+  function copySelection(ids = selectedNodeIds.value): number {
+    const selected = new Set(ids);
+    const selectedNodes = nodes.value.filter((node) => selected.has(node.id));
+    if (!selectedNodes.length) {
+      return 0;
+    }
+    const originX = Math.min(...selectedNodes.map((node) => node.position.x));
+    const originY = Math.min(...selectedNodes.map((node) => node.position.y));
+    const selectedEdges = edges.value.filter(
+      (edge) => selected.has(edge.source) && selected.has(edge.target),
+    );
+    nodeClipboard = {
+      nodes: cloneJson(
+        selectedNodes.map((node) => ({
+          id: node.id,
+          position: { ...node.position },
+          zIndex: node.zIndex,
+          data: node.data,
+        })),
+      ),
+      edges: cloneJson(
+        selectedEdges.map((edge) => ({
+          id: edge.id,
+          label: edge.label,
+          source: edge.source,
+          sourceHandle: edge.sourceHandle ?? null,
+          target: edge.target,
+          targetHandle: edge.targetHandle ?? null,
+          type: edge.type ?? 'canvas',
+          data: edge.data,
+        })),
+      ),
+      originX,
+      originY,
+      pasteCount: 0,
+    };
+    hasClipboard.value = true;
+    return selectedNodes.length;
+  }
+
+  function pasteClipboard(position?: { x: number; y: number }): string[] {
+    const clipboard = nodeClipboard;
+    if (!clipboard || !clipboard.nodes.length) {
+      return [];
+    }
+    const offset = 48 * (clipboard.pasteCount + 1);
+    clipboard.pasteCount += 1;
+    const targetX = position ? position.x : clipboard.originX + offset;
+    const targetY = position ? position.y : clipboard.originY + offset;
+    const existingIds = new Set(nodes.value.map((node) => node.id));
+    const groupIds = new Set(groups.value.map((group) => group.clientId));
+    const idMap = new Map<string, string>();
+    const newNodes: CanvasFlowNode[] = clipboard.nodes.map((source) => {
+      let nextId = makeClientId('node');
+      while (existingIds.has(nextId)) {
+        nextId = makeClientId('node');
+      }
+      existingIds.add(nextId);
+      idMap.set(source.id, nextId);
+      const data = cloneJson(source.data);
+      data.clientId = nextId;
+      data.label = `${source.data.label} 副本`;
+      if (
+        data.details &&
+        (data.kind === 'shot' || data.kind === 'video')
+      ) {
+        // 副本不能再被分集同步当成受管节点原地覆盖
+        data.details.clientSource = 'canvas-copy';
+      }
+      if (data.groupClientId && !groupIds.has(data.groupClientId)) {
+        delete data.groupClientId;
+      }
+      return {
+        id: nextId,
+        type: 'canvas',
+        position: {
+          x: targetX + (source.position.x - clipboard.originX),
+          y: targetY + (source.position.y - clipboard.originY),
+        },
+        zIndex: source.zIndex,
+        data,
+        style: {
+          width: `${data.width}px`,
+          height: `${data.height}px`,
+        },
+        selected: true,
+      };
+    });
+    const newEdges: CanvasFlowEdge[] = [];
+    for (const edge of clipboard.edges) {
+      const source = idMap.get(edge.source);
+      const target = idMap.get(edge.target);
+      if (!source || !target) {
+        continue;
+      }
+      const edgeId = makeClientId('edge');
+      newEdges.push({
+        ...cloneJson(edge),
+        id: edgeId,
+        source,
+        target,
+        type: edge.type ?? 'canvas',
+        data: {
+          ...(edge.data ? cloneJson(edge.data) : {}),
+          clientId: edgeId,
+        },
+      });
+    }
+    nodes.value = [
+      ...nodes.value.map((node) =>
+        node.selected ? { ...node, selected: false } : node,
+      ),
+      ...newNodes,
+    ];
+    edges.value = [...edges.value, ...newEdges];
+    selectedNodeIds.value = newNodes.map((node) => node.id);
+    markDirty();
+    return selectedNodeIds.value;
+  }
+
+  function duplicateSelection(ids = selectedNodeIds.value): string[] {
+    if (!copySelection(ids)) {
+      return [];
+    }
+    return pasteClipboard();
   }
 
   function isValidConnection(connection: Connection): boolean {
@@ -798,8 +1294,21 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     );
   }
 
-  function findTimelineNode() {
-    return nodes.value.find((node) => node.data.kind === 'timeline');
+  function findTimelineNode(episodeId?: number | string) {
+    const timelineNodes = nodes.value.filter(
+      (node) => node.data.kind === 'timeline',
+    );
+    if (episodeId === undefined || episodeId === null) {
+      return timelineNodes[0];
+    }
+    return timelineNodes.find((node) => {
+      const value = node.data.details?.episodeId;
+      return (
+        value === undefined ||
+        value === null ||
+        String(value) === String(episodeId)
+      );
+    });
   }
 
   function findVideoNodeByTake(segmentId?: unknown, takeId?: unknown) {
@@ -952,7 +1461,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     markDirty();
   }
 
-  /** 视频节点加入时间轴；重复 segment 返回 duplicate */
+  /** 视频节点加入时间轴；同一 segment 可重复加入，由时间轴再裁剪/切开 */
   async function addVideoToTimeline(videoNodeId: string): Promise<
     | undefined
     | {
@@ -1017,7 +1526,12 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
         }
       }
     }
-    let timeline = findTimelineNode();
+    const rawEpisodeId = details.episodeId ?? episodeId.value;
+    const targetEpisodeId =
+      typeof rawEpisodeId === 'string' || typeof rawEpisodeId === 'number'
+        ? rawEpisodeId
+        : undefined;
+    let timeline = findTimelineNode(targetEpisodeId);
     if (!timeline) {
       timeline = addNode('timeline', {
         x: videoNode.position.x,
@@ -1028,7 +1542,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
       }
       updateNodeData(timeline.id, {
         details: {
-          episodeId: details.episodeId ?? episodeId.value,
+          episodeId: targetEpisodeId,
           items: [],
           totalDurationSeconds: 0,
           compose: {},
@@ -1042,20 +1556,13 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
       targetHandle: 'media',
     });
     const items = timelineItemsOf(timeline);
-    if (
-      items.some(
-        (item) =>
-          String(item.segmentId) === String(details.segmentId),
-      )
-    ) {
-      return { duplicate: true, timelineNodeId: timeline.id };
-    }
     const item: CanvasTimelineItem = {
       durationSeconds: Number(details.durationSeconds ?? 0),
       materialId: details.materialId as number | string,
       order: items.length + 1,
       segmentId: details.segmentId as number | string,
       segmentSeq: details.segmentSeq as number | undefined,
+      sourceStartSeconds: 0,
       subtitleText:
         subtitleText ||
         (typeof details.dialogue === 'string' ? details.dialogue : '') ||
@@ -1080,6 +1587,116 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     };
   }
 
+  interface AutoTimelineResult {
+    added: number;
+    reason?: string;
+    skipped: number;
+    timelineNodeId?: string;
+  }
+
+  /**
+   * 自动剪辑：把视频节点加入各自分集的剪辑条；同一分集内按 segmentSeq
+   * 还原分镜叙事顺序（无段序或同段多 take 时保持选择顺序）；已存在的跳过；
+   * 同一 segmentId+takeId 的重复节点只保留一次（不同 take 仍可并存）。
+   */
+  async function autoBuildTimelineFromVideoNodes(
+    videoNodeIds: string[],
+  ): Promise<AutoTimelineResult> {
+    const videos = videoNodeIds.filter((id) =>
+      nodes.value.some(
+        (node) => node.id === id && node.data.kind === 'video',
+      ),
+    );
+    if (!videos.length) {
+      return {
+        added: 0,
+        reason: '请先选中视频节点',
+        skipped: 0,
+      };
+    }
+    // 分集之间保持首次选择顺序；分集内部按分镜段序重排，保证自动成条符合叙事顺序。
+    const groups = new Map<string, Array<{ index: number; id: string; seq: number }>>();
+    videos.forEach((id, index) => {
+      const node = nodes.value.find((item) => item.id === id);
+      const details = node ? videoDetails(node) : {};
+      const key = String(details.episodeId ?? episodeId.value ?? '');
+      const seqValue = Number(details.segmentSeq);
+      const seq = Number.isFinite(seqValue)
+        ? seqValue
+        : Number.POSITIVE_INFINITY;
+      const group = groups.get(key) ?? [];
+      group.push({ id, index, seq });
+      groups.set(key, group);
+    });
+    const orderedVideos = [...groups.values()].flatMap((group) =>
+      [...group]
+        .sort((a, b) => (a.seq === b.seq ? a.index - b.index : a.seq - b.seq))
+        .map((item) => item.id),
+    );
+    let added = 0;
+    let skipped = 0;
+    let timelineNodeId: string | undefined;
+    const seenTakeKeys = new Set<string>();
+    for (const videoNodeId of orderedVideos) {
+      const videoNode = nodes.value.find((node) => node.id === videoNodeId);
+      if (!videoNode || videoNode.data.kind !== 'video') {
+        skipped += 1;
+        continue;
+      }
+      const details = videoDetails(videoNode);
+      const sourceKey =
+        details.segmentId !== undefined &&
+        details.segmentId !== null &&
+        details.takeId !== undefined &&
+        details.takeId !== null
+          ? `${String(details.segmentId)}::${String(details.takeId)}`
+          : undefined;
+      if (sourceKey && seenTakeKeys.has(sourceKey)) {
+        skipped += 1;
+        continue;
+      }
+      const rawEpisode = details.episodeId ?? episodeId.value;
+      const targetEpisode =
+        typeof rawEpisode === 'string' || typeof rawEpisode === 'number'
+          ? rawEpisode
+          : undefined;
+      const existingTimeline = findTimelineNode(targetEpisode);
+      if (existingTimeline) {
+        timelineNodeId = existingTimeline.id;
+        const items = timelineItemsOf(existingTimeline);
+        if (
+          items.some((item) => {
+            if (String(item.videoNodeClientId) === String(videoNodeId)) {
+              return true;
+            }
+            return (
+              sourceKey !== undefined &&
+              String(item.segmentId ?? '') === String(details.segmentId) &&
+              String(item.takeId ?? '') === String(details.takeId)
+            );
+          })
+        ) {
+          if (sourceKey) {
+            seenTakeKeys.add(sourceKey);
+          }
+          skipped += 1;
+          continue;
+        }
+      }
+      const result = await addVideoToTimeline(videoNodeId);
+      if (result?.timelineNodeId) {
+        timelineNodeId = result.timelineNodeId;
+        added += 1;
+        if (sourceKey) {
+          seenTakeKeys.add(sourceKey);
+        }
+      } else {
+        skipped += 1;
+      }
+    }
+    return { added, skipped, timelineNodeId };
+  }
+
   function moveTimelineItem(nodeId: string, index: number, delta: number) {
     const node = nodes.value.find((item) => item.id === nodeId);
     if (!node) {
@@ -1100,6 +1717,63 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     });
   }
 
+  function sortTimelineByNarrative(nodeId: string) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    if (!node) {
+      return;
+    }
+    const items = sortTimelineClipsByNarrative(timelineItemsOf(node));
+    updateNodeData(node.id, {
+      details: {
+        ...videoDetails(node),
+        items,
+        totalDurationSeconds: timelineTotal(items),
+      },
+    });
+  }
+
+  function moveTimelineItemTo(
+    nodeId: string,
+    fromIndex: number,
+    toIndex: number,
+  ) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    if (!node) {
+      return false;
+    }
+    const items = moveTimelineClip(timelineItemsOf(node), fromIndex, toIndex);
+    if (!items) {
+      return false;
+    }
+    updateNodeData(node.id, {
+      details: {
+        ...videoDetails(node),
+        items,
+        totalDurationSeconds: timelineTotal(items),
+      },
+    });
+    return true;
+  }
+
+  function removeTimelineItemsByOrders(nodeId: string, orders: number[]) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    if (!node) {
+      return false;
+    }
+    const items = removeTimelineClipsByOrders(timelineItemsOf(node), orders);
+    if (!items) {
+      return false;
+    }
+    updateNodeData(node.id, {
+      details: {
+        ...videoDetails(node),
+        items,
+        totalDurationSeconds: timelineTotal(items),
+      },
+    });
+    return true;
+  }
+
   function removeTimelineItem(nodeId: string, index: number) {
     const node = nodes.value.find((item) => item.id === nodeId);
     if (!node) {
@@ -1113,6 +1787,125 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
         totalDurationSeconds: timelineTotal(items),
       },
     });
+  }
+
+  function timelineSourceDuration(item: CanvasTimelineItem) {
+    const video = nodes.value.find(
+      (node) => node.id === item.videoNodeClientId,
+    );
+    const raw = Number(video?.data.details?.durationSeconds ?? 0);
+    if (Number.isFinite(raw) && raw > 0) {
+      return raw;
+    }
+    return timelineClipRange(item)?.end ?? 0;
+  }
+
+  function updateTimelineItems(
+    node: CanvasFlowNode,
+    items: CanvasTimelineItem[],
+  ) {
+    const next = renumberTimelineClips(items);
+    updateNodeData(node.id, {
+      details: {
+        ...videoDetails(node),
+        items: next,
+        totalDurationSeconds: timelineTotal(next),
+      },
+    });
+    return next;
+  }
+
+  function setTimelineItemRange(
+    nodeId: string,
+    index: number,
+    range: { durationSeconds: number; sourceStartSeconds: number },
+  ) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    const items = node ? timelineItemsOf(node) : [];
+    const item = items[index];
+    if (!node || !item) {
+      return false;
+    }
+    const start = Number(range.sourceStartSeconds);
+    const duration = Number(range.durationSeconds);
+    if (
+      !Number.isInteger(start) ||
+      start < 0 ||
+      !Number.isInteger(duration) ||
+      duration <= 0
+    ) {
+      return false;
+    }
+    const sourceDuration = timelineSourceDuration(item);
+    if (sourceDuration > 0 && start + duration > sourceDuration) {
+      return false;
+    }
+    const next = items.map((entry, current) =>
+      current === index
+        ? {
+            ...entry,
+            durationSeconds: duration,
+            sourceStartSeconds: start,
+          }
+        : entry,
+    );
+    updateTimelineItems(node, next);
+    return true;
+  }
+
+  function splitTimelineItemAt(
+    nodeId: string,
+    index: number,
+    offsetSeconds: number,
+  ) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    const items = node ? timelineItemsOf(node) : [];
+    const item = items[index];
+    if (!node || !item) {
+      return false;
+    }
+    const parts = splitTimelineClip(item, Number(offsetSeconds));
+    if (!parts) {
+      return false;
+    }
+    const next = [
+      ...items.slice(0, index),
+      ...parts,
+      ...items.slice(index + 1),
+    ];
+    updateTimelineItems(node, next);
+    return true;
+  }
+
+  function duplicateTimelineItemAt(nodeId: string, index: number) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    const items = node ? timelineItemsOf(node) : [];
+    const item = items[index];
+    if (!node || !item) {
+      return false;
+    }
+    const next = [...items];
+    next.splice(index + 1, 0, duplicateTimelineClip(item));
+    updateTimelineItems(node, next);
+    return true;
+  }
+
+  function mergeTimelineItemWithNext(nodeId: string, index: number) {
+    const node = nodes.value.find((item) => item.id === nodeId);
+    const items = node ? timelineItemsOf(node) : [];
+    const first = items[index];
+    const second = items[index + 1];
+    if (!node || !first || !second) {
+      return false;
+    }
+    const merged = mergeTimelineClips(first, second);
+    if (!merged) {
+      return false;
+    }
+    const next = [...items];
+    next.splice(index, 2, merged);
+    updateTimelineItems(node, next);
+    return true;
   }
 
   function setTimelineCompose(
@@ -1166,6 +1959,46 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
 
   function clearVideoAction() {
     videoActionRequest.value = undefined;
+  }
+
+  function requestVideoFrameAction(nodeId: string) {
+    videoFrameRequestNodeId.value = nodeId;
+  }
+
+  function clearVideoFrameAction() {
+    videoFrameRequestNodeId.value = undefined;
+  }
+
+  function requestImageCropAction(nodeId: string) {
+    imageCropRequestNodeId.value = nodeId;
+  }
+
+  function clearImageCropAction() {
+    imageCropRequestNodeId.value = undefined;
+  }
+
+  function requestImageAnnotateAction(nodeId: string) {
+    imageAnnotateRequestNodeId.value = nodeId;
+  }
+
+  function clearImageAnnotateAction() {
+    imageAnnotateRequestNodeId.value = undefined;
+  }
+
+  function requestImageGenerateAction(nodeId: string) {
+    imageGenerateRequestNodeId.value = nodeId;
+  }
+
+  function clearImageGenerateAction() {
+    imageGenerateRequestNodeId.value = undefined;
+  }
+
+  function requestMaterialPushAction(nodeId: string) {
+    materialPushRequestNodeId.value = nodeId;
+  }
+
+  function clearMaterialPushAction() {
+    materialPushRequestNodeId.value = undefined;
   }
 
   function requestTimelineAction(
@@ -1239,6 +2072,9 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
   /** 自动整理按分组整块排版：组内节点连续放置，分组框保持包住成员 */
   function autoArrange() {
     const groupIds = new Set(groups.value.map((group) => group.clientId));
+    const pinnedIds = new Set(
+      nodes.value.filter((node) => isPinnedNode(node)).map((node) => node.id),
+    );
     const rootGroups = groups.value
       .filter(
         (group) =>
@@ -1249,7 +2085,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     const blocks: CanvasFlowNode[][] = [];
     for (const group of rootGroups) {
       const members = memberNodes(group.clientId).filter(
-        (node) => !placed.has(node.id),
+        (node) => !placed.has(node.id) && !pinnedIds.has(node.id),
       );
       if (!members.length) {
         continue;
@@ -1257,7 +2093,9 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
       members.forEach((node) => placed.add(node.id));
       blocks.push(members);
     }
-    const rest = nodes.value.filter((node) => !placed.has(node.id));
+    const rest = nodes.value.filter(
+      (node) => !placed.has(node.id) && !pinnedIds.has(node.id),
+    );
     if (rest.length) {
       blocks.push(rest);
     }
@@ -1298,6 +2136,9 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     addNode,
     addVideoToTimeline,
     applyGraph,
+    applyStyleOverrideToNodes,
+    applyTemplate,
+    autoBuildTimelineFromVideoNodes,
     autoArrange,
     beginGroupReference,
     blueprintOf,
@@ -1306,12 +2147,16 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     cancelGroupReference,
     bindVideoTake,
     boxSelectMode,
+    canRedo,
+    canUndo,
     canvas,
     clearSplitRequest,
     conflict,
     connect,
+    copySelection,
     createVideoFromSegment,
     dirty,
+    duplicateSelection,
     ensureVideoEdge,
     edgeCount,
     edges,
@@ -1325,6 +2170,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     groupReferenceTitle,
     groups,
     hasCanvas,
+    hasClipboard,
     hideEdges,
     initialized,
     isValidConnection,
@@ -1335,12 +2181,20 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     memberNodes,
     nodeCount,
     nodes,
+    pasteClipboard,
     referenceGroupToNode,
+    redo,
     removeEdge,
     moveTimelineItem,
+    sortTimelineByNarrative,
+    moveTimelineItemTo,
+    removeTimelineItemsByOrders,
     removeGroup,
     removeNode,
+    removeNodes,
     removeTimelineItem,
+    duplicateTimelineItemAt,
+    mergeTimelineItemWithNext,
     renameGroup,
     requestSplit,
     resetGraph,
@@ -1350,6 +2204,8 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     setEpisodeId,
     setShotSceneInfo,
     setTimelineCompose,
+    setTimelineItemRange,
+    splitTimelineItemAt,
     shotActionRequest,
     shotSceneInfo,
     requestShotAction,
@@ -1362,6 +2218,21 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     videoActionRequest,
     requestVideoAction,
     clearVideoAction,
+    videoFrameRequestNodeId,
+    requestVideoFrameAction,
+    clearVideoFrameAction,
+    imageCropRequestNodeId,
+    requestImageCropAction,
+    clearImageCropAction,
+    imageAnnotateRequestNodeId,
+    requestImageAnnotateAction,
+    clearImageAnnotateAction,
+    imageGenerateRequestNodeId,
+    requestImageGenerateAction,
+    clearImageGenerateAction,
+    materialPushRequestNodeId,
+    requestMaterialPushAction,
+    clearMaterialPushAction,
     workspaceFocusRequest,
     outlineFocusGroupId,
     requestWorkspaceFocus,
@@ -1369,6 +2240,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     requestOutlineFocus,
     clearOutlineFocus,
     toggleGroupCollapsed,
+    togglePin,
     timelineActionRequest,
     requestTimelineAction,
     clearTimelineAction,
@@ -1379,6 +2251,7 @@ export const useCanvasGraphStore = defineStore('aiAssetCanvasGraph', () => {
     snapToGrid,
     touch,
     updateNodeData,
+    undo,
     viewport,
   };
 });

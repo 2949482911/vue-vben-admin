@@ -21,6 +21,10 @@ import { MiniMap } from '@vue-flow/minimap';
 import { message } from 'ant-design-vue';
 import { storeToRefs } from 'pinia';
 
+import { aiAssetApi } from '#/api';
+
+import { useAssetUpload } from '../../useAssetUpload';
+import { formatApiError, parseApiError } from '../error';
 import CanvasEdge from './CanvasEdge.vue';
 import CanvasGroupLayer from './CanvasGroupLayer.vue';
 import CanvasNodeFrame from './CanvasNodeFrame.vue';
@@ -38,6 +42,21 @@ const flowEdges = ref<CanvasFlowEdge[]>([]);
 let nodesReady = false;
 const wrapper = ref<HTMLElement>();
 const showMiniMap = ref(false);
+const dragActive = ref(false);
+const uploading = ref(false);
+const { upload } = useAssetUpload('ai-asset/canvas-upload');
+
+interface CanvasContextMenu {
+  clientX: number;
+  clientY: number;
+  kind: 'node' | 'pane';
+  nodeId?: string;
+  pinned?: boolean;
+  x: number;
+  y: number;
+}
+
+const contextMenu = ref<CanvasContextMenu>();
 
 const {
   addSelectedNodes,
@@ -375,6 +394,7 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('pointerdown', onWindowPointerDown);
   startReadyPolling();
 });
 
@@ -392,6 +412,7 @@ function onSelectionEnd() {
 }
 
 function onEdgeClick() {
+  closeContextMenu();
   store.setSelection([]);
 }
 
@@ -400,10 +421,12 @@ function onMoveEnd() {
 }
 
 function onNodeDragStop() {
+  closeContextMenu();
   store.touch();
 }
 
 function onPaneClick() {
+  closeContextMenu();
   store.setSelection([]);
   store.clearNodeInfoRequest();
   store.requestNodeInfoClose();
@@ -411,6 +434,7 @@ function onPaneClick() {
 }
 
 function onNodeClick(payload: { node: { id: string } }) {
+  closeContextMenu();
   syncSelection();
   if (!store.selectedNodeIds.includes(payload.node.id)) {
     store.setSelection([payload.node.id]);
@@ -435,9 +459,415 @@ function onGroupReference(groupId: string) {
   store.beginGroupReference(groupId);
 }
 
+function closeContextMenu() {
+  contextMenu.value = undefined;
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  const element = target as HTMLElement | null;
+  if (!element) {
+    return false;
+  }
+  const tag = element.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    element.isContentEditable ||
+    Boolean(element.closest('[contenteditable="true"]'))
+  );
+}
+
+function inCanvasScope() {
+  const active = document.activeElement as HTMLElement | null;
+  if (!active || active === document.body) {
+    return true;
+  }
+  // 弹层内的快捷键交给弹层处理，避免在裁剪/截帧/历史弹窗里误撤销画布
+  if (
+    active.closest(
+      '.ant-modal, .ant-drawer, .ant-popover, .ant-dropdown, .ant-select-dropdown',
+    )
+  ) {
+    return false;
+  }
+  // 素材库、主体库、生成历史、Agent 都是画布工作台的一部分；
+  // 从侧栏按钮操作后焦点留在侧栏，仍应允许 ⌘/Ctrl+Z 等画布快捷键。
+  return Boolean(
+    wrapper.value?.contains(active) || active.closest('.canvas-surface'),
+  );
+}
+
+function setExclusiveSelection(ids: string[]) {
+  removeSelectedNodes(getSelectedNodes.value);
+  const targets = ids
+    .map((id) => findNode(id))
+    .filter((node): node is NonNullable<ReturnType<typeof findNode>> =>
+      Boolean(node),
+    );
+  if (targets.length) {
+    addSelectedNodes(targets);
+  }
+  store.setSelection(ids);
+}
+
+function deleteNodesFromCanvas(ids: string[]) {
+  const idSet = new Set(ids);
+  const managedShots = store.nodes.filter(
+    (node) =>
+      idSet.has(node.id) &&
+      node.data.kind === 'shot' &&
+      node.data.details?.clientSource === 'episode-sync',
+  ).length;
+  const removed = store.removeNodes(ids);
+  if (!removed) {
+    return;
+  }
+  if (managedShots > 0) {
+    message.info(`已从画布移除 ${removed} 个节点；分镜源头未删除`);
+  } else {
+    message.success(`已移除 ${removed} 个节点`);
+  }
+  closeContextMenu();
+}
+
+function selectAllNodes() {
+  const ids = nodes.value.map((node) => node.id);
+  if (!ids.length) {
+    return;
+  }
+  setExclusiveSelection(ids);
+  closeContextMenu();
+  message.success(`已选中 ${ids.length} 个节点`);
+}
+
+function onWindowPointerDown(event: PointerEvent) {
+  if (!contextMenu.value) {
+    return;
+  }
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('.canvas-flow__context')) {
+    return;
+  }
+  closeContextMenu();
+}
+
+function onContextMenu(event: MouseEvent) {
+  const target = event.target as HTMLElement | null;
+  if (
+    !target ||
+    target.closest('input, textarea, select, [contenteditable="true"]')
+  ) {
+    return;
+  }
+  const rect = wrapper.value?.getBoundingClientRect();
+  if (!rect) {
+    return;
+  }
+  event.preventDefault();
+  const nodeElement = target.closest('.vue-flow__node') as HTMLElement | null;
+  const nodeId = nodeElement?.dataset.id;
+  const menuWidth = 196;
+  const menuHeight = nodeId ? 270 : 120;
+  const x = Math.max(
+    8,
+    Math.min(event.clientX - rect.left, rect.width - menuWidth - 8),
+  );
+  const y = Math.max(
+    8,
+    Math.min(event.clientY - rect.top, rect.height - menuHeight - 8),
+  );
+  if (nodeId) {
+    if (!store.selectedNodeIds.includes(nodeId)) {
+      setExclusiveSelection([nodeId]);
+    }
+    const node = store.nodes.find((item) => item.id === nodeId);
+    contextMenu.value = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      kind: 'node',
+      nodeId,
+      pinned: node?.data.details?.pinned === true,
+      x,
+      y,
+    };
+    return;
+  }
+  contextMenu.value = {
+    clientX: event.clientX,
+    clientY: event.clientY,
+    kind: 'pane',
+    x,
+    y,
+  };
+}
+
+function menuCopySelection() {
+  const copied = store.copySelection();
+  if (copied) {
+    message.success(`已复制 ${copied} 个节点`);
+  } else {
+    message.info('请先选中节点');
+  }
+  closeContextMenu();
+}
+
+function menuPaste() {
+  const menu = contextMenu.value;
+  const position =
+    menu?.kind === 'pane'
+      ? screenToFlowCoordinate({ x: menu.clientX, y: menu.clientY })
+      : undefined;
+  const ids = store.pasteClipboard(position);
+  if (ids.length) {
+    message.success(`已粘贴 ${ids.length} 个节点`);
+  }
+  closeContextMenu();
+}
+
+function menuDuplicateNode() {
+  const nodeId = contextMenu.value?.nodeId;
+  if (!nodeId) {
+    return;
+  }
+  const ids = store.duplicateSelection([nodeId]);
+  if (ids.length) {
+    message.success('已创建副本');
+  }
+  closeContextMenu();
+}
+
+function menuTogglePin() {
+  const nodeId = contextMenu.value?.nodeId;
+  if (!nodeId) {
+    return;
+  }
+  const pinned = store.togglePin(nodeId);
+  message.success(pinned ? '已固定位置，自动整理不会移动它' : '已取消固定');
+  closeContextMenu();
+}
+
+function menuDeleteNode() {
+  const nodeId = contextMenu.value?.nodeId;
+  if (nodeId) {
+    deleteNodesFromCanvas([nodeId]);
+  }
+}
+
+function mediaKindOf(file: File): 'audio' | 'image' | 'video' | undefined {
+  if (file.type.startsWith('image/')) {
+    return 'image';
+  }
+  if (file.type.startsWith('video/')) {
+    return 'video';
+  }
+  if (file.type.startsWith('audio/')) {
+    return 'audio';
+  }
+  const name = file.name.toLowerCase();
+  if (/\.(avif|bmp|gif|jpe?g|png|webp)$/.test(name)) {
+    return 'image';
+  }
+  if (/\.(avi|m4v|mkv|mov|mp4|webm)$/.test(name)) {
+    return 'video';
+  }
+  if (/\.(aac|flac|m4a|mp3|ogg|wav)$/.test(name)) {
+    return 'audio';
+  }
+  return undefined;
+}
+
+function formatFileSize(bytes: number) {
+  if (!bytes) {
+    return '';
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function dragHasFiles(event: DragEvent) {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+}
+
+function onDragOver(event: DragEvent) {
+  if (!dragHasFiles(event)) {
+    return;
+  }
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'copy';
+  }
+  dragActive.value = true;
+}
+
+function onDragLeave(event: DragEvent) {
+  const related = event.relatedTarget as Node | null;
+  if (related && wrapper.value?.contains(related)) {
+    return;
+  }
+  dragActive.value = false;
+}
+
+async function onDrop(event: DragEvent) {
+  if (!dragHasFiles(event)) {
+    return;
+  }
+  event.preventDefault();
+  dragActive.value = false;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (!files.length) {
+    return;
+  }
+  if (uploading.value) {
+    message.warning('正在上传，请稍候');
+    return;
+  }
+  uploading.value = true;
+  const dropPoint = screenToFlowCoordinate({
+    x: event.clientX,
+    y: event.clientY,
+  });
+  let placed = 0;
+  let failed = 0;
+  try {
+    for (const file of files) {
+      const kind = mediaKindOf(file);
+      if (!kind) {
+        failed += 1;
+        message.warning(`不支持的文件类型：${file.name}`);
+        continue;
+      }
+      try {
+        const url = await upload(file);
+        const material = await aiAssetApi.uploadMaterial({
+          fileSize: file.size,
+          fileSizeStr: formatFileSize(file.size),
+          materialType: kind,
+          name: file.name,
+          storageUrl: url,
+          thumbnailUrl: kind === 'image' ? url : undefined,
+        });
+        const blueprint = store.blueprintOf(kind);
+        const column = placed % 3;
+        const position = {
+          x: dropPoint.x + column * ((blueprint?.width ?? 320) + 24),
+          y: dropPoint.y + Math.floor(placed / 3) * ((blueprint?.height ?? 240) + 24),
+        };
+        const node = store.addNode(kind, position);
+        if (!node) {
+          failed += 1;
+          continue;
+        }
+        store.updateNodeData(node.id, {
+          assetId: String(material.id),
+          referenceIds: [material.id],
+          details: {
+            ...(node.data.details ?? {}),
+            fileSize: file.size,
+            fileSizeStr: formatFileSize(file.size),
+            materialId: material.id,
+            materialName: material.name ?? file.name,
+            materialType: material.materialType ?? kind,
+            materialUrl: material.storageUrl ?? url,
+            sourceType: 'upload',
+            thumbnailUrl:
+              material.thumbnailUrl || (kind === 'image' ? url : ''),
+            url,
+          },
+        });
+        placed += 1;
+      } catch (error) {
+        failed += 1;
+        message.error(
+          `${file.name} 上传失败：${formatApiError(parseApiError(error))}`,
+        );
+      }
+    }
+    if (placed > 0) {
+      const saved = await store.flushSave();
+      message.success(
+        `已上传并加入画布 ${placed} 个素材${failed ? `，${failed} 个失败` : ''}`,
+      );
+      if (!saved) {
+        message.warning('素材已上传，但画布保存未确认，请检查保存状态');
+      }
+    }
+  } finally {
+    uploading.value = false;
+  }
+}
+
 function onKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && store.groupReferenceSource) {
-    store.cancelGroupReference();
+  if (event.key === 'Escape') {
+    if (contextMenu.value) {
+      closeContextMenu();
+      return;
+    }
+    if (store.groupReferenceSource) {
+      store.cancelGroupReference();
+    }
+    return;
+  }
+  if (!inCanvasScope() || isTypingTarget(event.target)) {
+    return;
+  }
+  const mod = event.metaKey || event.ctrlKey;
+  const key = event.key.toLowerCase();
+  if (mod && key === 'z') {
+    event.preventDefault();
+    const changed = event.shiftKey ? store.redo() : store.undo();
+    if (changed) {
+      message.success(event.shiftKey ? '已重做' : '已撤销');
+    }
+    return;
+  }
+  if (mod && key === 'y') {
+    event.preventDefault();
+    if (store.redo()) {
+      message.success('已重做');
+    }
+    return;
+  }
+  if (mod && key === 'c') {
+    event.preventDefault();
+    const copied = store.copySelection();
+    if (copied) {
+      message.success(`已复制 ${copied} 个节点`);
+    }
+    return;
+  }
+  if (mod && key === 'v') {
+    event.preventDefault();
+    const ids = store.pasteClipboard();
+    if (ids.length) {
+      message.success(`已粘贴 ${ids.length} 个节点`);
+    }
+    return;
+  }
+  if (mod && key === 'd') {
+    event.preventDefault();
+    const ids = store.duplicateSelection();
+    if (ids.length) {
+      message.success(`已创建 ${ids.length} 个副本`);
+    }
+    return;
+  }
+  if (mod && key === 'a') {
+    event.preventDefault();
+    selectAllNodes();
+    return;
+  }
+  if (
+    (event.key === 'Delete' || event.key === 'Backspace') &&
+    store.selectedNodeIds.length
+  ) {
+    event.preventDefault();
+    deleteNodesFromCanvas(store.selectedNodeIds);
   }
 }
 
@@ -498,6 +928,7 @@ function toggleMiniMap() {
 onBeforeUnmount(() => {
   stopReadyPolling();
   window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('pointerdown', onWindowPointerDown);
 });
 
 defineExpose({
@@ -517,7 +948,14 @@ defineExpose({
   <div
     ref="wrapper"
     class="canvas-flow"
-    :class="{ 'is-hide-edges': store.hideEdges }"
+    :class="{
+      'is-dragging': dragActive,
+      'is-hide-edges': store.hideEdges,
+    }"
+    @contextmenu="onContextMenu"
+    @dragleave="onDragLeave"
+    @dragover="onDragOver"
+    @drop="onDrop"
   >
     <VueFlow
       :edges="flowEdges"
@@ -568,8 +1006,72 @@ defineExpose({
     <div v-if="isEmpty" class="canvas-flow__empty">
       <div class="canvas-flow__empty-title">画布是空的</div>
       <div class="canvas-flow__empty-hint">
-        从左侧「添加节点」开始，或等待分镜/实体数据接入
+        从左侧「添加节点」开始，或把图片 / 视频 / 音频拖进画布
       </div>
+    </div>
+
+    <div v-if="dragActive" class="canvas-flow__drop">
+      <div class="canvas-flow__drop-title">
+        {{ uploading ? '正在上传素材…' : '松开鼠标，加入画布' }}
+      </div>
+      <div class="canvas-flow__drop-hint">
+        支持图片、视频、音频；上传后自动创建素材节点并保存
+      </div>
+    </div>
+
+    <div
+      v-if="contextMenu"
+      class="canvas-flow__context"
+      role="menu"
+      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+      @contextmenu.prevent
+    >
+      <template v-if="contextMenu.nodeId">
+        <button
+          type="button"
+          :disabled="!store.selectedNodeIds.length"
+          role="menuitem"
+          @click="menuCopySelection"
+        >
+          复制
+        </button>
+        <button type="button" role="menuitem" @click="menuDuplicateNode">
+          创建副本
+        </button>
+        <button
+          type="button"
+          :disabled="!store.hasClipboard"
+          role="menuitem"
+          @click="menuPaste"
+        >
+          粘贴
+        </button>
+        <button type="button" role="menuitem" @click="menuTogglePin">
+          {{ contextMenu.pinned ? '取消固定' : '固定位置' }}
+        </button>
+        <div class="canvas-flow__context-divider"></div>
+        <button
+          class="is-danger"
+          type="button"
+          role="menuitem"
+          @click="menuDeleteNode"
+        >
+          删除节点
+        </button>
+      </template>
+      <template v-else>
+        <button
+          type="button"
+          :disabled="!store.hasClipboard"
+          role="menuitem"
+          @click="menuPaste"
+        >
+          粘贴节点
+        </button>
+        <button type="button" role="menuitem" @click="selectAllNodes">
+          全选节点
+        </button>
+      </template>
     </div>
   </div>
 </template>
@@ -649,6 +1151,85 @@ defineExpose({
     margin-top: 6px;
     font-size: 12px;
     color: hsl(var(--muted-foreground));
+  }
+
+  &.is-dragging :deep(.vue-flow) {
+    outline: 2px dashed hsl(var(--primary) / 55%);
+    outline-offset: -8px;
+  }
+
+  &__drop {
+    position: absolute;
+    inset: 16px;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--foreground));
+    pointer-events: none;
+    background: hsl(var(--background) / 85%);
+    border: 2px dashed hsl(var(--primary) / 65%);
+    border-radius: 14px;
+  }
+
+  &__drop-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  &__drop-hint {
+    font-size: 12px;
+    color: hsl(var(--muted-foreground));
+  }
+
+  &__context {
+    position: absolute;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 180px;
+    padding: 6px;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 10px;
+    box-shadow: 0 12px 32px hsl(0 0% 0% / 30%);
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      width: 100%;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: hsl(var(--foreground));
+      text-align: left;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+    }
+
+    button:hover:not(:disabled) {
+      background: hsl(var(--primary) / 12%);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    button.is-danger {
+      color: #ff7875;
+    }
+  }
+
+  &__context-divider {
+    height: 1px;
+    margin: 4px 2px;
+    background: hsl(var(--border));
   }
 }
 </style>

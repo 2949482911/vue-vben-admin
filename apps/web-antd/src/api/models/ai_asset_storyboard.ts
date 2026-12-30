@@ -65,6 +65,8 @@ export interface StoryboardModelItem {
 export interface StoryboardListResult {
   models?: StoryboardModelItem[];
   segments: StoryboardSegment[];
+  /** 后端 episode.storyboard_status，画布节点缺失时的状态回退。 */
+  storyboardStatus?: number | string;
 }
 
 /** 整集分镜确认：只写状态，不生成媒体/take */

@@ -130,7 +130,7 @@ const emit = defineEmits<{ dirtyChange: [dirty: boolean] }>();
 
 const MODE_OPTIONS: Array<{ label: string; value: ExtractMode }> = [
   { label: '快速', value: 'fast' },
-  { label: '详细', value: 'detail' },
+  { label: '详细（覆盖已有）', value: 'detail' },
 ];
 
 const CREATE_TYPES: Array<{ label: string; value: EntityType }> = [
@@ -375,7 +375,7 @@ const models = ref<Array<{ label: string; value: number | string }>>([]);
 const modelsLoading = ref(false);
 const modelsError = ref('');
 const modelId = ref<number | string>();
-const mode = ref<ExtractMode>('fast');
+const mode = ref<ExtractMode>('detail');
 
 const extracting = ref(false);
 const actionError = ref<DramaApiError>();
@@ -896,16 +896,23 @@ async function extract() {
           episodeId: props.episodeId,
           mode: mode.value,
           modelId: modelId.value,
+          overwrite: mode.value === 'detail',
           source: 'auto',
         },
         true,
       );
-    const created = [
+    const items = [
       ...(result.characters ?? []),
       ...(result.scenes ?? []),
       ...(result.elements ?? []),
-    ].filter((item) => item.created).length;
-    message.success(`提取完成，新增 ${created} 个实体`);
+    ];
+    const created = items.filter((item) => item.created).length;
+    const updated = mode.value === 'detail' ? items.length - created : 0;
+    message.success(
+      updated > 0
+        ? `提取完成，新增 ${created} 个、覆盖 ${updated} 个实体`
+        : `提取完成，新增 ${created} 个实体`,
+    );
     await load();
   } catch (error) {
     actionError.value = parseApiError(error);
@@ -1098,6 +1105,7 @@ async function generateImage(row: EntityRow) {
       {
         assetId: row.id,
         assetType: row.type,
+        skipExistingReference: row.hasImage,
       },
       true,
     );

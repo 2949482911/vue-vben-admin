@@ -28,6 +28,33 @@ function isFailed(take: CanvasShotTake) {
   return Boolean(take.errorMsg) || take.takeStatus === 5 || take.status === 5;
 }
 
+function isVideoUrl(url?: string) {
+  return /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(url ?? '');
+}
+
+function hasImagePreview(take: CanvasShotTake) {
+  if (props.kind === 'segment-video') {
+    // 后端在没有真实缩略图时会把视频 URL 回填到 thumbnailUrl；
+    // 这时不能用 <img>，否则会显示破图图标。
+    return Boolean(
+      take.thumbnailUrl &&
+        take.thumbnailUrl !== take.url &&
+        !isVideoUrl(take.thumbnailUrl),
+    );
+  }
+  return Boolean(take.thumbnailUrl || take.url);
+}
+
+function hasVideoPreview(take: CanvasShotTake) {
+  return Boolean(
+    props.kind === 'segment-video' && (take.url || take.thumbnailUrl),
+  );
+}
+
+function previewSrc(take: CanvasShotTake) {
+  return take.thumbnailUrl || take.url || '';
+}
+
 function isSelected(take: CanvasShotTake) {
   if (take.isSelected) {
     return true;
@@ -61,11 +88,19 @@ function isRealPersonBlocked(take: CanvasShotTake) {
         class="canvas-shot-takes__item"
       >
         <img
-          v-if="take.thumbnailUrl || take.url"
-          :src="take.thumbnailUrl || take.url || ''"
+          v-if="hasImagePreview(take)"
+          :src="previewSrc(take)"
           alt=""
           class="canvas-shot-takes__thumb"
         />
+        <video
+          v-else-if="hasVideoPreview(take)"
+          :src="previewSrc(take)"
+          class="canvas-shot-takes__thumb"
+          muted
+          playsinline
+          preload="metadata"
+        ></video>
         <div v-else class="canvas-shot-takes__placeholder">无预览</div>
         <div class="canvas-shot-takes__meta">
           <span>take {{ index + 1 }}</span>

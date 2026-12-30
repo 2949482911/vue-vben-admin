@@ -307,7 +307,7 @@ async function load() {
   }
 }
 
-async function extract() {
+async function doExtract() {
   const data = drawerApi.getData() as undefined | { novelId: number | string };
   if (!data?.novelId) {
     return;
@@ -318,13 +318,21 @@ async function extract() {
       autoCreateElement: true,
       autoCreateScene: true,
       novelId: data.novelId,
+      overwrite: true,
       sources: ['outline', 'episodes', 'script'],
     });
-    const created =
-      (res?.characters?.filter((item: any) => item.created).length ?? 0) +
-      (res?.scenes?.filter((item: any) => item.created).length ?? 0) +
-      (res?.elements?.filter((item: any) => item.created).length ?? 0);
-    message.success(`设定提炼完成，新增 ${created} 个`);
+    const items = [
+      ...(res?.characters ?? []),
+      ...(res?.scenes ?? []),
+      ...(res?.elements ?? []),
+    ];
+    const created = items.filter((item: any) => item.created).length;
+    const updated = items.length - created;
+    message.success(
+      updated > 0
+        ? `设定提炼完成，新增 ${created} 个、覆盖 ${updated} 个`
+        : `设定提炼完成，新增 ${created} 个`,
+    );
     await load();
     emit('success');
   } catch (error: any) {
@@ -332,6 +340,25 @@ async function extract() {
   } finally {
     extracting.value = false;
   }
+}
+
+function extract() {
+  const existing = graph.value
+    ? (graph.value.characters?.length ?? 0) +
+      (graph.value.scenes?.length ?? 0) +
+      (graph.value.elements?.length ?? 0)
+    : 0;
+  if (existing === 0) {
+    void doExtract();
+    return;
+  }
+  Modal.confirm({
+    title: '重新提炼并覆盖已有设定？',
+    content: `已有 ${existing} 个角色/场景/道具。将用新抽取结果覆盖同名实体的描述与结构化属性，不会删除已有图片；是否继续？`,
+    cancelText: '取消',
+    okText: '覆盖提炼',
+    onOk: doExtract,
+  });
 }
 
 async function generateImage(
@@ -343,6 +370,7 @@ async function generateImage(
     await aiAssetApi.generateAssetImage({
       assetId: item.id,
       assetType: type,
+      skipExistingReference: item.hasImage,
     });
     message.success(type === 'element' ? '道具图已生成' : '形象已生成');
     await load();

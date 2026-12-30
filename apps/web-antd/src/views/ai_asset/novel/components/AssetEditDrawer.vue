@@ -19,6 +19,11 @@ import { Button, Input, message, Select } from 'ant-design-vue';
 
 import { aiAssetApi } from '#/api';
 
+import {
+  formatCharacterAttributes,
+  parseCharacterAttributes,
+} from '../../characterAttributes';
+import CharacterAttributesField from '../../components/CharacterAttributesField.vue';
 import { CHARACTER_TYPE_EXTRA, CHARACTER_TYPE_OPTIONS } from '../characterTypes';
 import { useAssetTagDicts } from '../useAssetTagDicts';
 import TagDimensionChips from './TagDimensionChips.vue';
@@ -38,6 +43,7 @@ const original = ref<AssetItem>();
 
 const form = reactive({
   appearance: '',
+  attributesJson: '',
   characterType: 0,
   description: '',
   elementType: 'prop',
@@ -165,6 +171,7 @@ function fill(item: AssetItem) {
   const element = item as NovelElementAsset;
   Object.assign(form, {
     appearance: character.appearance ?? '',
+    attributesJson: formatCharacterAttributes(item.attributes),
     characterType: character.characterType ?? 0,
     description: item.description ?? '',
     elementType: element.elementType ?? 'prop',
@@ -194,13 +201,20 @@ async function save(generateAfter = false) {
   try {
     if (assetType.value === 'character') {
       const source = original.value as NovelCharacterAsset;
+      const parsed = parseCharacterAttributes(form.attributesJson);
+      if (parsed.error) {
+        message.error(parsed.error);
+        return;
+      }
+      const attributes = { ...parsed.value };
+      const role = form.role || attributes.role || source?.role;
+      if (role) {
+        attributes.role = role;
+      }
       await aiAssetApi.saveCharacter({
         appearance: form.appearance || undefined,
         appearanceTags: form.tags,
-        attributes: {
-          ...(source?.attributes ?? {}),
-          role: form.role || undefined,
-        },
+        attributes,
         characterType: form.characterType,
         consistencyAnchor: {
           ...(source?.consistencyAnchor ?? {}),
@@ -213,7 +227,7 @@ async function save(generateAfter = false) {
         description: form.description || undefined,
         id: form.id,
         name: form.name.trim(),
-        prompt: source?.prompt,
+        prompt: form.visualPrompt || source?.prompt,
         visualPrompt: form.visualPrompt || undefined,
       });
     } else if (assetType.value === 'scene') {
@@ -241,6 +255,7 @@ async function save(generateAfter = false) {
       await aiAssetApi.generateAssetImage({
         assetId: form.id,
         assetType: assetType.value,
+        skipExistingReference: true,
       });
       message.success('设定已保存，形象生成任务已提交');
     } else {
@@ -387,6 +402,14 @@ const [Drawer, drawerApi] = useVbenDrawer({
         </span>
       </label>
 
+      <div v-if="assetType === 'character'" class="asset-edit__attributes">
+        <span>人物属性</span>
+        <CharacterAttributesField v-model:value="form.attributesJson" />
+        <span class="asset-edit__hint">
+          以标签展示身份、年龄、五官、发型、当前服装与后续变化；点击「编辑 JSON」可精修原始属性。出图使用上方 visualPrompt，请保持两者描述一致。
+        </span>
+      </div>
+
       <div class="asset-edit__actions">
         <Button :loading="saving" @click="save(false)">保存</Button>
         <Button
@@ -429,6 +452,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
   &__anchor {
     padding-top: 10px;
     border-top: 1px dashed hsl(var(--border));
+  }
+
+  &__attributes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
   }
 
   &__anchor-hd {

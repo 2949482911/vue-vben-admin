@@ -228,7 +228,15 @@ export interface CharacterItem {
   id: number | string;
   name?: string;
   avatarUrl?: string;
+  /** 外貌/服装/年龄等文字摘要 */
+  appearance?: string;
+  /** 结构化外貌标签（字典 code） */
+  appearanceTags?: null | Record<string, any>;
+  /** 人物结构化属性；新版用 visual 保存视觉档案 */
+  attributes?: null | Record<string, any>;
+  description?: string;
   prompt?: string;
+  visualPrompt?: string;
   /** 角色类型：0 主角 / 1 配角 / 2 反派 / 3 群演 / 4 功能性角色 */
   characterType?: number;
   consistencyAnchor?: null | Record<string, any>;
@@ -818,6 +826,8 @@ export interface StoryboardBatchSubmitRequest {
   modelId?: null | number | string;
   /** 仅提交某一段落的镜头（预留；后端未支持时按整集处理） */
   segmentId?: number | string;
+  /** 只提交选中的分镜；为空表示按 plan 全量 */
+  shotIds?: Array<number | string>;
   target: StoryboardBatchTarget;
 }
 
@@ -844,6 +854,43 @@ export interface StoryboardBatchActiveResult {
   taskId: number | string;
   taskStatus: number;
   totalCount: number;
+}
+
+export interface StoryboardBatchProgressItem {
+  assetId?: null | number | string;
+  assetName?: null | string;
+  code?: null | number;
+  createTime?: null | string;
+  episodeId?: null | number | string;
+  message?: null | string;
+  requestId?: null | string;
+  result?: null | string;
+  seq?: null | number;
+  shotId?: null | number | string;
+}
+
+/** 分镜批量任务进度：主表计数 + 明细（失败优先） */
+export interface StoryboardBatchProgressResult {
+  createTime?: null | string;
+  createdBy?: null | number | string;
+  createUsername?: null | string;
+  endTime?: null | string;
+  errorMsg?: null | string;
+  failedCount: number;
+  items: StoryboardBatchProgressItem[];
+  page: number;
+  pageSize: number;
+  pendingCount: number;
+  processedCount: number;
+  progressPercent: number;
+  skipCount: number;
+  startTime?: null | string;
+  successCount: number;
+  target?: null | string;
+  taskId: number | string;
+  taskStatus: number;
+  totalCount: number;
+  totalItems: number;
 }
 
 export interface ShotImageGenerateRequest {
@@ -1143,6 +1190,10 @@ export interface AssetImageGenerateRequest {
   assetType: 'character' | 'element' | 'scene';
   modelId?: number | string;
   promptOverride?: string;
+  /** 可选画面比例（字典 ai_aspect_ratio）；未传时前端按资产类型给默认值 */
+  ratio?: string;
+  /** 重新生成时跳过旧资产图参考，只保留风格样图，确保按当前 skill 重画 */
+  skipExistingReference?: boolean;
 }
 
 export interface AssetImageGenerateResult {

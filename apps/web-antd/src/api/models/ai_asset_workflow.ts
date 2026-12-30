@@ -144,6 +144,8 @@ export interface WorkflowTask {
   currentStep?: number;
   decision?: WorkflowDecision;
   endpoint?: string;
+  /** 任务计划锁定的分集范围（用于终态后按分集合成） */
+  episodeIds?: Array<number | string>;
   finishedAt?: string;
   pauseReason?: string;
   progressPercent?: number;

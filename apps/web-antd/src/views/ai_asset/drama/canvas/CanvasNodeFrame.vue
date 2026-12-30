@@ -68,6 +68,7 @@ const previewUrl = computed(() => {
   }
   return '';
 });
+const pinned = computed(() => props.data.details?.pinned === true);
 
 const shotInfo = computed(() => {
   if (props.data.kind !== 'shot') {
@@ -218,8 +219,56 @@ const shotSceneScript = computed(() => {
     shotSceneInfo.value?.scriptName || shotInfo.value?.sceneName || '';
   return script && script !== shotSceneName.value ? script : '';
 });
-const shotCamera = computed(() => detailText('camera') || '待关联');
-const shotTypeLabel = computed(() => detailText('shotType') || '待关联');
+
+const SHOT_TYPE_LABELS: Record<string, string> = {
+  close: '特写',
+  insert: '插入',
+  medium: '中近景',
+  over_shoulder: '正反打',
+  pov: '主观',
+  wide: '全景',
+};
+const CAMERA_LABELS: Record<string, string> = {
+  dolly: '移',
+  fixed: '固定',
+  handheld: '手持',
+  move: '移',
+  pan: '摇',
+  pull: '拉',
+  push: '推',
+  static: '固定',
+  tilt: '摇',
+  track: '移',
+};
+
+function isVideoUrl(url?: string) {
+  return /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(url ?? '');
+}
+
+const shotLensText = computed(() => {
+  const direction = props.data.details?.direction;
+  if (!direction || typeof direction !== 'object') {
+    return '';
+  }
+  const lens = (direction as Record<string, unknown>).lens;
+  return typeof lens === 'string' ? lens.trim() : '';
+});
+const shotCamera = computed(() => {
+  const raw = detailText('camera');
+  if (raw) {
+    return CAMERA_LABELS[raw] ?? raw;
+  }
+  // 老节点没有 camera 字段时从 direction.lens 取首句，至少不显示“待关联”
+  return shotLensText.value.split(/[，,。]/)[0] || '待关联';
+});
+const shotTypeLabel = computed(() => {
+  const raw = detailText('shotType');
+  if (raw) {
+    return SHOT_TYPE_LABELS[raw] ?? raw;
+  }
+  const matched = shotLensText.value.match(/特写|中近景|近景|中景|全景|远景|空镜/);
+  return matched ? matched[0] : '待关联';
+});
 const shotStatusChip = computed(() => {
   const status = shotStatus.value;
   if (!status) {
@@ -231,11 +280,13 @@ const shotStatusChip = computed(() => {
   if (isShotGenerating(status)) {
     return { key: 'running', label: '生成中' };
   }
+  if (status.segmentVideoUrl || status.videoUrl) {
+    return { key: 'ready', label: '本段视频就绪' };
+  }
   if (
     status.keyframeUrl ||
     status.keyframeThumbnailUrl ||
-    status.keyframeStatus === 2 ||
-    status.segmentVideoUrl
+    status.keyframeStatus === 2
   ) {
     return { key: 'ready', label: '关键帧就绪' };
   }
@@ -285,6 +336,26 @@ const canAddTimeline = computed(
 
 function requestVideoAction(type: 'preview' | 'replace' | 'upload') {
   store.requestVideoAction(props.id, type);
+}
+
+function requestVideoFrame() {
+  store.requestVideoFrameAction(props.id);
+}
+
+function requestImageCrop() {
+  store.requestImageCropAction(props.id);
+}
+
+function requestImageAnnotate() {
+  store.requestImageAnnotateAction(props.id);
+}
+
+function requestImageGenerate() {
+  store.requestImageGenerateAction(props.id);
+}
+
+function requestMaterialPush() {
+  store.requestMaterialPushAction(props.id);
 }
 
 async function addToTimeline() {
@@ -505,6 +576,13 @@ function bodyText() {
           <EditOutlined />
         </button>
       </template>
+      <span
+        v-if="pinned"
+        class="canvas-node__pin"
+        title="位置已固定：自动整理不会移动它"
+      >
+        已固定
+      </span>
       <span class="canvas-node__spacer"></span>
       <button
         class="canvas-node__icon canvas-node__icon--danger"
@@ -579,7 +657,16 @@ function bodyText() {
           v-else-if="shotStatus?.segmentVideoThumbnailUrl"
           class="canvas-node__shot-media"
         >
+          <video
+            v-if="isVideoUrl(shotStatus.segmentVideoThumbnailUrl)"
+            :src="shotStatus.segmentVideoThumbnailUrl"
+            class="canvas-node__shot-video"
+            muted
+            playsinline
+            preload="metadata"
+          ></video>
           <img
+            v-else
             :src="shotStatus.segmentVideoThumbnailUrl"
             alt=""
             class="canvas-node__shot-image"
@@ -718,8 +805,8 @@ function bodyText() {
         </div>
         <div v-if="timelineRows.length" class="canvas-node__timeline-list">
           <div
-            v-for="(row, index) in timelineRows"
-            :key="String(row.item.videoNodeClientId)"
+          v-for="(row, index) in timelineRows"
+          :key="`${String(row.item.videoNodeClientId)}-${index}`"
             class="canvas-node__timeline-item"
           >
             <img
@@ -812,6 +899,14 @@ function bodyText() {
             上传
           </button>
           <button
+            v-if="videoUrl"
+            title="从当前视频帧截取图片"
+            type="button"
+            @click.stop="requestVideoFrame"
+          >
+            截帧
+          </button>
+          <button
             :disabled="!canAddTimeline"
             :title="
               canAddTimeline ? '加入剪辑条' : '仅已绑定的段视频可加入剪辑条'
@@ -821,14 +916,46 @@ function bodyText() {
           >
             加入剪辑条
           </button>
+          <button type="button" @click.stop="requestMaterialPush">
+            保存到素材库
+          </button>
         </div>
+      </div>
+      <div
+        v-else-if="
+          data.kind === 'audio' &&
+          (detailText('url') || detailText('materialUrl'))
+        "
+        class="canvas-node__audio"
+      >
+        <audio
+          controls
+          preload="metadata"
+          :src="detailText('url') || detailText('materialUrl')"
+        ></audio>
+        <div class="canvas-node__media-caption">{{ bodyText() }}</div>
       </div>
       <div v-else-if="!previewUrl" class="canvas-node__placeholder">
         {{ bodyText() }}
+        <div v-if="data.kind === 'image'" class="canvas-node__shot-actions">
+          <button type="button" @click.stop="requestImageGenerate">
+            AI 生成
+          </button>
+        </div>
       </div>
       <div v-else class="canvas-node__media">
         <img :src="previewUrl" alt="" class="canvas-node__preview" />
         <div class="canvas-node__media-caption">{{ bodyText() }}</div>
+        <div v-if="data.kind === 'image'" class="canvas-node__shot-actions">
+          <button type="button" @click.stop="requestImageGenerate">
+            AI 生成
+          </button>
+          <button type="button" @click.stop="requestImageCrop">裁剪</button>
+          <button type="button" @click.stop="requestImageAnnotate">标注</button>
+          <button type="button" @click.stop="requestMaterialPush">
+            保存到素材库
+          </button>
+        </div>
       </div>
     </div>
 
@@ -860,14 +987,26 @@ function bodyText() {
   color: hsl(var(--foreground));
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  box-shadow: 0 8px 24px hsl(var(--foreground) / 6%);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 hsl(var(--foreground) / 5%) inset,
+    0 10px 28px hsl(0 0% 0% / 28%);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: hsl(var(--primary) / 55%);
+    box-shadow:
+      0 1px 0 hsl(var(--foreground) / 5%) inset,
+      0 14px 36px hsl(0 0% 0% / 34%);
+  }
 
   &.is-selected {
     border-color: hsl(var(--primary));
     box-shadow:
-      0 0 0 2px hsl(var(--primary) / 18%),
-      0 8px 24px hsl(var(--foreground) / 8%);
+      0 0 0 2px hsl(var(--primary) / 28%),
+      0 14px 38px hsl(var(--primary) / 22%);
   }
 
   &.is-reserved {
@@ -880,7 +1019,9 @@ function bodyText() {
     gap: 6px;
     align-items: center;
     padding: 8px 10px;
+    background: hsl(var(--accent) / 70%);
     border-bottom: 1px solid hsl(var(--border));
+    border-radius: 13px 13px 0 0;
   }
 
   &__kind {
@@ -933,10 +1074,21 @@ function bodyText() {
     color: hsl(var(--destructive));
   }
 
+  &__pin {
+    flex: none;
+    padding: 1px 6px;
+    font-size: 10px;
+    color: hsl(var(--primary));
+    background: hsl(var(--primary) / 12%);
+    border: 1px solid hsl(var(--primary) / 35%);
+    border-radius: 999px;
+  }
+
   &__body {
     flex: 1;
     min-height: 0;
     padding: 10px;
+    overflow: hidden;
   }
 
   &__textarea {
@@ -966,18 +1118,35 @@ function bodyText() {
     border-radius: 8px;
   }
 
+  &__audio {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    min-height: 0;
+    justify-content: center;
+
+    audio {
+      width: 100%;
+    }
+  }
+
   &__media {
     display: flex;
     flex-direction: column;
     gap: 6px;
     height: 100%;
     min-height: 0;
+    overflow: hidden;
   }
 
   &__preview {
-    flex: 1;
+    display: block;
+    flex: 1 1 0;
     width: 100%;
+    height: 100%;
     min-height: 0;
+    max-height: 100%;
     object-fit: cover;
     border-radius: 8px;
   }
@@ -1151,11 +1320,14 @@ function bodyText() {
   }
 
   &__video-player {
-    flex: 1;
+    display: block;
+    flex: 1 1 0;
     width: 100%;
+    height: 100%;
     min-height: 0;
     max-height: 100%;
     object-fit: contain;
+    background: hsl(0 0% 0% / 55%);
     border-radius: 8px;
   }
 

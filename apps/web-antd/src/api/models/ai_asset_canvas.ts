@@ -410,6 +410,8 @@ export interface CanvasTimelineItem {
   order: number;
   segmentId?: null | number | string;
   segmentSeq?: null | number;
+  /** 素材内裁剪起点（秒），缺省按 0 */
+  sourceStartSeconds?: null | number;
   subtitleText?: null | string;
   takeId?: number | string;
   videoNodeClientId: string;
@@ -419,6 +421,7 @@ export interface CanvasTimelineComposeRequest {
   burnSubtitles?: boolean;
   confirm: true;
   episodeId: number | string;
+  itemOrders?: number[];
   resolution?: string;
   timelineNodeClientId: string;
 }
@@ -466,5 +469,7 @@ export interface CanvasSyncEpisodeResult {
   revision?: null | number | string;
   skippedShots?: null | number;
   skippedVideos?: null | number;
+  /** 原有分镜节点原地更新数（补齐 camera/shotType/场景等同步字段） */
+  updatedShots?: number;
   updatedVideos?: number;
 }

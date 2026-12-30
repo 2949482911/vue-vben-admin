@@ -1,14 +1,17 @@
 <script lang="ts" setup name="WorkflowTaskBar">
+import type { EpisodeComposeStatus } from '#/api/models/ai_asset';
 import type {
   WorkflowBlocker,
   WorkflowPlan,
   WorkflowTask,
 } from '#/api/models/ai_asset_workflow';
 
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { DownOutlined, RightOutlined } from '@ant-design/icons-vue';
-import { Alert, Button, Modal, Tag } from 'ant-design-vue';
+import { Alert, Button, message, Modal, Tag } from 'ant-design-vue';
+
+import { aiAssetApi } from '#/api';
 
 import {
   blockerHint,
@@ -33,6 +36,116 @@ const emit = defineEmits<{
 }>();
 
 const stagesExpanded = ref(true);
+
+/** 工作流跑到“视频”并完成后，当前唯一目标分集可一键按段合成成片。 */
+const composeEpisodeId = computed(() => {
+  if (!props.task || normalizeKey(props.task.status) !== 'completed') {
+    return undefined;
+  }
+  const endpoint = normalizeKey(props.task.endpoint || props.plan?.endpoint || '');
+  if (endpoint !== 'video') {
+    return undefined;
+  }
+  // 任务恢复/刷新后 plan 可能不在页面上，后端会把任务锁定的分集范围带回来。
+  const taskEpisodeIds = props.task.episodeIds ?? [];
+  const episodeIds =
+    taskEpisodeIds.length > 0
+      ? taskEpisodeIds
+      : (props.plan?.scope?.episodeIds ?? []);
+  return episodeIds.length === 1 ? episodeIds[0] : undefined;
+});
+
+const composeStatus = ref<number>();
+const composeFinalUrl = ref<string>();
+const composeError = ref('');
+const composeLoading = ref(false);
+let composeTimer: ReturnType<typeof setInterval> | undefined;
+let composePollingId: number | string | undefined;
+
+function stopComposePolling() {
+  if (composeTimer) {
+    clearInterval(composeTimer);
+    composeTimer = undefined;
+  }
+  composePollingId = undefined;
+}
+
+function applyComposeStatus(status: EpisodeComposeStatus) {
+  composeStatus.value = status.status;
+  composeFinalUrl.value = status.finalUrl;
+  composeError.value = status.errorMsg || '';
+}
+
+async function pollCompose(id: number | string) {
+  try {
+    const status = await aiAssetApi.fetchEpisodeComposeStatus(id);
+    if (String(id) !== String(composePollingId)) {
+      return;
+    }
+    applyComposeStatus(status);
+    if (status.status === 2 || status.status === 3) {
+      stopComposePolling();
+      if (status.status === 3) {
+        message.error(status.errorMsg || '成片合成失败');
+      }
+    }
+  } catch (error: any) {
+    composeError.value = error?.message || '成片合成状态查询失败';
+    stopComposePolling();
+  }
+}
+
+async function startCompose() {
+  const episodeId = composeEpisodeId.value;
+  if (episodeId === undefined || composeLoading.value) {
+    return;
+  }
+  composeLoading.value = true;
+  composeError.value = '';
+  composeFinalUrl.value = undefined;
+  composeStatus.value = undefined;
+  try {
+    const result = await aiAssetApi.composeEpisode({ episodeId });
+    if (result) {
+      applyComposeStatus(result);
+    }
+    if (result?.status === 2) {
+      message.success('成片已生成');
+      return;
+    }
+    if (result?.status === 3) {
+      message.error(result.errorMsg || '成片合成失败');
+      return;
+    }
+    message.success('已提交合成任务');
+    stopComposePolling();
+    composePollingId = episodeId;
+    composeTimer = setInterval(() => void pollCompose(episodeId), 2000);
+  } catch (error: any) {
+    composeError.value = error?.message || '提交成片合成失败';
+    message.error(composeError.value);
+  } finally {
+    composeLoading.value = false;
+  }
+}
+
+function openFinalVideo() {
+  if (composeFinalUrl.value) {
+    window.open(composeFinalUrl.value, '_blank', 'noopener');
+  }
+}
+
+watch(
+  () => String(composeEpisodeId.value ?? ''),
+  () => {
+    stopComposePolling();
+    composeStatus.value = undefined;
+    composeFinalUrl.value = undefined;
+    composeError.value = '';
+  },
+);
+
+onBeforeUnmount(stopComposePolling);
 
 /** 终态才展示六步结果；运行中仍用现有步骤标题，避免重复堆叠 */
 const terminalStages = computed(() => {
@@ -129,6 +242,30 @@ function requestCancel() {
       </span>
       <span class="workflow-taskbar__spacer"></span>
       <Button
+        v-if="composeEpisodeId !== undefined && !composeFinalUrl"
+        :loading="composeLoading || composeStatus === 0 || composeStatus === 1"
+        size="small"
+        type="primary"
+        @click="startCompose"
+      >
+        合成成片
+      </Button>
+      <Button
+        v-if="composeFinalUrl"
+        size="small"
+        type="primary"
+        @click="openFinalVideo"
+      >
+        查看成片
+      </Button>
+      <Tag
+        v-if="composeStatus === 0 || composeStatus === 1"
+        :bordered="false"
+        color="processing"
+      >
+        成片合成中
+      </Tag>
+      <Button
         v-if="view.canCancel"
         :loading="cancelLoading"
         size="small"
@@ -137,6 +274,13 @@ function requestCancel() {
         取消任务
       </Button>
     </div>
+    <Alert
+      v-if="composeError"
+      :message="composeError"
+      class="workflow-taskbar__compose-error"
+      show-icon
+      type="error"
+    />
     <div
       v-if="view.progress !== undefined"
       class="workflow-taskbar__track"
@@ -214,6 +358,10 @@ function requestCancel() {
   flex: none;
   padding: 10px 12px;
   border-bottom: 1px solid hsl(var(--border));
+
+  &__compose-error {
+    margin-top: 8px;
+  }
 
   &__main {
     display: flex;

@@ -1,6 +1,8 @@
 <script lang="ts" setup name="CanvasSurface">
-import type { CanvasFlowNode, CanvasShotSceneInfo } from './store';
+import type { CanvasLibraryEntity } from './canvasLibraryNode';
+import type { CanvasFlowNode, CanvasFlowNodeData, CanvasShotSceneInfo } from './store';
 
+import type { MaterialItem } from '#/api/models/ai_asset';
 import type {
   CanvasNodeKind,
   CanvasSummary,
@@ -16,12 +18,17 @@ import {
   watch,
 } from 'vue';
 
+import { useVbenDrawer } from '@vben/common-ui';
+
 import {
   ControlOutlined,
   DeleteOutlined,
+  HistoryOutlined,
   PlusOutlined,
+  RedoOutlined,
   ReloadOutlined,
   RobotOutlined,
+  UndoOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons-vue';
 import {
@@ -40,18 +47,33 @@ import { aiAssetCanvasApi } from '#/api/core/ai_asset_canvas';
 import { aiAssetProjectApi } from '#/api/core/ai_asset_project';
 import { aiAssetStoryboardApi } from '#/api/core/ai_asset_storyboard';
 
+import MaterialPushDrawer from '../../asset/components/PushToAlbumDrawer.vue';
+import ProjectStyleDrawer from '../components/ProjectStyleDrawer.vue';
 import { formatApiError, parseApiError } from '../error';
 import CanvasAgentPanel from './CanvasAgentPanel.vue';
+import CanvasBatchExecuteModal from './CanvasBatchExecuteModal.vue';
 import CanvasFlow from './CanvasFlow.vue';
+import CanvasHistoryPanel from './CanvasHistoryPanel.vue';
+import CanvasImageAnnotateModal from './CanvasImageAnnotateModal.vue';
+import CanvasImageCropModal from './CanvasImageCropModal.vue';
+import CanvasImageGenerateModal from './CanvasImageGenerateModal.vue';
+import {
+  entityToCanvasNode,
+  materialToCanvasNode,
+} from './canvasLibraryNode';
+import { nodeStyleOverride } from './canvasNodeStyle';
 import CanvasOutline from './CanvasOutline.vue';
 import CanvasShotDrawer from './CanvasShotDrawer.vue';
 import CanvasShotMediaModal from './CanvasShotMediaModal.vue';
 import CanvasSplitModal from './CanvasSplitModal.vue';
+import CanvasTemplatePanel from './CanvasTemplatePanel.vue';
 import CanvasTimelineDrawer from './CanvasTimelineDrawer.vue';
 import CanvasToolbar from './CanvasToolbar.vue';
 import CanvasVideoActionModal from './CanvasVideoActionModal.vue';
+import CanvasVideoFrameModal from './CanvasVideoFrameModal.vue';
 import CanvasViewportControls from './CanvasViewportControls.vue';
 import CanvasWorkspace from './CanvasWorkspace.vue';
+import { nodeMaterialId, shouldConfirmMaterial } from './materialPush';
 import { useCanvasGraphStore } from './store';
 import { useCanvasShotMedia } from './useCanvasShotMedia';
 
@@ -77,6 +99,10 @@ interface CanvasFlowExpose {
 }
 
 const store = useCanvasGraphStore();
+const [MaterialPushDrawerRef, materialPushDrawerApi] = useVbenDrawer({
+  connectedComponent: MaterialPushDrawer,
+});
+const materialPushLoading = ref(false);
 const flowRef = ref<CanvasFlowExpose>();
 const canvasList = ref<CanvasSummary[]>([]);
 const currentCanvasId = ref<string>();
@@ -90,6 +116,9 @@ const renameTarget = ref<CanvasSummary>();
 const outlineOpen = ref(false);
 const workspaceOpen = ref(false);
 const agentOpen = ref(false);
+const historyOpen = ref(false);
+const templateOpen = ref(false);
+const batchOpen = ref(false);
 const syncedEpisodeKeys = new Set<string>();
 const flowKey = ref(0);
 let sceneInfoSeq = 0;
@@ -114,6 +143,12 @@ const videoAction = ref<{
   nodeId: string;
   type: 'preview' | 'replace' | 'upload';
 }>();
+const videoFrameNodeId = ref<string>();
+const imageCropNodeId = ref<string>();
+const imageAnnotateNodeId = ref<string>();
+const imageGenerateNodeId = ref<string>();
+const styleDrawerOpen = ref(false);
+const projectStyleView = ref<ProjectVisualStyleView>();
 const timelineAction = ref<{
   action: 'compose' | 'open' | 'preview';
   nodeId: string;
@@ -133,6 +168,46 @@ const videoActionNode = computed(() =>
     ? store.nodes.find((node) => node.id === videoAction.value?.nodeId)
     : undefined,
 );
+const videoFrameNode = computed(() =>
+  videoFrameNodeId.value
+    ? store.nodes.find((node) => node.id === videoFrameNodeId.value)
+    : undefined,
+);
+const videoFrameVideoUrl = computed(() => {
+  const details = videoFrameNode.value?.data.details ?? {};
+  const url = details.url || details.materialUrl;
+  return typeof url === 'string' ? url : '';
+});
+const globalStyleLabel = computed(() => {
+  const view = projectStyleView.value;
+  const style = view?.current ?? view?.effectiveStyle;
+  return style?.label || style?.code || '未设置';
+});
+const imageCropNode = computed(() =>
+  imageCropNodeId.value
+    ? store.nodes.find((node) => node.id === imageCropNodeId.value)
+    : undefined,
+);
+const imageGenerateNode = computed(() =>
+  imageGenerateNodeId.value
+    ? store.nodes.find((node) => node.id === imageGenerateNodeId.value)
+    : undefined,
+);
+const imageCropImageUrl = computed(() => {
+  const details = imageCropNode.value?.data.details ?? {};
+  const url = details.thumbnailUrl || details.materialUrl;
+  return typeof url === 'string' ? url : '';
+});
+const imageAnnotateNode = computed(() =>
+  imageAnnotateNodeId.value
+    ? store.nodes.find((node) => node.id === imageAnnotateNodeId.value)
+    : undefined,
+);
+const imageAnnotateImageUrl = computed(() => {
+  const details = imageAnnotateNode.value?.data.details ?? {};
+  const url = details.thumbnailUrl || details.materialUrl;
+  return typeof url === 'string' ? url : '';
+});
 const timelineActionNode = computed(() =>
   timelineAction.value
     ? store.nodes.find((node) => node.id === timelineAction.value?.nodeId)
@@ -163,8 +238,6 @@ const invalidVideoModels = ref<string[]>([]);
 /** 画布显式持久化的模型；undefined 表示未显式设置，不伪造值 */
 const canvasVideoModelId = ref<string>();
 
-const projectStyleView = ref<ProjectVisualStyleView>();
-
 const LIVE_ACTION_RE = /live[-_ ]?action|photoreal|realistic|真人|写实/i;
 const INVALID_VIDEO_MODEL_NAMES = new Set([
   'seedance2.5',
@@ -184,6 +257,10 @@ async function loadProjectStyle() {
   } catch {
     // 画风接口未就绪时不误伤，保持现有模型候选
   }
+}
+
+function onGlobalStyleSaved(view: ProjectVisualStyleView) {
+  projectStyleView.value = view;
 }
 
 /** 显式 current 优先，其次 effectiveStyle；后端明确无任何画风时按默认 live-action */
@@ -409,17 +486,52 @@ async function fitIfViewportDefault() {
   await flowRef.value?.fitCanvas();
 }
 
+/**
+ * 画布同时展示多集节点，但当前剧集之外的分镜节点同样需要场景信息；
+ * 若只加载 props.episodeId，其它剧集节点会一直显示“待关联”。
+ */
+const shotSceneEpisodeIds = computed(() => {
+  const ids = new Set<string>();
+  if (
+    props.episodeId !== undefined &&
+    props.episodeId !== null &&
+    props.episodeId !== ''
+  ) {
+    ids.add(String(props.episodeId));
+  }
+  for (const node of store.nodes) {
+    if (node.data.kind !== 'shot') {
+      continue;
+    }
+    const episodeId = node.data.details?.episodeId;
+    if (
+      episodeId !== undefined &&
+      episodeId !== null &&
+      episodeId !== ''
+    ) {
+      ids.add(String(episodeId));
+    }
+  }
+  return [...ids].sort();
+});
+
 /** 画布节点只带脚本场景名；用分镜绑定 sceneId + 资产图谱回显绑定资产名 */
 async function loadShotSceneInfo() {
   const seq = ++sceneInfoSeq;
-  if (!props.novelId || !props.episodeId) {
+  if (!props.novelId || shotSceneEpisodeIds.value.length === 0) {
     store.setShotSceneInfo({});
     return;
   }
   try {
-    const [graph, list] = await Promise.all([
+    const [graph, lists] = await Promise.all([
       aiAssetApi.fetchNovelAssetGraph(props.novelId, true),
-      aiAssetStoryboardApi.fetchStoryboardList(props.episodeId),
+      Promise.all(
+        shotSceneEpisodeIds.value.map((episodeId) =>
+          aiAssetStoryboardApi
+            .fetchStoryboardList(episodeId)
+            .catch(() => null),
+        ),
+      ),
     ]);
     if (seq !== sceneInfoSeq) {
       return;
@@ -429,17 +541,19 @@ async function loadShotSceneInfo() {
       sceneNames.set(String(scene.id), scene.name);
     }
     const next: Record<string, CanvasShotSceneInfo> = {};
-    for (const segment of list?.segments ?? []) {
-      for (const shot of segment.shots ?? []) {
-        const sceneId = shot.sceneId;
-        const assetName =
-          sceneId === undefined || sceneId === null || sceneId === ''
-            ? '待关联'
-            : (sceneNames.get(String(sceneId)) ?? `场景 #${sceneId}`);
-        next[String(shot.shotId)] = {
-          assetName,
-          scriptName: shot.sceneName ?? '',
-        };
+    for (const list of lists) {
+      for (const segment of list?.segments ?? []) {
+        for (const shot of segment.shots ?? []) {
+          const sceneId = shot.sceneId;
+          const assetName =
+            sceneId === undefined || sceneId === null || sceneId === ''
+              ? '待关联'
+              : (sceneNames.get(String(sceneId)) ?? `场景 #${sceneId}`);
+          next[String(shot.shotId)] = {
+            assetName,
+            scriptName: shot.sceneName ?? '',
+          };
+        }
       }
     }
     store.setShotSceneInfo(next);
@@ -608,6 +722,8 @@ function toggleWorkspace() {
   if (workspaceOpen.value) {
     workspaceFocus.value = undefined;
     agentOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
   }
 }
 
@@ -634,7 +750,177 @@ function toggleAgent() {
   agentOpen.value = !agentOpen.value;
   if (agentOpen.value) {
     workspaceOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
   }
+}
+
+function toggleHistory() {
+  historyOpen.value = !historyOpen.value;
+  if (historyOpen.value) {
+    workspaceOpen.value = false;
+    agentOpen.value = false;
+    templateOpen.value = false;
+  }
+}
+
+function toggleTemplate() {
+  templateOpen.value = !templateOpen.value;
+  if (templateOpen.value) {
+    workspaceOpen.value = false;
+    agentOpen.value = false;
+    historyOpen.value = false;
+  }
+}
+
+interface CanvasHistoryOutput {
+  durationText?: string;
+  kind: 'audio' | 'image' | 'video';
+  materialId: string;
+  name?: string;
+  thumbnailUrl?: string;
+  url: string;
+}
+
+async function addHistoryOutput(output: CanvasHistoryOutput) {
+  const node = await flowRef.value?.addNodeAtCenter(output.kind);
+  if (!node) {
+    return;
+  }
+  store.updateNodeData(node.id, {
+    assetId: output.materialId,
+    referenceIds: [output.materialId],
+    details: {
+      materialId: output.materialId,
+      materialName: output.name ?? '',
+      materialType: output.kind,
+      materialUrl: output.url,
+      sourceType: 'history',
+      thumbnailUrl:
+        output.thumbnailUrl || (output.kind === 'image' ? output.url : ''),
+      url: output.url,
+    },
+  });
+  const saved = await store.flushSave();
+  await nextTick();
+  flowRef.value?.selectNode(node.id);
+  if (saved) {
+    message.success('已从生成历史加入画布');
+  } else {
+    message.warning('已加入画布，但保存未确认，请检查保存状态');
+  }
+}
+
+async function addLibraryNode(
+  kind: CanvasNodeKind,
+  label: string,
+  patch: Partial<CanvasFlowNodeData>,
+  body?: string,
+) {
+  const node = await flowRef.value?.addNodeAtCenter(kind);
+  if (!node) {
+    message.warning('画布未就绪，请稍后重试');
+    return;
+  }
+  store.updateNodeData(node.id, {
+    ...patch,
+    body: body ?? patch.body ?? node.data.body,
+    details: { ...(node.data.details ?? {}), ...(patch.details ?? {}) },
+    label,
+  });
+  const saved = await store.flushSave();
+  await nextTick();
+  flowRef.value?.selectNode(node.id);
+  if (saved) {
+    message.success(`已把「${label}」加入画布`);
+  } else {
+    message.warning('已加入画布，但保存未确认，请检查保存状态');
+  }
+}
+
+async function addLibraryMaterial(material: MaterialItem) {
+  const result = materialToCanvasNode(material);
+  if (!result) {
+    message.warning('该素材缺少可用地址，无法加入画布');
+    return;
+  }
+  await addLibraryNode(result.kind, result.label, result.patch, result.body);
+}
+
+async function addLibraryEntity(entity: CanvasLibraryEntity) {
+  const result = entityToCanvasNode(entity);
+  await addLibraryNode(result.kind, result.label, result.patch);
+}
+
+async function onVideoFrameCreated(payload: {
+  fileSize: number;
+  height: number;
+  material: MaterialItem;
+  timeSeconds: number;
+  width: number;
+}) {
+  const sourceNodeId = videoFrameNodeId.value;
+  const result = materialToCanvasNode(payload.material);
+  if (!result) {
+    message.warning('截帧素材无法加入画布');
+    return;
+  }
+  result.patch.details = {
+    ...(result.patch.details ?? {}),
+    frameSourceNodeId: sourceNodeId,
+    frameTimeSeconds: payload.timeSeconds,
+    height: payload.height,
+    width: payload.width,
+  };
+  await addLibraryNode(result.kind, result.label, result.patch, result.body);
+}
+
+async function onImageCropped(payload: {
+  crop: { height: number; width: number; x: number; y: number };
+  fileSize: number;
+  height: number;
+  material: MaterialItem;
+  selection: { height: number; width: number; x: number; y: number };
+  width: number;
+}) {
+  const sourceNodeId = imageCropNodeId.value;
+  const result = materialToCanvasNode(payload.material);
+  if (!result) {
+    message.warning('裁剪素材无法加入画布');
+    return;
+  }
+  result.patch.details = {
+    ...(result.patch.details ?? {}),
+    cropRect: payload.crop,
+    cropSelection: payload.selection,
+    cropSourceNodeId: sourceNodeId,
+    height: payload.height,
+    width: payload.width,
+  };
+  await addLibraryNode(result.kind, result.label, result.patch, result.body);
+}
+
+async function onImageAnnotated(payload: {
+  fileSize: number;
+  height: number;
+  material: MaterialItem;
+  rects: Array<{ height: number; width: number; x: number; y: number }>;
+  width: number;
+}) {
+  const sourceNodeId = imageAnnotateNodeId.value;
+  const result = materialToCanvasNode(payload.material);
+  if (!result) {
+    message.warning('标注素材无法加入画布');
+    return;
+  }
+  result.patch.details = {
+    ...(result.patch.details ?? {}),
+    annotations: payload.rects,
+    annotationSourceNodeId: sourceNodeId,
+    height: payload.height,
+    width: payload.width,
+  };
+  await addLibraryNode(result.kind, result.label, result.patch, result.body);
 }
 
 async function syncEpisode(force = false) {
@@ -661,7 +947,7 @@ async function syncEpisode(force = false) {
       (result.createdEdges?.length ?? 0) +
       (result.createdGroups?.length ?? 0);
     // 后端按段收敛：可能只原地更新或删除重复段视频节点，created 为 0 时也必须重载本地 graph
-    const updated = result.updatedVideos ?? 0;
+    const updated = (result.updatedVideos ?? 0) + (result.updatedShots ?? 0);
     const removed = result.removedDuplicateVideos ?? 0;
     if (created > 0 || updated > 0 || removed > 0) {
       await store.loadGraph(canvasId);
@@ -713,6 +999,8 @@ watch(
     workspaceFocus.value = undefined;
     workspaceOpen.value = true;
     agentOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
   },
 );
 
@@ -726,6 +1014,8 @@ watch(
     workspaceFocus.value = mode;
     workspaceOpen.value = true;
     agentOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
   },
 );
 
@@ -753,9 +1043,16 @@ async function handleQuickTool(
     workspaceFocus.value = kind;
     workspaceOpen.value = true;
     agentOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
     return;
   }
-  const existing = store.nodes.find((node) => node.data.kind === 'timeline');
+  const existing = store.nodes.find(
+    (node) =>
+      node.data.kind === 'timeline' &&
+      (!node.data.details?.episodeId ||
+        String(node.data.details.episodeId) === String(props.episodeId)),
+  );
   if (existing) {
     flowRef.value?.selectNode(existing.id);
     store.requestTimelineAction(existing.id, 'open');
@@ -798,7 +1095,7 @@ watch(
 );
 
 watch(
-  [() => props.novelId, () => props.episodeId],
+  () => [props.novelId, shotSceneEpisodeIds.value.join(',')] as const,
   () => {
     void loadShotSceneInfo();
   },
@@ -990,6 +1287,132 @@ watch(
 );
 
 watch(
+  () => store.videoFrameRequestNodeId,
+  (nodeId) => {
+    if (!nodeId) {
+      return;
+    }
+    store.clearVideoFrameAction();
+    videoFrameNodeId.value = nodeId;
+  },
+);
+
+watch(
+  () => store.imageCropRequestNodeId,
+  (nodeId) => {
+    if (!nodeId) {
+      return;
+    }
+    store.clearImageCropAction();
+    imageCropNodeId.value = nodeId;
+  },
+);
+
+watch(
+  () => store.imageAnnotateRequestNodeId,
+  (nodeId) => {
+    if (!nodeId) {
+      return;
+    }
+    store.clearImageAnnotateAction();
+    imageAnnotateNodeId.value = nodeId;
+  },
+);
+
+watch(
+  () => store.imageGenerateRequestNodeId,
+  (nodeId) => {
+    if (!nodeId) {
+      return;
+    }
+    store.clearImageGenerateAction();
+    imageGenerateNodeId.value = nodeId;
+  },
+);
+
+async function openMaterialPush(nodeId: string) {
+  const node = store.nodes.find((item) => item.id === nodeId);
+  if (!node) {
+    return;
+  }
+  const rawId = nodeMaterialId(node.data);
+  if (!rawId) {
+    message.warning('该节点尚未登记素材，无法入库');
+    return;
+  }
+  if (materialPushLoading.value) {
+    return;
+  }
+  materialPushLoading.value = true;
+  try {
+    const res = await aiAssetApi.fetchMaterialList({ page: 1, pageSize: 500 });
+    let material = (res?.items ?? []).find(
+      (item) => String(item.id) === String(rawId),
+    );
+    if (!material) {
+      message.warning('未找到对应素材，无法入库');
+      return;
+    }
+    if (shouldConfirmMaterial(material)) {
+      await aiAssetApi.confirmMaterial(material.id);
+      material = { ...material, status: 2 };
+      message.success('素材已确认，请选择营销文件夹完成入库');
+    }
+    materialPushDrawerApi.setData({ items: [material] });
+    materialPushDrawerApi.open();
+  } catch (error) {
+    message.error(formatApiError(parseApiError(error)));
+  } finally {
+    materialPushLoading.value = false;
+  }
+}
+
+async function autoEditSelectedVideos() {
+  const selectedVideoIds = store.selectedNodeIds.filter((id) =>
+    store.nodes.some(
+      (node) => node.id === id && node.data.kind === 'video',
+    ),
+  );
+  if (!selectedVideoIds.length) {
+    message.warning('请先在画布中选中视频节点');
+    return;
+  }
+  const result = await store.autoBuildTimelineFromVideoNodes(selectedVideoIds);
+  if (result.reason) {
+    message.warning(result.reason);
+    return;
+  }
+  if (!result.added) {
+    message.info('所选视频已在剪辑条中');
+    if (result.timelineNodeId) {
+      store.requestTimelineAction(result.timelineNodeId, 'open');
+    }
+    return;
+  }
+  const saved = await store.flushSave();
+  if (result.timelineNodeId) {
+    store.requestTimelineAction(result.timelineNodeId, 'open');
+  }
+  message.success(
+    `已自动加入 ${result.added} 个段视频到剪辑条${result.skipped ? `，跳过 ${result.skipped} 个` : ''}`,
+  );
+  if (!saved) {
+    message.warning('剪辑条已生成，但保存未确认，请检查保存状态');
+  }
+}
+
+watch(
+  () => store.materialPushRequestNodeId,
+  (nodeId) => {
+    if (!nodeId) {
+      return;
+    }
+    store.clearMaterialPushAction();
+    void openMaterialPush(nodeId);
+  },
+);
+
+watch(
   () => store.timelineActionRequest,
   (request) => {
     if (!request) {
@@ -1009,6 +1432,9 @@ watch(
     mediaAction.value = undefined;
     drawerAction.value = undefined;
     videoAction.value = undefined;
+    videoFrameNodeId.value = undefined;
+    imageCropNodeId.value = undefined;
+    imageAnnotateNodeId.value = undefined;
     timelineAction.value = undefined;
   },
 );
@@ -1028,6 +1454,8 @@ watch(
     outlineOpen.value = false;
     workspaceOpen.value = false;
     agentOpen.value = false;
+    historyOpen.value = false;
+    templateOpen.value = false;
     store.resetGraph();
     await store.loadBlueprints().catch(() => undefined);
     void loadProjectStyle();
@@ -1071,6 +1499,30 @@ watch(
         size="small"
         @change="changeCanvasVideoModel"
       />
+      <Button
+        :disabled="!novelId"
+        :title="`当前全局风格：${globalStyleLabel}（点击编辑项目画风）`"
+        size="small"
+        @click="styleDrawerOpen = true"
+      >
+        全局风格
+      </Button>
+      <Button
+        :disabled="!currentCanvasId || !store.canUndo"
+        size="small"
+        title="撤销 (⌘Z / Ctrl+Z)"
+        @click="store.undo()"
+      >
+        <UndoOutlined />
+      </Button>
+      <Button
+        :disabled="!currentCanvasId || !store.canRedo"
+        size="small"
+        title="重做 (⇧⌘Z / Ctrl+Y)"
+        @click="store.redo()"
+      >
+        <RedoOutlined />
+      </Button>
       <Button size="small" :disabled="!currentCanvasId" @click="openRename">
         重命名
       </Button>
@@ -1103,6 +1555,37 @@ watch(
       >
         <RobotOutlined />
         Agent
+      </Button>
+      <Button
+        size="small"
+        :disabled="!currentCanvasId"
+        :type="historyOpen ? 'primary' : 'default'"
+        @click="toggleHistory"
+      >
+        <HistoryOutlined />
+        生成历史
+      </Button>
+      <Button
+        size="small"
+        :type="templateOpen ? 'primary' : 'default'"
+        @click="toggleTemplate"
+      >
+        模板库
+      </Button>
+      <Button
+        :disabled="!currentCanvasId"
+        size="small"
+        @click="batchOpen = true"
+      >
+        批量执行
+      </Button>
+      <Button
+        :disabled="!currentCanvasId"
+        size="small"
+        title="把选中的视频节点按分镜顺序加入剪辑条并打开"
+        @click="autoEditSelectedVideos"
+      >
+        自动剪辑
       </Button>
       <Button
         :disabled="!currentCanvasId || !episodeId || syncing"
@@ -1184,6 +1667,9 @@ watch(
         v-if="workspaceOpen"
         :focus-mode="workspaceFocus"
         :novel-id="novelId"
+        :project-style-view="projectStyleView"
+        @add-entity="addLibraryEntity"
+        @add-material="addLibraryMaterial"
         @close="closeWorkspace"
       />
       <CanvasAgentPanel
@@ -1191,6 +1677,17 @@ watch(
         :canvas-id="currentCanvasId"
         @close="agentOpen = false"
         @focus-node="flowRef?.selectNode($event)"
+      />
+      <CanvasHistoryPanel
+        v-else-if="historyOpen"
+        :canvas-id="currentCanvasId"
+        @add="addHistoryOutput"
+        @close="historyOpen = false"
+      />
+      <CanvasTemplatePanel
+        v-else-if="templateOpen"
+        :novel-id="novelId"
+        @close="templateOpen = false"
       />
     </div>
 
@@ -1203,6 +1700,12 @@ watch(
     >
       <Input v-model:value="renameValue" placeholder="画布名称" />
     </Modal>
+
+    <ProjectStyleDrawer
+      v-model:open="styleDrawerOpen"
+      :novel-id="novelId"
+      @saved="onGlobalStyleSaved"
+    />
 
     <CanvasSplitModal
       v-if="splitTargetNode && episodeId"
@@ -1217,11 +1720,23 @@ watch(
       :canvas-id="currentCanvasId"
       :node-label="mediaActionNode.data.label"
       :shot-id="mediaAction.shotId"
+      :style-override="
+        mediaActionNode ? nodeStyleOverride(mediaActionNode.data) : undefined
+      "
       :type="mediaAction.type"
       :real-person-style="styleImpliesRealPerson"
       :video-model-id="effectiveVideoModelId"
       :video-model-label="videoModelLabel"
       @close="mediaAction = undefined"
+    />
+
+    <CanvasBatchExecuteModal
+      v-if="batchOpen"
+      :canvas-id="currentCanvasId"
+      :episode-id="episodeId"
+      :model-id="effectiveVideoModelId"
+      :model-label="videoModelLabel"
+      @close="batchOpen = false"
     />
 
     <CanvasShotDrawer
@@ -1241,6 +1756,39 @@ watch(
       :type="videoAction.type"
       @close="videoAction = undefined"
     />
+
+    <CanvasVideoFrameModal
+      v-if="videoFrameNode && videoFrameVideoUrl"
+      :label="videoFrameNode.data.label"
+      :video-url="videoFrameVideoUrl"
+      @close="videoFrameNodeId = undefined"
+      @created="onVideoFrameCreated"
+    />
+
+    <CanvasImageCropModal
+      v-if="imageCropNode && imageCropImageUrl"
+      :image-url="imageCropImageUrl"
+      :label="imageCropNode.data.label"
+      @close="imageCropNodeId = undefined"
+      @created="onImageCropped"
+    />
+
+    <CanvasImageAnnotateModal
+      v-if="imageAnnotateNode && imageAnnotateImageUrl"
+      :image-url="imageAnnotateImageUrl"
+      :label="imageAnnotateNode.data.label"
+      @close="imageAnnotateNodeId = undefined"
+      @created="onImageAnnotated"
+    />
+
+    <CanvasImageGenerateModal
+      v-if="imageGenerateNode"
+      :node-id="imageGenerateNode.id"
+      :project-style-view="projectStyleView"
+      @close="imageGenerateNodeId = undefined"
+    />
+
+    <MaterialPushDrawerRef />
 
     <CanvasTimelineDrawer
       v-if="timelineAction && timelineActionNode"

@@ -11,9 +11,11 @@ const props = withDefaults(
   defineProps<{
     actions: Array<{
       danger?: boolean;
+      disabled?: boolean;
       icon?: Component;
       key: string;
       label: string;
+      spin?: boolean;
     }>;
     body?: string;
     icon: Component;
@@ -65,10 +67,11 @@ const emit = defineEmits<{ action: [key: string] }>();
         :key="action.key"
         class="link-btn"
         :class="{ 'link-btn--danger': action.danger }"
+        :disabled="action.disabled"
         type="button"
         @click="emit('action', action.key)"
       >
-        <component :is="action.icon" v-if="action.icon" />
+        <component :is="action.icon" v-if="action.icon" :spin="action.spin" />
         {{ action.label }}
       </button>
     </div>
@@ -189,6 +192,16 @@ const emit = defineEmits<{ action: [key: string] }>();
 
 .link-btn:hover {
   background: color-mix(in srgb, hsl(var(--primary)) 10%, transparent);
+}
+
+.link-btn:disabled {
+  color: hsl(var(--muted-foreground));
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.link-btn:disabled:hover {
+  background: none;
 }
 
 .link-btn--danger {
